@@ -49,7 +49,7 @@
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
     function readKeys(text) {
         var t = String(text || ""), out = {}, m;
-        var re = /\b(tmdb|youtube|fanart)\w*["']?\s*[:=]\s*["']?([A-Za-z0-9_.-]{8,})/gi;
+        var re = /\b(tmdb|youtube|fanart)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
         while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
         if (!Object.keys(out).length) {                 /* a bare key, no name: guess it from its shape */
             var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/i), jw = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);
