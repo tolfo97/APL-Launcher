@@ -81,7 +81,7 @@
         HU: "Europe/Budapest", TR: "Europe/Istanbul", UA: "Europe/Kiev Europe/Kyiv", RU: "Europe/Moscow",
         US: "America/New_York America/Chicago America/Denver America/Los_Angeles America/Phoenix America/Anchorage America/Detroit Pacific/Honolulu",
         CA: "America/Toronto America/Vancouver America/Edmonton America/Winnipeg America/Halifax America/Regina America/St_Johns",
-        MX: "America/Mexico_City America/Monterrey America/Tijuana", BR: "America/Sao_Paulo", AR: "America/Argentina/Buenos_Aires America/Buenos_Aires",
+        MX: "America/Mexico_City America/Monterrey America/Tijuana", BR: "America/Sao_Paulo America/Manaus America/Fortaleza America/Recife America/Bahia America/Belem America/Cuiaba America/Campo_Grande America/Rio_Branco America/Noronha America/Araguaina America/Maceio America/Porto_Velho America/Boa_Vista America/Santarem America/Eirunepe", AR: "America/Argentina/Buenos_Aires America/Buenos_Aires",
         CL: "America/Santiago", CO: "America/Bogota", PE: "America/Lima"
     };
     function zoneRegion() {
@@ -137,7 +137,7 @@
     /* TMDB (JustWatch) "provider" ids of the services (the same in every country). */
     var TMDB_PROVIDERS = {
         netflix: 8, primevideo: "9|119", disneyplus: 337, appletv: 350,
-        paramountplus: 531, crunchyroll: 283, rakutentv: 35, plutotv: 300, canalplus: 381,
+        hbomax: "384|1899", paramountplus: 531, crunchyroll: 283, rakutentv: 35, plutotv: 300, canalplus: 381,
         jiohotstar: 2336, sonyliv: 237
     };
 
@@ -638,7 +638,11 @@
     /* Sport: next Ligue 1 and Champions League matches (TheSportsDB,
        free public key). Background = the match's picture, else a picture of the competition. */
     var SPORTSDB = "https://www.thesportsdb.com/api/v1/json/123/";
-    var LEAGUES = [{ id: 4334, name: "Ligue 1" }, { id: 4480, name: APL.t("Champions League") }];
+    /* In Brazil: the Brasileirão and the Libertadores (TheSportsDB 4351 and 4501), then the Champions League */
+    function leagues() {
+        return REGION === "BR" ? [{ id: 4351, name: "Brasileirão" }, { id: 4501, name: "Libertadores" }, { id: 4480, name: APL.t("Champions League") }]
+                               : [{ id: 4334, name: "Ligue 1" }, { id: 4480, name: APL.t("Champions League") }];
+    }
     var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     function when(e) {
@@ -648,7 +652,7 @@
         return APL.t("{weekday} {month} {day} · {time}", { weekday: APL.t(DAYS[d.getDay()]), month: APL.t(MONTHS[d.getMonth()]), day: d.getDate(), time: hh + ":" + mm });
     }
     function sports() {
-        return Promise.all(LEAGUES.map(function (L) {
+        return Promise.all(leagues().map(function (L) {
             return Promise.all([
                 getJson(SPORTSDB + "eventsnextleague.php?id=" + L.id).catch(function () { return {}; }),
                 getJson(SPORTSDB + "lookupleague.php?id=" + L.id).catch(function () { return {}; })
