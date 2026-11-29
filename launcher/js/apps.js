@@ -166,7 +166,7 @@
             accent: m.accent || app.accent || null,
             eyebrow: global.APL.t(m.eyebrow || "APP"),
             tile: asset(m.tile) || null,
-            bg: asset(m.bg) || null,          // our own full-screen picture (App Store, Settings, Workspace)
+            bg: m.key ? asset(m.bg) || null : null,          // catalogue only (META's bg files do not exist): our own full-screen picture (App Store, Settings, Workspace)
             key: m.key || null,
             live: m.live || null,             // "youtube" for TizenTube             // full-frame artwork of the tile (like tvOS icons)
             favorite: favorites().indexOf(app.id) !== -1 || isTizenTube(app.id, app.name)
