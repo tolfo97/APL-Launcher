@@ -270,6 +270,8 @@
                     if (APL.refreshArt) APL.refreshArt();
                     APL.toast(APL.t("Searching for artwork in the background…"), true);
                 }, APL.t("Clears the artwork found and searches again for all apps."), "reset"),
+                action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
+                    APL.t("TMDB, YouTube and Fanart.tv keys for the Top Shelf. Paste them with the phone's keyboard (SmartThings); the launcher reads and activates them."), "lock"),
                 info(APL.t("Installed Apps"), function () { return String(apps.length); }),
                 action(APL.t("Home Assistant"), function () {
                     APL.settings.close();

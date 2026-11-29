@@ -41,6 +41,17 @@
             while ((m = re.exec(text))) { if (!K[m[1]]) K[m[1]] = m[2]; }
         } catch (e) {}
     })();
+    /* Keys pasted on the screen (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
+       in the app, and first over the ones the installer wrote. */
+    var KEY_STORE = "apl.keys", KEY_NAMES = ["tmdb", "youtube", "fanart"];
+    function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
+    (function () { var sk = savedKeys(); KEY_NAMES.forEach(function (n) { if (typeof sk[n] === "string" && sk[n]) global.APL_KEYS[n] = sk[n]; }); })();
+    /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
+    function readKeys(text) {
+        var out = {}, m, re = /\b(tmdb|youtube|fanart)["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,})["']/gi;
+        while ((m = re.exec(String(text || "")))) out[m[1].toLowerCase()] = m[2];
+        return out;
+    }
     var KEYS = global.APL_KEYS;
     var TTL = 6 * 3600 * 1000;
     var CACHE_VERSION = 9;              // 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
@@ -932,6 +943,87 @@
 
     // Once Vetro is up (system.js checks it at 4 s): the first app in focus already has its own rows
     if (!APL.sys.PREVIEW) setTimeout(refreshHub, 6000);
+
+    /* ---------- the keys window (Settings > Apps > API Keys) ---------- */
+    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false, kRows = [];
+    function kEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function kStatus() {
+        var sk = savedKeys(), on = KEY_NAMES.filter(function (n) { return !!KEYS[n]; });
+        return on.length ? APL.t("Active: {list}", { list: on.map(function (n) { return n === "tmdb" ? "TMDB" : n === "youtube" ? "YouTube" : "Fanart.tv"; }).join(", ") }) : APL.t("No key active.");
+    }
+    function kBuild() {
+        kRoot = kEl("section", "wpick");
+        var box = kEl("div", "wpick__box");
+        box.appendChild(kEl("h2", "wpick__title", APL.t("API Keys")));
+        kField = kEl("input", "wpick__field");
+        kField.type = "text";
+        kField.maxLength = 4000;
+        kField.placeholder = APL.t("Paste the keys here");
+        kField.setAttribute("autocomplete", "off");
+        kField.setAttribute("spellcheck", "false");
+        kNote = kEl("p", "wpick__note", "");
+        box.appendChild(kField);
+        box.appendChild(kNote);
+        var list = kEl("div", "wpick__list");
+        [APL.t("Save and Activate"), APL.t("Remove the Pasted Keys")].forEach(function (t) {
+            var row = kEl("div", "wpick__row"); row.appendChild(kEl("span", "wpick__name", t)); list.appendChild(row); kRows.push(row);
+        });
+        box.appendChild(list);
+        kRoot.appendChild(box);
+        document.body.appendChild(kRoot);
+        kField.addEventListener("keydown", function (e) {
+            var c = e.keyCode;
+            if (c === 13 || c === 65376) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(1); }
+            else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(0); }
+        });
+        kNav = new APL.Nav({
+            onSelect: function (i) {
+                if (i === 0) { kField.focus(); return; }
+                if (i === 1) kSave(); else kClear();
+            },
+            onBack: kClose
+        });
+    }
+    function kReload(msg) {
+        APL.toast(msg, true);
+        global.setTimeout(function () { global.location.reload(); }, 900);
+    }
+    function kSave() {
+        var found = readKeys(kField.value), names = Object.keys(found);
+        if (!names.length) { kNote.textContent = APL.t("No key found in this text. Paste the keys.local.js file or lines like tmdb: \"…\"."); kNav.focus(0); return; }
+        var sk = savedKeys();
+        names.forEach(function (n) { sk[n] = found[n]; });
+        try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return; }
+        clearCache();
+        kClose();
+        kReload(APL.t("Keys saved. Restarting the launcher…"));
+    }
+    function kClear() {
+        try { global.localStorage.removeItem(KEY_STORE); } catch (e) {}
+        clearCache();
+        kClose();
+        kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
+    }
+    function kClose() {
+        if (!kOpen) return;
+        kOpen = false;
+        kField.blur();
+        kRoot.classList.remove("is-open");
+        APL.popNav(kNav);
+    }
+    function openKeys() {
+        if (kOpen) return;
+        if (!kRoot) kBuild();
+        kOpen = true;
+        kField.value = "";
+        kNote.textContent = kStatus();
+        kRoot.classList.add("is-open");
+        kNav.setTiles([kField].concat(kRows));
+        APL.pushNav(kNav);
+        kNav.focus(0);
+        kField.focus();
+    }
+    APL.liveKeys = { open: openKeys, status: kStatus };
 
     APL.live = {
         searchArt: searchArt,
