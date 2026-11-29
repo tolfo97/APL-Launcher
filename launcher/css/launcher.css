@@ -1553,3 +1553,23 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .has-settings .bg.is-motion,
 .has-profiles .bg.is-motion,
 .has-wdg .bg.is-motion { animation-play-state: paused; }
+
+/* ===================== TEXT SIZE (Settings > Appearance > Text Size) =====================
+   Large (.ts-1) and Larger (.ts-2). Text with room around it grows 15 % / 30 %; a row with a fixed height
+   (Settings rows, the menu's items, the alert's buttons) grows 8 % / 15 %, and the rest is cut with an ellipsis. */
+.ts-1 .tile__label, .ts-1 .tfx--name > span { font-size: 28px; }
+.ts-2 .tile__label, .ts-2 .tfx--name > span { font-size: 31px; }
+.ts-1 .toast { font-size: 26px; }              .ts-2 .toast { font-size: 30px; }
+.ts-1 .settings__desc { font-size: 29px; }     .ts-2 .settings__desc { font-size: 33px; }
+.ts-1 .settings__path { font-size: 1.15em; }   .ts-2 .settings__path { font-size: 1.3em; }
+.ts-1 .shelfinfo__title { font-size: 50px; }   .ts-2 .shelfinfo__title { font-size: 57px; }
+.ts-1 .shelfinfo__open { font-size: 28px; }    .ts-2 .shelfinfo__open { font-size: 31px; }
+.ts-1 .shelfinfo__meta { font-size: 30px; }    .ts-2 .shelfinfo__meta { font-size: 34px; }
+.ts-1 .shelfinfo__desc { font-size: 30px; max-height: 122px; }  .ts-2 .shelfinfo__desc { font-size: 34px; max-height: 138px; }
+.ts-1 .cc__sub { font-size: 23px; }            .ts-2 .cc__sub { font-size: 26px; }
+.ts-1 .cc__title { font-size: 27px; }          .ts-2 .cc__title { font-size: 29px; }
+.ts-1 .srow { font-size: 32px; }               .ts-2 .srow { font-size: 34px; }
+.ts-1 .appmenu__item { font-size: 33px; }      .ts-2 .appmenu__item { font-size: 35px; }
+.ts-1 .aplalert__title { font-size: 52px; }    .ts-2 .aplalert__title { font-size: 60px; }
+.ts-1 .aplalert__msg { font-size: 34px; }      .ts-2 .aplalert__msg { font-size: 39px; }
+.ts-1 .aplalert__btn { font-size: 34px; }      .ts-2 .aplalert__btn { font-size: 36px; }

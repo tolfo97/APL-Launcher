@@ -1725,6 +1725,8 @@
         applyPerf();
         APL.sys.onPref("visualEffects", applyPerf);
         applyTheme();
+        applyTextSize();
+        APL.sys.onPref("textSize", applyTextSize);
         blurLayer();                 // the drawer's blurred canvas, made once, before it is needed
         APL.sys.onPref("appearance", applyTheme);
         APL.sys.onPref("weatherPlace", applyTheme);      // the automatic theme follows the weather's city
@@ -2214,6 +2216,13 @@
         if (APL.overlay) APL.overlay.setTheme(light);
         // Generated backgrounds exist for both themes: the other one, already made
         if (APL.genArt && allApps && APL.genArt.retheme(allApps)) render();
+    }
+
+    /* Text size (Settings > Appearance): a class on the body, the sizes are in launcher.css (.ts-1, .ts-2) */
+    function applyTextSize() {
+        var v = APL.sys.pref("textSize");
+        document.body.classList.toggle("ts-1", v === "large");
+        document.body.classList.toggle("ts-2", v === "larger");
     }
 
     /* Performance mode: no real-time blur or glass (which made the screen lag). */

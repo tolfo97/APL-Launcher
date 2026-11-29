@@ -32,6 +32,7 @@
         clock24: true,
         showHint: true,
         reduceMotion: false,
+        textSize: "normal",         // normal | large | larger (Settings > Appearance > Text Size)
         dnd: false,
         sleepTimer: 0,              // minutes, 0 = off
         sleepAt: 0,                 // timestamp of the scheduled sleep
