@@ -706,6 +706,7 @@ html, body {
 }
 .cc__t--row .cc__ico { width: 58px; height: 58px; }
 .cc__t--slider .cc__ico { background: none; width: 40px; }
+.cc__t--slider .cc__ico > svg { flex: none; }   /* the brightness icon never shrinks inside its box */
 .cc__t.is-on .cc__ico { background: var(--tint, #0a84ff); color: #fff; }
 .cc__bigico { display: flex; }
 .cc__txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
