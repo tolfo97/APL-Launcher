@@ -1222,8 +1222,21 @@ html, body {
 .theme-light .settings__desc, .theme-light .settings__path, .theme-light .srow__section { color: #55555b; }
 .theme-light .settings__full { color: #6e6e73; }
 /* Menus, folders, switcher */
-.theme-light .appmenu__panel { background: rgba(250, 250, 253, 0.97); color: #1d1d1f; }
-.theme-light .aplalert__box { background: rgba(250, 250, 253, 0.98); color: #1d1d1f; }
+.theme-light .appmenu__panel, .theme-light.perf .appmenu__panel { background: rgba(250, 250, 253, 0.82); color: #1d1d1f; }
+.theme-light .appmenu__item { color: #1d1d1f; }
+.theme-light .appmenu__item.is-destructive { color: #ff3b30; }
+.theme-light .appmenu__item.is-focused { background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); }
+.theme-light .appmenu__item.is-focused.is-destructive { color: #ff3b30; }
+/* Alerts: the text sat directly on the dim in the dark theme; in the light one it kept its white (invisible) */
+.theme-light .aplalert, .theme-light.perf .aplalert { background: rgba(232, 233, 240, 0.74); }
+.theme-light .aplalert__box { background: none; color: #1d1d1f; }
+.theme-light .aplalert__title { color: #1d1d1f; }
+.theme-light .aplalert__msg { color: #55555b; }
+.theme-light .aplalert__qrurl { color: #3a3a3f; }
+.theme-light .aplalert__btn { background: rgba(0, 0, 0, 0.07); color: #1d1d1f; }
+.theme-light .aplalert__btn.is-destructive { color: #ff3b30; }
+.theme-light .aplalert__btn.is-focused { background: #fff; color: #1d1d1f; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18); }
+.theme-light .aplalert__btn.is-focused.is-destructive { color: #ff3b30; }
 .theme-light .folder { background: rgba(236, 238, 244, 0.94); color: #1d1d1f; }
 .theme-light .sw { background: rgba(236, 238, 244, 0.96); color: #1d1d1f; }
 .theme-light .sw__hint { color: #55555b; }

@@ -1727,6 +1727,7 @@
         applyTheme();
         blurLayer();                 // the drawer's blurred canvas, made once, before it is needed
         APL.sys.onPref("appearance", applyTheme);
+        APL.sys.onPref("weatherPlace", applyTheme);      // the automatic theme follows the weather's city
         APL.sys.onPref("appsPerRow", function () { sizes(); render(); layout(); });
         APL.sys.profiles.onChange(applyTheme);
         setInterval(applyTheme, 60000);
@@ -2191,13 +2192,20 @@
         apps.slice(0, DOCK_SIZE).forEach(layerFor);
     }
 
-    /* Appearance: light, dark, or following the sun (sunrise and sunset computed for France). */
+    /* Appearance: light, dark, or following the sun. The sun is the one over the weather's city
+       (Settings > Appearance > Weather) when there is one; without a city, the equator at the longitude
+       of the TV's time zone (sunrise about 6 am, sunset about 6 pm). All in UTC: the city's own time
+       zone is not needed, only where it is on the globe. */
     function isNight(d) {
-        var day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
-        var lat = 48.85 * Math.PI / 180, decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + day) / 365);
-        var half = Math.acos(-Math.tan(lat) * Math.tan(decl)) * 12 / Math.PI;
-        var noon = 12 - d.getTimezoneOffset() / 60 - 2.35 / 15, h = d.getHours() + d.getMinutes() / 60;
-        return h < noon - half || h > noon + half;
+        var p = APL.weather && APL.weather.place && APL.weather.place();
+        var latDeg = p ? p.lat : 0, lon = p ? p.lon : -d.getTimezoneOffset() / 4;
+        var day = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000);
+        var lat = latDeg * Math.PI / 180, decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + day) / 365);
+        var x = -Math.tan(lat) * Math.tan(decl);
+        var half = x >= 1 ? 0 : x <= -1 ? 12 : Math.acos(x) * 12 / Math.PI;      // polar night / midnight sun
+        var off = (d.getUTCHours() + d.getUTCMinutes() / 60) - (12 - lon / 15);   // hours from solar noon
+        off = ((off % 24) + 36) % 24 - 12;
+        return Math.abs(off) > half;
     }
     function applyTheme() {
         var a = APL.sys.pref("appearance");
