@@ -342,6 +342,7 @@ window.APL_CATALOG = [
       "com.webos.app.discovery"
     ],
     "tile": "images/apps/appstore-tile.png",
+    "bg": "images/apps/appstore-bg.jpg",
     "system": true
   },
   {
@@ -760,6 +761,20 @@ window.APL_CATALOG = [
     "accent": "#8e8e93",
     "match": [],
     "ids": [],
-    "tile": "images/apps/settings-tile.png"
+    "tile": "images/apps/settings-tile.png",
+    "bg": "images/apps/settings-bg.jpg"
+  },
+  {
+    "key": "workspace",
+    "name": "Workspace",
+    "eyebrow": "APPS",
+    "accent": "#0a45a9",
+    "match": [
+      "^workspace$"
+    ],
+    "ids": [],
+    "tile": "images/apps/workspace-tile.png",
+    "bg": "images/apps/workspace-bg.jpg",
+    "system": true
   }
 ];

@@ -538,6 +538,7 @@ window.APL_LANG_PT = {
     "Power Saving Mode": "Modo de economia de energia",
     "Reduces power consumption.": "Reduz o consumo de energia.",
     "Brightness and power consumption.": "Brilho e consumo de energia.",
+    "App Store": "Aplicativos",
     "Text Size": "Tamanho do Texto",
     "Large": "Grande",
     "Larger": "Maior",

@@ -1680,7 +1680,7 @@
               run: function () { APL.ha.open(); } },
             // Apple's Settings icon (images/apps/settings-*, made by tools/art)
             { id: "apl.settings", name: APL.t("Settings"), virtual: true, accent: "#8e8e93", eyebrow: "SYSTÈME",
-              tile: asset("images/apps/settings-tile.png"),
+              tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),
               run: function () { APL.settings.open(); } },
             { id: "apl.sources", name: APL.t("Sources"), virtual: true, accent: "#2c5cc5", eyebrow: "SYSTÈME",
               tileHtml: '<div class="vtile vtile--sources">' + APL.icon("source", 92, 1.6) + '</div>',
