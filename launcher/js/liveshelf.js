@@ -43,7 +43,14 @@
     })();
     /* Keys pasted on the screen (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
-    var KEY_STORE = "apl.keys", KEY_NAMES = ["tmdb", "youtube", "fanart"];
+    /* Every service that needs a key. To add one: a line here and the key is typed, saved and read like the others;
+       "url" is where its key is obtained, shown as a QR code in the keys window. */
+    var PROVIDERS = [
+        { id: "tmdb", name: "TMDB", use: "Posters, synopses and the Top Shelf rows", url: "https://www.themoviedb.org/settings/api" },
+        { id: "youtube", name: "YouTube", use: "Trailers and trending videos", url: "https://developers.google.com/youtube/registering_an_application" },
+        { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/" }
+    ];
+    var KEY_STORE = "apl.keys", KEY_NAMES = PROVIDERS.map(function (p) { return p.id; });
     function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
     (function () { var sk = savedKeys(); KEY_NAMES.forEach(function (n) { if (typeof sk[n] === "string" && sk[n]) global.APL_KEYS[n] = sk[n]; }); })();
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
@@ -956,31 +963,46 @@
     // Once Vetro is up (system.js checks it at 4 s): the first app in focus already has its own rows
     if (!APL.sys.PREVIEW) setTimeout(refreshHub, 6000);
 
-    /* ---------- the keys window (Settings > Apps > API Keys) ---------- */
-    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false, kRows = [];
+    /* ---------- the keys window (Settings > Apps > API Keys) ----------
+       A list of services; pick one to type or paste its key, with a QR code to the official page to get one. */
+    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false;
+    var kTitle, kListView, kEditView, kQrBox, kQrText, kListRows = [], kEditRows = [], kView = "list", kCur = null, kMulti = false;
     function kEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function kName(id) { for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i].name; return id; }
     function kStatus() {
-        var sk = savedKeys(), on = KEY_NAMES.filter(function (n) { return !!KEYS[n]; });
-        return on.length ? APL.t("Active: {list}", { list: on.map(function (n) { return n === "tmdb" ? "TMDB" : n === "youtube" ? "YouTube" : "Fanart.tv"; }).join(", ") }) : APL.t("No key active.");
+        var on = KEY_NAMES.filter(function (n) { return !!KEYS[n]; });
+        return on.length ? APL.t("Active: {list}", { list: on.map(kName).join(", ") }) : APL.t("No key active.");
+    }
+    function kRow(label, sub) {
+        var row = kEl("div", "wpick__row");
+        row.appendChild(kEl("span", "wpick__name", label));
+        if (sub) row.appendChild(kEl("span", "wpick__region", sub));
+        return row;
     }
     function kBuild() {
         kRoot = kEl("section", "wpick");
         var box = kEl("div", "wpick__box");
-        box.appendChild(kEl("h2", "wpick__title", APL.t("API Keys")));
+        kTitle = kEl("h2", "wpick__title", APL.t("API Keys"));
+        box.appendChild(kTitle);
+        kListView = kEl("div", "wpick__list");
+        box.appendChild(kListView);
+        kEditView = kEl("div", "");
         kField = kEl("input", "wpick__field");
         kField.type = "text";
         kField.maxLength = 4000;
-        kField.placeholder = APL.t("Paste the keys here");
         kField.setAttribute("autocomplete", "off");
         kField.setAttribute("spellcheck", "false");
         kNote = kEl("p", "wpick__note", "");
-        box.appendChild(kField);
-        box.appendChild(kNote);
-        var list = kEl("div", "wpick__list");
-        [APL.t("Save and Activate"), APL.t("Remove the Pasted Keys")].forEach(function (t) {
-            var row = kEl("div", "wpick__row"); row.appendChild(kEl("span", "wpick__name", t)); list.appendChild(row); kRows.push(row);
-        });
-        box.appendChild(list);
+        kQrBox = kEl("div", "wpick__qr");
+        kQrText = kEl("div", "wpick__qrtext");
+        kEditView.appendChild(kField);
+        kEditView.appendChild(kNote);
+        kEditView.appendChild(kQrBox);
+        var er = kEl("div", "wpick__list");
+        kEditRows = [kRow(APL.t("Save and Activate")), kRow(APL.t("Remove This Key")), kRow(APL.t("Back"))];
+        kEditRows.forEach(function (r) { er.appendChild(r); });
+        kEditView.appendChild(er);
+        box.appendChild(kEditView);
         kRoot.appendChild(box);
         document.body.appendChild(kRoot);
         kField.addEventListener("keydown", function (e) {
@@ -989,26 +1011,94 @@
             else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(0); }
         });
         kNav = new APL.Nav({
-            onSelect: function (i) {
-                if (i === 0) { kField.focus(); return; }
-                if (i === 1) kSave(); else kClear();
-            },
-            onBack: kClose
+            onSelect: function (i) { if (kView === "list") kPickList(i); else kPickEdit(i); },
+            onBack: function () { if (kView === "edit") kShowList(); else kClose(); }
         });
+    }
+    function kShowList() {
+        kView = "list"; kCur = null; kMulti = false;
+        kField.blur();
+        kTitle.textContent = APL.t("API Keys");
+        kEditView.style.display = "none";
+        kListView.style.display = "";
+        kListView.innerHTML = "";
+        kListRows = PROVIDERS.map(function (p) {
+            var row = kRow(p.name, (KEYS[p.id] ? APL.t("Key active") : APL.t("No key")) + " · " + APL.t(p.use));
+            kListView.appendChild(row);
+            return row;
+        });
+        [APL.t("Paste Several Keys"), APL.t("Remove All Pasted Keys")].forEach(function (t) {
+            var row = kRow(t); kListView.appendChild(row); kListRows.push(row);
+        });
+        kNav.setTiles(kListRows);
+        kNav.focus(0);
+    }
+    function kShowEdit(p) {
+        kView = "edit"; kCur = p; kMulti = !p;
+        kListView.style.display = "none";
+        kEditView.style.display = "";
+        kTitle.textContent = p ? p.name : APL.t("Paste Several Keys");
+        kField.value = "";
+        kField.placeholder = p ? APL.t("Type or paste the key") : APL.t("Paste the keys here");
+        kNote.textContent = p ? (KEYS[p.id] ? APL.t("A key is active. Typing a new one replaces it.") : APL.t(p.use)) : kStatus();
+        kQrBox.innerHTML = "";
+        if (p) {
+            kQrBox.style.display = "";
+            if (APL.qr) kQrBox.appendChild(APL.qr.canvas(p.url, 230));
+            var t = kEl("div", "wpick__qrtext");
+            t.appendChild(kEl("div", "wpick__qrhead", APL.t("Don't have a key? Scan the QR code to get one for free.")));
+            t.appendChild(kEl("div", "wpick__qrurl", p.url.replace(/^https?:\/\//, "")));
+            kQrBox.appendChild(t);
+        } else kQrBox.style.display = "none";
+        kEditRows[1].style.display = p ? "" : "none";
+        var tiles = [kField, kEditRows[0]];
+        if (p) tiles.push(kEditRows[1]);
+        tiles.push(kEditRows[2]);
+        kNav.setTiles(tiles);
+        kNav.focus(0);
+        kField.focus();
+    }
+    function kPickList(i) {
+        if (i < PROVIDERS.length) kShowEdit(PROVIDERS[i]);
+        else if (i === PROVIDERS.length) kShowEdit(null);
+        else kClear();
+    }
+    function kPickEdit(i) {
+        if (i === 0) { kField.focus(); return; }
+        if (i === 1) { kSave(); return; }
+        if (kCur && i === 2) { kRemoveOne(); return; }
+        kShowList();
     }
     function kReload(msg) {
         APL.toast(msg, true);
         global.setTimeout(function () { global.location.reload(); }, 900);
     }
+    function kStore(sk) {
+        try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); return true; } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return false; }
+    }
     function kSave() {
-        var found = readKeys(kField.value), names = Object.keys(found);
-        if (!names.length) { kNote.textContent = APL.t("No key found in this text. Paste the keys.local.js file or lines like tmdb: \"…\"."); kNav.focus(0); return; }
-        var sk = savedKeys();
-        names.forEach(function (n) { sk[n] = found[n]; });
-        try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return; }
+        var v = String(kField.value || ""), found = readKeys(v), sk = savedKeys();
+        if (kCur) {
+            var key = found[kCur.id] || v.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+            if (!/^[A-Za-z0-9_.-]{8,}$/.test(key)) { kNote.textContent = APL.t("That doesn't look like a key. Type or paste only the key."); kNav.focus(0); return; }
+            sk[kCur.id] = key;
+        } else {
+            var names = Object.keys(found);
+            if (!names.length) { kNote.textContent = APL.t("No key found in this text. Paste the keys.local.js file or lines like tmdb: \"…\"."); kNav.focus(0); return; }
+            names.forEach(function (n) { sk[n] = found[n]; });
+        }
+        if (!kStore(sk)) return;
         clearCache();
         kClose();
         kReload(APL.t("Keys saved. Restarting the launcher…"));
+    }
+    function kRemoveOne() {
+        var sk = savedKeys();
+        delete sk[kCur.id];
+        if (!kStore(sk)) return;
+        clearCache();
+        kClose();
+        kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
     }
     function kClear() {
         try { global.localStorage.removeItem(KEY_STORE); } catch (e) {}
@@ -1027,13 +1117,9 @@
         if (kOpen) return;
         if (!kRoot) kBuild();
         kOpen = true;
-        kField.value = "";
-        kNote.textContent = kStatus();
         kRoot.classList.add("is-open");
-        kNav.setTiles([kField].concat(kRows));
         APL.pushNav(kNav);
-        kNav.focus(0);
-        kField.focus();
+        kShowList();
     }
     APL.liveKeys = { open: openKeys, status: kStatus };
 
