@@ -617,6 +617,13 @@ window.APL_LANG_PT = {
     "All the screen's settings, the Apple TV way.": "Todos os ajustes da tela, no estilo Apple TV.",
 
     /* Top Shelf and Continue Watching */
+    "Featured": "Em destaque",
+    "Recommended": "Recomendados",
+    "Trending": "Em alta",
+    "New": "Novidades",
+    "Popular": "Populares",
+    "Recently Watched": "Assistidos recentemente",
+    "Top Picks": "Escolhas para você",
     "Continue Watching": "Continuar Assistindo",
     "Last Channel": "Último canal",
     "Popular This Week": "Em alta esta semana",
