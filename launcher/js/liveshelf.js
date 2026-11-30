@@ -807,12 +807,12 @@
                 var names = [it.title, it._sub, it.title.split(/\s+[-–:]\s+/)[0]].filter(function (n, i, a) { return n && n.length <= 80 && a.indexOf(n) === i; });
                 function tryName(i) {
                     if (i >= names.length) return Promise.resolve(it);
-                    return searchArt(names[i]).then(function (art) {
+                    return searchArt(names[i], null, true).then(function (art) {
                         if (!art || !art.image) return tryName(i + 1);
                         it.bg = art.image.replace(/[/]w(780|1280)[/]/, "/" + big("w1280") + "/");
                         it.bgSmall = art.image.replace(/[/]w(780|1280)[/]/, "/w300/");
                         if (art.titled) { it.title = ""; return it; }
-                        return logoArt(names[i]).then(function (lg) { if (lg) it.logo = lg; return it; });
+                        return logoArt(names[i], null, true).then(function (lg) { if (lg) it.logo = lg; return it; });
                     }, function () { return tryName(i + 1); });
                 }
                 return tryName(0);
@@ -951,14 +951,14 @@
         function flat(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9À-ſ]+/g, ""); }
         return flat(a) === flat(b);
     }
-    function searchArt(title, year) {
+    function searchArt(title, year, strict) {
         if (!KEYS.tmdb || !title) return Promise.resolve(null);
         return getJson(TMDB + "/search/multi?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&query=" + encodeURIComponent(title)).then(function (d) {
             var found = (d.results || []).filter(function (r) { return r.backdrop_path && (r.media_type === "tv" || r.media_type === "movie"); });
             // The same title (and the same year, if the provider gives it) before the first one found
             var exact = found.filter(function (r) { return same(r.name || r.title, title) || same(r.original_name || r.original_title, title); });
             var dated = exact.filter(function (r) { return year && String(r.first_air_date || r.release_date || "").substr(0, 4) === year; });
-            var hit = dated[0] || exact[0] || found[0];
+            var hit = dated[0] || exact[0] || (strict ? null : found[0]);
             if (!hit) return null;
             hit._kind = hit.media_type === "tv" ? "tv" : "movie";
             return artOf(hit);
@@ -966,7 +966,7 @@
     }
     /* The official title logo of a film or a series (TMDB, the same picture the cards lay over a
        backdrop): the wall shows it in place of the name when one exists. */
-    function logoArt(title, year) {
+    function logoArt(title, year, strict) {
         if (!KEYS.tmdb || !title) return Promise.resolve("");
         function pickLogo(list, lang) {
             return (list || []).filter(function (b) { return b.iso_639_1 === lang && b.file_path; })
@@ -976,7 +976,7 @@
             var found = (d.results || []).filter(function (r) { return r.media_type === "tv" || r.media_type === "movie"; });
             var exact = found.filter(function (r) { return same(r.name || r.title, title) || same(r.original_name || r.original_title, title); });
             var dated = exact.filter(function (r) { return year && String(r.first_air_date || r.release_date || "").substr(0, 4) === year; });
-            var hit = dated[0] || exact[0] || found[0];
+            var hit = dated[0] || exact[0] || (strict ? null : found[0]);
             if (!hit) return "";
             var kind = hit.media_type === "tv" ? "tv" : "movie";
             return getJson(TMDB + "/" + kind + "/" + hit.id + "/images?api_key=" + KEYS.tmdb + "&include_image_language=" + (APL.contentLang || APL.lang) + ",en,null").then(function (im) {
