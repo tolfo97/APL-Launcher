@@ -764,18 +764,26 @@
                          title: r.title || "", sub: hubSection(r.section),
                          // Under the title (metaOf): an episode or artists, not a playlist's description
                          type: [r.sub && r.sub.length <= 48 ? r.sub : "", hubSection(r.section)].filter(Boolean).join(" · "),
-                         _raw: r.url };
+                         _raw: r.url, _sub: r.sub || "" };
             });
         }).then(function (items) {
             // Streaming apps publish small pictures: the title's own backdrop and logo from TMDB, when a key exists
             if (!KEYS.tmdb) return items;
             return Promise.all(items.map(function (it) {
                 if (!it.title || /scdn[.]co|[/]photo[/]:[/]transcode/.test(it._raw || "")) return it;
-                return Promise.all([searchArt(it.title), logoArt(it.title)]).then(function (a) {
-                    if (a[0] && a[0].image) { it.bg = a[0].image.replace(/[/]w(780|1280)[/]/, "/" + big("w1280") + "/"); it.bgSmall = a[0].image.replace(/[/]w(780|1280)[/]/, "/w300/"); if (a[0].titled) it.title = ""; }
-                    if (a[1] && it.title) it.logo = a[1];
-                    return it;
-                }, function () { return it; });
+                // "Continue Watching" tiles name an episode: the series can be in the subtitle, or before a dash/colon
+                var names = [it.title, it._sub, it.title.split(/\s+[-–:]\s+/)[0]].filter(function (n, i, a) { return n && n.length <= 80 && a.indexOf(n) === i; });
+                function tryName(i) {
+                    if (i >= names.length) return Promise.resolve(it);
+                    return searchArt(names[i]).then(function (art) {
+                        if (!art || !art.image) return tryName(i + 1);
+                        it.bg = art.image.replace(/[/]w(780|1280)[/]/, "/" + big("w1280") + "/");
+                        it.bgSmall = art.image.replace(/[/]w(780|1280)[/]/, "/w300/");
+                        if (art.titled) { it.title = ""; return it; }
+                        return logoArt(names[i]).then(function (lg) { if (lg) it.logo = lg; return it; });
+                    }, function () { return tryName(i + 1); });
+                }
+                return tryName(0);
             }));
         });
     }
