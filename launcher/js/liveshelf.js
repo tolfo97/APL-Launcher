@@ -764,6 +764,24 @@
         return url.replace(/width=[0-9]+/, "width=" + w).replace(/height=[0-9]+/, "height=" + h)
                   .replace(/%2Fthumb%2F[0-9]+/, "%2Fart");
     }
+    /* Spotify names the size in the image id: a larger sibling is tried and kept only if it loads. */
+    function scdnBigger(url) {
+        var m = /^(https:[/][/]i[.]scdn[.]co[/]image[/])(ab6761610000e5eb|ab67706f00000002|ab67706c0000da84)(.+)$/.exec(url || "");
+        if (!m) return [];
+        return m[2] === "ab6761610000e5eb" ? [m[1] + "ab6761610000517f" + m[3]]
+             : m[2] === "ab67706f00000002" ? [m[1] + "ab67706f00000003" + m[3]] : [m[1] + "ab67706c0000bebb" + m[3]];
+    }
+    function probe(list, fallback) {
+        if (!list.length || !global.Image) return Promise.resolve(fallback);
+        return new Promise(function (ok) {
+            var img = new global.Image(), done = false;
+            function end(v) { if (done) return; done = true; img.onload = img.onerror = null; ok(v); }
+            img.onload = function () { end(img.naturalWidth >= 500 ? list[0] : fallback); };
+            img.onerror = function () { end(fallback); };
+            setTimeout(function () { end(fallback); }, 4000);
+            img.src = list[0];
+        });
+    }
     function smartHub(pkg) {
         return hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
                       " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%'" +
@@ -775,6 +793,11 @@
                          type: [r.sub && r.sub.length <= 48 ? r.sub : "", hubSection(r.section)].filter(Boolean).join(" · "),
                          _raw: r.url, _sub: r.sub || "" };
             });
+        }).then(function (items) {
+            return Promise.all(items.map(function (it) {
+                var big = scdnBigger(it._raw);
+                return big.length ? probe(big, it.bg).then(function (u) { it.bg = u; return it; }) : it;
+            }));
         }).then(function (items) {
             // Streaming apps publish small pictures: the title's own backdrop and logo from TMDB, when a key exists
             if (!KEYS.tmdb) return items;
