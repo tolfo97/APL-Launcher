@@ -25,7 +25,7 @@
     var READ = { willReadFrequently: true };
 
     var APL = global.APL, sys = APL.sys;
-    var VERSION = 3, PREFIX = "apl.gen.";        // 3: sheets in the logo's own colors, made again
+    var VERSION = 4, PREFIX = "apl.gen.";        // 4: clean cut-out edges, light Large Logo. 3: sheets in the logo's own colors, made again
     var TILE_W = 500, TILE_H = 300, BG_W = 1920, BG_H = 1080;
     var GOOD_ICON = 200;                 // below this, look for better before taking the app's icon
     var ICON_SETS = ["https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/",
@@ -121,7 +121,7 @@
         var uniform = !transparent && far[Math.floor(far.length * 0.85)] <= 26;
 
         // The logo: whatever is neither transparent nor the border's color
-        var minX = w, minY = h, maxX = -1, maxY = -1, count = 0, sum = 0, buckets = {};
+        var minX = w, minY = h, maxX = -1, maxY = -1, count = 0, sum = 0, bright = 0, buckets = {};
         for (py = 0; py < h; py++) {
             for (px = 0; px < w; px++) {
                 i = (py * w + px) * 4;
@@ -133,6 +133,7 @@
                 count++;
                 var p = { r: d[i], g: d[i + 1], b: d[i + 2] }, q = toHsl(p);
                 sum += lum(p);
+                if (lum(p) > 200) bright++;
                 if (q.s > 28 && q.l > 14 && q.l < 88) {
                     var k = Math.floor(q.h / 24), b = buckets[k] || (buckets[k] = { n: 0, h: 0, s: 0, l: 0 });
                     b.n++; b.h += q.h; b.s += q.s; b.l += q.l;
@@ -157,6 +158,7 @@
             logoMode: (transparent || uniform) && share > 0.01 && share < 0.92,
             box: maxX < 0 ? null : { x: minX / w, y: minY / h, w: (maxX - minX + 1) / w, h: (maxY - minY + 1) / h },
             lum: count ? sum / count : 128,
+            bright: count ? bright / count : 0,                // the share of white in the logo (white on a pale wall would vanish)
             accent: best ? { h: best.h / best.n, s: clamp(best.s / best.n, 50, 90), l: clamp(best.l / best.n, 40, 62) } : null,
             second: next ? { h: next.h / next.n, s: next.s / next.n, l: next.l / next.n } : null
         };
@@ -173,7 +175,21 @@
         x.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
         if (!s.transparent) {
             var im = x.getImageData(0, 0, sw, sh), p = im.data, i;
-            for (i = 0; i < p.length; i += 4) p[i + 3] = Math.min(p[i + 3], clamp((dist(s.edge, p[i], p[i + 1], p[i + 2]) - 14) * 5, 0, 255));
+            /* Colour to alpha: a pixel that is the logo blended with the background goes back to the logo's own
+               colour with the share of it as alpha. Without it, the anti-aliased edge kept the background's tint
+               at half opacity: a pale or dark dashed outline all round the logo. */
+            var ch = [s.edge.r, s.edge.g, s.edge.b], k, a, d, room;
+            for (i = 0; i < p.length; i += 4) {
+                a = 0;
+                for (k = 0; k < 3; k++) {
+                    d = p[i + k] - ch[k];
+                    room = d > 0 ? 255 - ch[k] : ch[k];
+                    if (room > 0) a = Math.max(a, Math.abs(d) / room);
+                }
+                a = clamp((a - 0.14) / 0.86, 0, 1);      // 0.14: a tile that is a gradient is not one colour
+                if (a > 0) for (k = 0; k < 3; k++) p[i + k] = clamp(ch[k] + (p[i + k] - ch[k]) / a, 0, 255);
+                p[i + 3] = Math.min(p[i + 3], Math.round(a * 255));
+            }
             x.putImageData(im, 0, 0);
         }
         return c;
@@ -259,10 +275,10 @@
     /* ---------- background ---------- */
     /* Large Logo: dark, with a soft halo in the app's color behind the logo, the style of the old
        catalog cards, now drawn here for every app. */
-    function paintBg(logo, hue, sat) {
-        var c = canvas(BG_W, BG_H), x = c.getContext("2d", READ), a = hslToRgb(hue, sat, 50), cy = BG_H * 0.44;
+    function paintBg(logo, hue, sat, light) {
+        var c = canvas(BG_W, BG_H), x = c.getContext("2d", READ), a = hslToRgb(hue, sat, light ? 62 : 50), cy = BG_H * 0.44;
         var o = "rgba(" + Math.round(a.r) + "," + Math.round(a.g) + "," + Math.round(a.b) + ",";
-        x.fillStyle = "#07080c";
+        x.fillStyle = light ? "#eceef4" : "#07080c";
         x.fillRect(0, 0, BG_W, BG_H);
         function halo(px, py, rx, ry, alpha, stop) {
             x.save();
@@ -275,8 +291,8 @@
             x.fillRect(-rx, -rx, rx * 2, rx * 2);
             x.restore();
         }
-        halo(BG_W / 2, cy, BG_W * 0.6, BG_H * 0.7, 0.42, 0.7);
-        halo(BG_W / 2, BG_H * 1.15, BG_W * 1.1, BG_H * 0.8, 0.22, 0.6);
+        halo(BG_W / 2, cy, BG_W * 0.6, BG_H * 0.7, light ? 0.34 : 0.42, 0.7);
+        halo(BG_W / 2, BG_H * 1.15, BG_W * 1.1, BG_H * 0.8, light ? 0.18 : 0.22, 0.6);
         if (logo) drawLogo(x, logo, BG_W / 2, cy, 820, logo.icon ? 400 : 320);
         return c.toDataURL("image/jpeg", 0.84);
     }
@@ -533,7 +549,12 @@
         out.tile = paintTile(base, logo);
         out.accent = rgb(hslToRgb(hue, sat, 50));
         if (mode === SHEETS) { var two = sheets(app.id, { h: hue, s: sat, l: lit }, st); out.bgDark = two.dark; out.bgLight = two.light; }
-        else out.bg = paintBg(logo, hue, sat);
+        else {
+            out.bg = paintBg(logo, hue, sat, false);
+            /* The light theme: a light halo, unless the logo is itself pale (white on pale would vanish) */
+            var pale = logo.text || (st && st.logoMode && (st.lum > 185 || st.bright > 0.15));
+            out.bgLight = pale ? out.bg : paintBg(logo, hue, sat, true);
+        }
         return out;
     }
 
@@ -546,13 +567,14 @@
     function put(app, r) {
         try { global.localStorage.setItem(PREFIX + app.id, JSON.stringify(r)); } catch (e) {}   // full: made again at the next start-up
     }
-    function bgOf(r) { return r.bgDark ? (lightTheme() ? r.bgLight : r.bgDark) : r.bg; }
+    function bgOf(r) { return r.bgDark ? (lightTheme() ? r.bgLight : r.bgDark) : (r.bgLight && lightTheme() ? r.bgLight : r.bg); }
     function use(app, r) {
         var changed = false;
         if (!app.tile && !app.tileHtml && r.tile) { app.tile = r.tile; app.madeTile = true; changed = true; }
         if (!app.bg && !app.shelfHtml && (r.bg || r.bgDark)) {
             app.bg = bgOf(r); app.madeBg = true; changed = true;
             if (r.bgDark) { app.bgBlur = app.bg; app.sheets = r; }                     // already blurred: the grid uses it as is
+            else if (r.bgLight) app.themed = r;                                        // Large Logo: one picture per theme
         }
         if (!app.accent && r.accent) app.accent = r.accent;
         return changed;
@@ -566,12 +588,14 @@
         app.bg = null;
         if (app.sheets) app.bgBlur = null;
         app.sheets = null;
+        app.themed = null;
         app.madeBg = false;
     }
     /* The theme changed: the sheets of the other theme, already made. */
     function retheme(apps) {
         var changed = false;
         apps.forEach(function (a) {
+            if (a.themed) { var tb = bgOf(a.themed); if (tb !== a.bg) { a.bg = tb; changed = true; } return; }
             if (!a.sheets) return;
             var bg = bgOf(a.sheets);
             if (bg !== a.bg) { a.bg = a.bgBlur = bg; changed = true; }

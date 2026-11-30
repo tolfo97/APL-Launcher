@@ -161,11 +161,12 @@
         var m = lookup(app.id, app.name);
         return {
             id: app.id,
-            name: m.name || app.name || app.id,
+            name: (m.key === "appstore" && m.name ? global.APL.t(m.name) : m.name) || app.name || app.id,
             icon: app.icon || null,
             accent: m.accent || app.accent || null,
             eyebrow: global.APL.t(m.eyebrow || "APP"),
             tile: asset(m.tile) || null,
+            bg: m.key ? asset(m.bg) || null : null,          // catalogue only (META's bg files do not exist): our own full-screen picture (App Store, Settings, Workspace)
             key: m.key || null,
             live: m.live || null,             // "youtube" for TizenTube             // full-frame artwork of the tile (like tvOS icons)
             favorite: favorites().indexOf(app.id) !== -1 || isTizenTube(app.id, app.name)

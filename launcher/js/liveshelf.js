@@ -41,6 +41,38 @@
             while ((m = re.exec(text))) { if (!K[m[1]]) K[m[1]] = m[2]; }
         } catch (e) {}
     })();
+    /* Keys pasted on the screen (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
+       in the app, and first over the ones the installer wrote. */
+    /* Every service that needs a key. To add one: a line here and the key is typed, saved and read like the others;
+       "url" is where its key is obtained, shown as a QR code in the keys window; "check" gives a URL that
+       answers 400/401/403 to a wrong key, so the key is tried before it is kept. */
+    var PROVIDERS = [
+        { id: "tmdb", name: "TMDB", use: "Posters, synopses and the Top Shelf rows", url: "https://www.themoviedb.org/settings/api",
+          check: function (k) { return "https://api.themoviedb.org/3/configuration?api_key=" + k; } },
+        { id: "youtube", name: "YouTube", use: "Trailers and trending videos", url: "https://developers.google.com/youtube/registering_an_application",
+          check: function (k) { return "https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=" + k; } },
+        { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/",
+          check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + k; } }
+    ];
+    var KEY_STORE = "apl.keys", KEY_NAMES = PROVIDERS.map(function (p) { return p.id; });
+    function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
+    var PKG_KEYS = {};                      // the keys the installer wrote, before the typed ones take over
+    KEY_NAMES.forEach(function (n) { if (global.APL_KEYS[n]) PKG_KEYS[n] = global.APL_KEYS[n]; });
+    (function () { var sk = savedKeys(); KEY_NAMES.forEach(function (n) { if (typeof sk[n] === "string" && sk[n]) global.APL_KEYS[n] = sk[n]; }); })();
+    /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
+    function readKeys(text) {
+        var t = String(text || ""), out = {}, m;
+        var re = /\b(tmdb|youtube|fanart)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
+        while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
+        if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
+            var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], jw = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/), sk = savedKeys();
+            if (yt) out.youtube = yt[0];
+            if (jw) out.tmdb = jw[0];
+            else if (hx.length > 1) { out.tmdb = hx[0]; out.fanart = hx[1]; }
+            else if (hx.length === 1) { if (sk.tmdb && !sk.fanart) out.fanart = hx[0]; else out.tmdb = hx[0]; }
+        }
+        return out;
+    }
     var KEYS = global.APL_KEYS;
     var TTL = 6 * 3600 * 1000;
     var CACHE_VERSION = 9;              // 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
@@ -70,7 +102,7 @@
         HU: "Europe/Budapest", TR: "Europe/Istanbul", UA: "Europe/Kiev Europe/Kyiv", RU: "Europe/Moscow",
         US: "America/New_York America/Chicago America/Denver America/Los_Angeles America/Phoenix America/Anchorage America/Detroit Pacific/Honolulu",
         CA: "America/Toronto America/Vancouver America/Edmonton America/Winnipeg America/Halifax America/Regina America/St_Johns",
-        MX: "America/Mexico_City America/Monterrey America/Tijuana", BR: "America/Sao_Paulo", AR: "America/Argentina/Buenos_Aires America/Buenos_Aires",
+        MX: "America/Mexico_City America/Monterrey America/Tijuana", BR: "America/Sao_Paulo America/Manaus America/Fortaleza America/Recife America/Bahia America/Belem America/Cuiaba America/Campo_Grande America/Rio_Branco America/Noronha America/Araguaina America/Maceio America/Porto_Velho America/Boa_Vista America/Santarem America/Eirunepe", AR: "America/Argentina/Buenos_Aires America/Buenos_Aires",
         CL: "America/Santiago", CO: "America/Bogota", PE: "America/Lima"
     };
     function zoneRegion() {
@@ -126,7 +158,7 @@
     /* TMDB (JustWatch) "provider" ids of the services (the same in every country). */
     var TMDB_PROVIDERS = {
         netflix: 8, primevideo: "9|119", disneyplus: 337, appletv: 350,
-        paramountplus: 531, crunchyroll: 283, rakutentv: 35, plutotv: 300, canalplus: 381,
+        hbomax: "384|1899", paramountplus: 531, crunchyroll: 283, rakutentv: 35, plutotv: 300, canalplus: 381,
         jiohotstar: 2336, sonyliv: 237
     };
 
@@ -627,7 +659,11 @@
     /* Sport: next Ligue 1 and Champions League matches (TheSportsDB,
        free public key). Background = the match's picture, else a picture of the competition. */
     var SPORTSDB = "https://www.thesportsdb.com/api/v1/json/123/";
-    var LEAGUES = [{ id: 4334, name: "Ligue 1" }, { id: 4480, name: APL.t("Champions League") }];
+    /* In Brazil: the Brasileirão and the Libertadores (TheSportsDB 4351 and 4501), then the Champions League */
+    function leagues() {
+        return REGION === "BR" ? [{ id: 4351, name: "Brasileirão" }, { id: 4501, name: "Libertadores" }, { id: 4480, name: APL.t("Champions League") }]
+                               : [{ id: 4334, name: "Ligue 1" }, { id: 4480, name: APL.t("Champions League") }];
+    }
     var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     function when(e) {
@@ -637,7 +673,7 @@
         return APL.t("{weekday} {month} {day} · {time}", { weekday: APL.t(DAYS[d.getDay()]), month: APL.t(MONTHS[d.getMonth()]), day: d.getDate(), time: hh + ":" + mm });
     }
     function sports() {
-        return Promise.all(LEAGUES.map(function (L) {
+        return Promise.all(leagues().map(function (L) {
             return Promise.all([
                 getJson(SPORTSDB + "eventsnextleague.php?id=" + L.id).catch(function () { return {}; }),
                 getJson(SPORTSDB + "lookupleague.php?id=" + L.id).catch(function () { return {}; })
@@ -933,6 +969,210 @@
     // Once Vetro is up (system.js checks it at 4 s): the first app in focus already has its own rows
     if (!APL.sys.PREVIEW) setTimeout(refreshHub, 6000);
 
+    /* ---------- the keys window (Settings > Apps > API Keys) ----------
+       A list of services; pick one to type or paste its key, with a QR code to the official page to get one. */
+    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false;
+    var kTitle, kListView, kEditView, kQrBox, kListRows = [], kEditRows = [], kView = "list", kCur = null, kBusy = false;
+    function kEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function kName(id) { for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i].name; return id; }
+    function kStatus() {
+        var on = KEY_NAMES.filter(function (n) { return !!KEYS[n]; });
+        return on.length ? APL.t("Active: {list}", { list: on.map(kName).join(", ") }) : APL.t("No key active.");
+    }
+    function kTyped(id) { return !!savedKeys()[id]; }
+    function kRow(label, sub) {
+        var row = kEl("div", "wpick__row");
+        row.appendChild(kEl("span", "wpick__name", label));
+        if (sub) row.appendChild(kEl("span", "wpick__region", sub));
+        return row;
+    }
+    function kBuild() {
+        kRoot = kEl("section", "wpick");
+        var box = kEl("div", "wpick__box");
+        kTitle = kEl("h2", "wpick__title", APL.t("API Keys"));
+        box.appendChild(kTitle);
+        kListView = kEl("div", "wpick__list");
+        box.appendChild(kListView);
+        kEditView = kEl("div", "");
+        kField = kEl("input", "wpick__field");
+        kField.type = "text";
+        kField.maxLength = 4000;
+        kField.setAttribute("autocomplete", "off");
+        kField.setAttribute("spellcheck", "false");
+        kNote = kEl("p", "wpick__note", "");
+        kQrBox = kEl("div", "wpick__qr");
+        kEditView.appendChild(kField);
+        kEditView.appendChild(kNote);
+        kEditView.appendChild(kQrBox);
+        var er = kEl("div", "wpick__list");
+        kEditRows = [kRow(APL.t("Save and Activate")), kRow(APL.t("Remove This Key")), kRow(APL.t("Back"))];
+        kEditRows.forEach(function (r) { er.appendChild(r); });
+        kEditView.appendChild(er);
+        box.appendChild(kEditView);
+        kRoot.appendChild(box);
+        document.body.appendChild(kRoot);
+        kField.addEventListener("keydown", function (e) {
+            var c = e.keyCode;
+            if (c === 13 || c === 65376) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(1); }
+            else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(0); }
+        });
+        kNav = new APL.Nav({
+            onSelect: function (i) { if (kView === "list") kPickList(i); else kPickEdit(i); },
+            onBack: function () { if (kView === "edit") kShowList(); else kClose(); }
+        });
+    }
+    function kShowList() {
+        kView = "list"; kCur = null;
+        kField.blur();
+        kTitle.textContent = APL.t("API Keys");
+        kEditView.style.display = "none";
+        kListView.style.display = "";
+        kListView.innerHTML = "";
+        kListRows = PROVIDERS.map(function (p) {
+            var row = kRow(p.name, (KEYS[p.id] ? (kTyped(p.id) ? APL.t("Key active") : APL.t("Installer key")) : APL.t("No key")) + " · " + APL.t(p.use));
+            kListView.appendChild(row);
+            return row;
+        });
+        [APL.t("Paste Several Keys"), APL.t("Remove All Pasted Keys")].forEach(function (t) {
+            var row = kRow(t); kListView.appendChild(row); kListRows.push(row);
+        });
+        kNav.setTiles(kListRows);
+        kNav.focus(0);
+    }
+    function kShowEdit(p) {
+        kView = "edit"; kCur = p;
+        kListView.style.display = "none";
+        kEditView.style.display = "";
+        kTitle.textContent = p ? p.name : APL.t("Paste Several Keys");
+        kField.value = "";
+        kField.placeholder = p ? APL.t("Type or paste the key") : APL.t("Paste the keys here");
+        kNote.textContent = p ? (kTyped(p.id) ? APL.t("A key is active. Typing a new one replaces it.") : KEYS[p.id] ? APL.t("The installer's key is active. Typing a new one replaces it.") : APL.t(p.use)) : kStatus();
+        kQrBox.innerHTML = "";
+        if (p) {
+            kQrBox.style.display = "";
+            if (APL.qr) kQrBox.appendChild(APL.qr.canvas(p.url, 230));
+            var t = kEl("div", "wpick__qrtext");
+            t.appendChild(kEl("div", "wpick__qrhead", APL.t("Don't have a key? Scan the QR code to get one for free.")));
+            t.appendChild(kEl("div", "wpick__qrurl", p.url.replace(/^https?:\/\//, "")));
+            kQrBox.appendChild(t);
+        } else kQrBox.style.display = "none";
+        var canRemove = !!p && kTyped(p.id);
+        kEditRows[1].style.display = canRemove ? "" : "none";
+        var tiles = [kField, kEditRows[0]];
+        if (canRemove) tiles.push(kEditRows[1]);
+        tiles.push(kEditRows[2]);
+        kNav.setTiles(tiles);
+        kNav.focus(0);
+        kField.focus();
+    }
+    function kPickList(i) {
+        if (i < PROVIDERS.length) kShowEdit(PROVIDERS[i]);
+        else if (i === PROVIDERS.length) kShowEdit(null);
+        else kClear();
+    }
+    function kPickEdit(i) {
+        if (i === 0) { kField.focus(); return; }
+        if (i === 1) { kSave(); return; }
+        if (kCur && kTyped(kCur.id) && i === 2) { kRemoveOne(); return; }
+        kShowList();
+    }
+    function kReload(msg) {
+        APL.toast(msg, true);
+        global.setTimeout(function () { global.location.reload(); }, 900);
+    }
+    function kStore(sk) {
+        try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); return true; } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return false; }
+    }
+    /* Tries a key on its service: "ok", "bad" (refused) or "unknown" (no answer: offline, or the service is down) */
+    function kCheck(id, key, done) {
+        var pr = null, i, finished = false;
+        for (i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) pr = PROVIDERS[i];
+        if (!pr || !pr.check) { done("unknown"); return; }
+        function end(r) { if (!finished) { finished = true; done(r); } }
+        try {
+            var x = new global.XMLHttpRequest();
+            x.open("GET", pr.check(encodeURIComponent(key)), true);
+            x.timeout = 8000;
+            x.onload = function () { end(x.status >= 200 && x.status < 300 ? "ok" : (x.status === 400 || x.status === 401 || x.status === 403) ? "bad" : "unknown"); };
+            x.onerror = x.ontimeout = function () { end("unknown"); };
+            x.send(null);
+        } catch (e) { end("unknown"); }
+    }
+    function kCheckAll(cand, done) {
+        var ids = Object.keys(cand), res = {}, left = ids.length;
+        if (!left) { done(cand, res); return; }
+        ids.forEach(function (id) {
+            kCheck(id, cand[id], function (r) {
+                res[id] = r;
+                if (--left) return;
+                if (cand.tmdb && cand.fanart && res.tmdb === "bad" && res.fanart === "bad") {   // two keys of the same shape, pasted the other way round
+                    var sw = { tmdb: cand.fanart, fanart: cand.tmdb };
+                    kCheck("tmdb", sw.tmdb, function (a) {
+                        kCheck("fanart", sw.fanart, function (b) {
+                            if (a !== "bad" && b !== "bad") { cand.tmdb = sw.tmdb; cand.fanart = sw.fanart; res.tmdb = a; res.fanart = b; }
+                            done(cand, res);
+                        });
+                    });
+                } else done(cand, res);
+            });
+        });
+    }
+    function kSave() {
+        if (kBusy) return;
+        var v = String(kField.value || ""), found = readKeys(v), cand = {};
+        if (kCur) {
+            var key = found[kCur.id] || v.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+            if (!/^[A-Za-z0-9_.-]{8,}$/.test(key)) { kNote.textContent = APL.t("That doesn't look like a key. Type or paste only the key."); kNav.focus(0); return; }
+            cand[kCur.id] = key;
+        } else {
+            cand = found;
+            if (!Object.keys(cand).length) { kNote.textContent = APL.t("No key found in this text. Paste the keys.local.js file or lines like tmdb: \"…\"."); kNav.focus(0); return; }
+        }
+        kBusy = true;
+        kNote.textContent = APL.t("Checking the key…");
+        kCheckAll(cand, function (keys, res) {
+            kBusy = false;
+            var bad = Object.keys(res).filter(function (n) { return res[n] === "bad"; });
+            if (bad.length) { kNote.textContent = APL.t("{name} refused this key. Check it and try again.", { name: bad.map(kName).join(", ") }); kNav.focus(0); return; }
+            var sk = savedKeys();
+            Object.keys(keys).forEach(function (n) { sk[n] = keys[n]; });
+            if (!kStore(sk)) return;
+            clearCache();
+            kClose();
+            kReload(APL.t("Keys saved. Restarting the launcher…"));
+        });
+    }
+    function kRemoveOne() {
+        var sk = savedKeys();
+        delete sk[kCur.id];
+        if (!kStore(sk)) return;
+        clearCache();
+        kClose();
+        kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
+    }
+    function kClear() {
+        try { global.localStorage.removeItem(KEY_STORE); } catch (e) {}
+        clearCache();
+        kClose();
+        kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
+    }
+    function kClose() {
+        if (!kOpen) return;
+        kOpen = false;
+        kField.blur();
+        kRoot.classList.remove("is-open");
+        APL.popNav(kNav);
+    }
+    function openKeys() {
+        if (kOpen) return;
+        if (!kRoot) kBuild();
+        kOpen = true;
+        kRoot.classList.add("is-open");
+        APL.pushNav(kNav);
+        kShowList();
+    }
+    APL.liveKeys = { open: openKeys, status: kStatus };
+
     APL.live = {
         searchArt: searchArt,
         logoOf: logoArt,
@@ -942,7 +1182,8 @@
         noteOf: noteOf,
         metaOf: metaOf,
         hasSource: function (app) { return !!sourceFor(app); },
-        keys: function () { return { tmdb: !!KEYS.tmdb, youtube: !!KEYS.youtube, fanart: !!KEYS.fanart }; },
+        keys: function () { var o = {}; KEY_NAMES.forEach(function (n) { o[n] = !!KEYS[n]; }); return o; },
+        providers: PROVIDERS,
         region: function () { return REGION; }                           // the screen's country (autoart.js too)
     };
 })(window);

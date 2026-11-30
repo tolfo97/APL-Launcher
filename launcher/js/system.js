@@ -32,6 +32,7 @@
         clock24: true,
         showHint: true,
         reduceMotion: false,
+        textSize: "normal",         // normal | large | larger (Settings > Appearance > Text Size)
         dnd: false,
         sleepTimer: 0,              // minutes, 0 = off
         sleepAt: 0,                 // timestamp of the scheduled sleep
@@ -874,7 +875,7 @@
         { id: "pictureMode", get: "GetPictureMode i 0", set: "SetPictureMode ii", coded: true }
     ];
     /* Modes in this screen's Samsung list, noted on the M8 (Game Mode forces another one). */
-    var PICTURE_MODES = [[65536, APL.t("Dynamic")], [65537, "Standard"], [65552, APL.t("Eco")], [65538, APL.t("Movie")]];
+    var PICTURE_MODES = [[65536, APL.t("Dynamic")], [65537, APL.t("Standard")], [65552, APL.t("Eco")], [65538, APL.t("Movie")]];
     var GAME_PICTURE = 458769;
     function pictureModeName(v) {
         if (v === GAME_PICTURE) return APL.t("Game");

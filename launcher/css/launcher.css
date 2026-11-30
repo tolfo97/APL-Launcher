@@ -214,6 +214,10 @@ html, body {
 .wpick__row.is-focused { background: #fff; color: #000; transform: scale(1.03); }
 .wpick__name { font-size: 28px; font-weight: 600; }
 .wpick__region { font-size: 20px; opacity: 0.7; }
+.wpick__qr { display: flex; align-items: center; gap: 32px; margin: 4px 0 18px; padding: 18px; border-radius: 18px; background: #2c2c2e; }
+.wpick__qr canvas { flex: none; width: 230px; height: 230px; border-radius: 12px; }
+.wpick__qrhead { font-size: 26px; font-weight: 600; line-height: 1.3; }
+.wpick__qrurl { margin-top: 12px; font-size: 20px; opacity: 0.65; word-break: break-all; }
 .status__avatar {
     width: 46px; height: 46px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #ffd9a0, #e58a5c 45%, #6b3fb8 100%);
@@ -706,6 +710,7 @@ html, body {
 }
 .cc__t--row .cc__ico { width: 58px; height: 58px; }
 .cc__t--slider .cc__ico { background: none; width: 40px; }
+.cc__t--slider .cc__ico > svg { flex: none; }   /* the brightness icon never shrinks inside its box */
 .cc__t.is-on .cc__ico { background: var(--tint, #0a84ff); color: #fff; }
 .cc__bigico { display: flex; }
 .cc__txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
@@ -1222,8 +1227,21 @@ html, body {
 .theme-light .settings__desc, .theme-light .settings__path, .theme-light .srow__section { color: #55555b; }
 .theme-light .settings__full { color: #6e6e73; }
 /* Menus, folders, switcher */
-.theme-light .appmenu__panel { background: rgba(250, 250, 253, 0.97); color: #1d1d1f; }
-.theme-light .aplalert__box { background: rgba(250, 250, 253, 0.98); color: #1d1d1f; }
+.theme-light .appmenu__panel, .theme-light.perf .appmenu__panel { background: rgba(250, 250, 253, 0.82); color: #1d1d1f; }
+.theme-light .appmenu__item { color: #1d1d1f; }
+.theme-light .appmenu__item.is-destructive { color: #ff3b30; }
+.theme-light .appmenu__item.is-focused { background: #fff; color: #1d1d1f; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); }
+.theme-light .appmenu__item.is-focused.is-destructive { color: #ff3b30; }
+/* Alerts: the text sat directly on the dim in the dark theme; in the light one it kept its white (invisible) */
+.theme-light .aplalert, .theme-light.perf .aplalert { background: rgba(232, 233, 240, 0.74); }
+.theme-light .aplalert__box { background: none; color: #1d1d1f; }
+.theme-light .aplalert__title { color: #1d1d1f; }
+.theme-light .aplalert__msg { color: #55555b; }
+.theme-light .aplalert__qrurl { color: #3a3a3f; }
+.theme-light .aplalert__btn { background: rgba(0, 0, 0, 0.07); color: #1d1d1f; }
+.theme-light .aplalert__btn.is-destructive { color: #ff3b30; }
+.theme-light .aplalert__btn.is-focused { background: #fff; color: #1d1d1f; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18); }
+.theme-light .aplalert__btn.is-focused.is-destructive { color: #ff3b30; }
 .theme-light .folder { background: rgba(236, 238, 244, 0.94); color: #1d1d1f; }
 .theme-light .sw { background: rgba(236, 238, 244, 0.96); color: #1d1d1f; }
 .theme-light .sw__hint { color: #55555b; }
@@ -1539,3 +1557,32 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .has-settings .bg.is-motion,
 .has-profiles .bg.is-motion,
 .has-wdg .bg.is-motion { animation-play-state: paused; }
+
+/* ===================== TEXT SIZE (Settings > Appearance > Text Size) =====================
+   Large (.ts-1) and Larger (.ts-2). Text with room around it grows 15 % / 30 %; a row with a fixed height
+   (Settings rows, the menu's items, the alert's buttons) grows 8 % / 15 %, and the rest is cut with an ellipsis. */
+.ts-1 .tile__label, .ts-1 .tfx--name > span { font-size: 28px; }
+.ts-2 .tile__label, .ts-2 .tfx--name > span { font-size: 31px; }
+.ts-1 .toast { font-size: 26px; }              .ts-2 .toast { font-size: 30px; }
+.ts-1 .settings__desc { font-size: 29px; }     .ts-2 .settings__desc { font-size: 33px; }
+.ts-1 .settings__path { font-size: 1.15em; }   .ts-2 .settings__path { font-size: 1.3em; }
+.ts-1 .shelfinfo__title { font-size: 50px; }   .ts-2 .shelfinfo__title { font-size: 57px; }
+.ts-1 .shelfinfo__open { font-size: 28px; }    .ts-2 .shelfinfo__open { font-size: 31px; }
+.ts-1 .shelfinfo__meta { font-size: 30px; }    .ts-2 .shelfinfo__meta { font-size: 34px; }
+.ts-1 .shelfinfo__desc { font-size: 30px; max-height: 122px; }  .ts-2 .shelfinfo__desc { font-size: 34px; max-height: 138px; }
+.ts-1 .cc__sub { font-size: 23px; }            .ts-2 .cc__sub { font-size: 26px; }
+.ts-1 .cc__title { font-size: 27px; }          .ts-2 .cc__title { font-size: 29px; }
+.ts-1 .srow { font-size: 32px; }               .ts-2 .srow { font-size: 34px; }
+.ts-1 .appmenu__item { font-size: 33px; }      .ts-2 .appmenu__item { font-size: 35px; }
+.ts-1 .aplalert__title { font-size: 52px; }    .ts-2 .aplalert__title { font-size: 60px; }
+.ts-1 .aplalert__msg { font-size: 34px; }      .ts-2 .aplalert__msg { font-size: 39px; }
+.ts-1 .aplalert__btn { font-size: 34px; }      .ts-2 .aplalert__btn { font-size: 36px; }
+
+/* Light theme: the keys window and the other pickers */
+.theme-light .wpick { background: rgba(255,255,255,0.45); }
+.theme-light .wpick__box { background: rgba(250,250,253,0.96); color: #1d1d1f; }
+.theme-light .wpick__field { background: #e6e7ee; color: #1d1d1f; }
+.theme-light .wpick__field.is-focused { border-color: #1d1d1f; }
+.theme-light .wpick__note, .theme-light .wpick__qrurl { color: rgba(29,29,31,0.62); opacity: 1; }
+.theme-light .wpick__row, .theme-light .wpick__qr { background: #e6e7ee; color: #1d1d1f; }
+.theme-light .wpick__row.is-focused { background: #1d1d1f; color: #fff; }
