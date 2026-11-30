@@ -25,7 +25,7 @@ param(
     [string]$OutFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\APL-Launcher.wgt"),
     [string]$OverlayFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\APL-Overlay.tpk"),
     [string]$SfProDir,   # optional: copies the SF Pro fonts before building
-    [string]$Repo = "Knikt/APL-Launcher",
+    [string]$Repo = "tolfo97/APL-Launcher",
     [switch]$WebOnly,
     [string]$Tizen6 = ""   # '6.0' or '6.5'
 )
