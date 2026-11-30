@@ -30,8 +30,11 @@ function Send-Progress([int]$Percent, [string]$Text) {
 function Find-CSharpCompiler {
     foreach ($dir in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
         if (-not $dir) { continue }
-        $found = Get-ChildItem (Join-Path $dir "Microsoft Visual Studio") -Filter csc.exe -Recurse -ErrorAction SilentlyContinue |
-                 Where-Object { $_.FullName -match 'Roslyn' } | Select-Object -First 1
+        $found = $null
+        try {
+            $found = Get-ChildItem (Join-Path $dir "Microsoft Visual Studio") -Filter csc.exe -Recurse -ErrorAction SilentlyContinue |
+                     Where-Object { $_.FullName -match 'Roslyn' } | Select-Object -First 1
+        } catch {}
         if ($found) { return $found.FullName }
     }
     return $null
