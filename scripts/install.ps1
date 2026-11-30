@@ -59,7 +59,8 @@ function Search-Tool([string]$name) {
                "$env:USERPROFILE\Documents", "$env:USERPROFILE\Downloads")
     foreach ($r in $roots) {
         if (-not (Test-Path $r)) { continue }
-        $hit = Get-ChildItem -LiteralPath $r -Recurse -Filter $name -ErrorAction SilentlyContinue -Depth 9 | Select-Object -First 1
+        $hit = $null
+        try { $hit = Get-ChildItem -LiteralPath $r -Recurse -Filter $name -ErrorAction SilentlyContinue -Depth 9 | Select-Object -First 1 } catch {}   # OneDrive placeholders can throw even with SilentlyContinue
         if ($hit) { return $hit.FullName }
     }
     return $null
@@ -278,7 +279,9 @@ function Find-CertCandidates {
     foreach ($r in $roots) {
         if (-not (Test-Path $r)) { continue }
         $depth = if ($r -eq $env:USERPROFILE) { 6 } else { 8 }
-        Get-ChildItem -LiteralPath $r -Recurse -Depth $depth -Filter 'password.txt' -ErrorAction SilentlyContinue | ForEach-Object {
+        $pwFiles = @()
+        try { $pwFiles = @(Get-ChildItem -LiteralPath $r -Recurse -Depth $depth -Filter 'password.txt' -ErrorAction SilentlyContinue) } catch {}   # OneDrive placeholders can throw even with SilentlyContinue
+        $pwFiles | ForEach-Object {
             $d = $_.DirectoryName
             if ($seen[$d]) { return }
             $seen[$d] = $true
