@@ -30,31 +30,31 @@ $ErrorActionPreference = 'Stop'
 $Quiet = $Plan -or $Unattended
 
 function Fail([string]$msg) {
-    Write-Host ""; Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg") -ForegroundColor Red; Write-Host ""
+    Write-Host ""; Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg" "  PROBLEMA: $msg") -ForegroundColor Red; Write-Host ""
     if ($Quiet) { Send-Gui "APL-RESULT fail $msg"; exit 1 }
-    Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer"); exit 1
+    Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar"); exit 1
 }
 # Accepts y/yes/o/oui whatever the language shown; anything else (or Enter) means no.
-function Ask-YesNo([string]$q) { return ((Read-Host ("  $q " + (Tr "(y/N)" "(o/N)"))) -match '^[oOyY]') }
+function Ask-YesNo([string]$q) { return ((Read-Host ("  $q " + (Tr "(y/N)" "(o/N)" "(s/N)"))) -match '^[oOyY]') }
 
 if (-not $Quiet) { Clear-Host }
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - screen optimization" "        APL Launcher - optimisation de l'écran") -ForegroundColor White
+Write-Host (Tr "        APL Launcher - screen optimization" "        APL Launcher - optimisation de l'écran" "        APL Launcher - otimização da TV") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 $savedIp = Get-SavedTvIp
-if (-not $TvIp -and -not $Quiet) { $TvIp = Read-Host ((Tr "  Screen IP address" "  Adresse IP de l'écran") + $(if ($savedIp) { " [$savedIp]" } else { "" })) }
+if (-not $TvIp -and -not $Quiet) { $TvIp = Read-Host ((Tr "  Screen IP address" "  Adresse IP de l'écran" "  Endereço IP da TV") + $(if ($savedIp) { " [$savedIp]" } else { "" })) }
 if ([string]::IsNullOrWhiteSpace($TvIp)) { $TvIp = $savedIp }
 $base = "http://$TvIp`:$(Get-VetroPort)"
 
 if (-not (Test-Vetro $TvIp)) {
-    Fail (Tr "Vetro is not responding. On the screen: open Vetro once (Apps), wait 1 minute, and check that 'Host PC IP' is 127.0.0.1." "Vetro ne répond pas. Sur l'écran : ouvre Vetro une fois (Applis), attends 1 minute, et vérifie que « Host PC IP » vaut 127.0.0.1.")
+    Fail (Tr "Vetro is not responding. On the screen: open Vetro once (Apps), wait 1 minute, and check that 'Host PC IP' is 127.0.0.1." "Vetro ne répond pas. Sur l'écran : ouvre Vetro une fois (Applis), attends 1 minute, et vérifie que « Host PC IP » vaut 127.0.0.1." "O Vetro não está respondendo. Na TV: abra o Vetro uma vez (Apps), aguarde 1 minuto e verifique se 'Host PC IP' é 127.0.0.1.")
 }
 
 Write-Host ""
-Write-Host (Tr "  Reading everything that is installed (30 seconds)…" "  Lecture de tout ce qui est installé (30 secondes)…") -ForegroundColor Cyan
-try { $inv = Invoke-RestMethod -Uri "$base/apps?refresh=1" -TimeoutSec 120 } catch { Fail (Tr "could not read the inventory: $($_.Exception.Message)" "inventaire illisible : $($_.Exception.Message)") }
-if ($inv.registryError) { Fail (Tr "Vetro has no access to the app registry ($($inv.registryError))." "Vetro n'a pas accès au registre des apps ($($inv.registryError)).") }
+Write-Host (Tr "  Reading everything that is installed (30 seconds)…" "  Lecture de tout ce qui est installé (30 secondes)…" "  Lendo tudo o que está instalado (30 segundos)…") -ForegroundColor Cyan
+try { $inv = Invoke-RestMethod -Uri "$base/apps?refresh=1" -TimeoutSec 120 } catch { Fail (Tr "could not read the inventory: $($_.Exception.Message)" "inventaire illisible : $($_.Exception.Message)" "não foi possível ler o inventário: $($_.Exception.Message)") }
+if ($inv.registryError) { Fail (Tr "Vetro has no access to the app registry ($($inv.registryError))." "Vetro n'a pas accès au registre des apps ($($inv.registryError))." "O Vetro não tem acesso ao registro de apps ($($inv.registryError)).") }
 $rows = @($inv.apps)
 $running = @{}
 try {
@@ -101,17 +101,17 @@ foreach ($r in $rows) {
 function Label($r) { if ($r.name) { "$($r.name)  [$($r.appId)]" } else { $r.appId } }
 
 Write-Host ""
-Write-Host (Tr "  ===== KEPT =====" "  ===== GARDÉ =====") -ForegroundColor Green
+Write-Host (Tr "  ===== KEPT =====" "  ===== GARDÉ =====" "  ===== MANTIDOS =====") -ForegroundColor Green
 $rows | Where-Object { $keptPkgs[$_.packageId] -and $_.show } | ForEach-Object { Write-Host "    $(Label $_)" }
-Write-Host (Tr "    + App Store, HDMI sources, Samsung TV Plus, Samsung account, AirPlay, Multi View," "    + App Store, sources HDMI, Samsung TV Plus, compte Samsung, AirPlay, Multi View,")
-Write-Host (Tr "      screen mirroring, Bluetooth, and everything the system needs" "      recopie d'écran, Bluetooth, et tout ce dont le système a besoin")
+Write-Host (Tr "    + App Store, HDMI sources, Samsung TV Plus, Samsung account, AirPlay, Multi View," "    + App Store, sources HDMI, Samsung TV Plus, compte Samsung, AirPlay, Multi View," "    + App Store, fontes HDMI, Samsung TV Plus, conta Samsung, AirPlay, Multi View,")
+Write-Host (Tr "      screen mirroring, Bluetooth, and everything the system needs" "      recopie d'écran, Bluetooth, et tout ce dont le système a besoin" "      espelhamento de tela, Bluetooth e tudo o que o sistema precisa")
 Write-Host ""
-Write-Host (Tr "  ===== TO UNINSTALL ($($uninstall.Count) downloaded apps) =====" "  ===== À DÉSINSTALLER ($($uninstall.Count) apps téléchargées) =====") -ForegroundColor Yellow
+Write-Host (Tr "  ===== TO UNINSTALL ($($uninstall.Count) downloaded apps) =====" "  ===== À DÉSINSTALLER ($($uninstall.Count) apps téléchargées) =====" "  ===== A DESINSTALAR ($($uninstall.Count) apps baixados) =====") -ForegroundColor Yellow
 $uninstall | ForEach-Object { Write-Host "    $(Label $_)" }
 Write-Host ""
-Write-Host (Tr "  ===== TO TURN OFF at startup + stop ($($silence.Count) Samsung components) =====" "  ===== À COUPER au démarrage + arrêter ($($silence.Count) composants Samsung) =====") -ForegroundColor Yellow
+Write-Host (Tr "  ===== TO TURN OFF at startup + stop ($($silence.Count) Samsung components) =====" "  ===== À COUPER au démarrage + arrêter ($($silence.Count) composants Samsung) =====" "  ===== A DESATIVAR na inicialização + parar ($($silence.Count) componentes Samsung) =====") -ForegroundColor Yellow
 $silence | Group-Object { if ($_.areaLabel) { $_.areaLabel } else { $_.area } } | ForEach-Object {
-    Write-Host (Tr "    $($_.Name):" "    $($_.Name) :") -ForegroundColor DarkYellow
+    Write-Host (Tr "    $($_.Name):" "    $($_.Name) :" "    $($_.Name):") -ForegroundColor DarkYellow
     $_.Group | ForEach-Object { Write-Host "      - $(Label $_)" }
 }
 # ---------- extra system optimizations (through Vetro) ----------
@@ -121,11 +121,11 @@ $DNS_BLOCK = @('rtb-config.samsungads.com', 'dc.di.atlas.samsung.com', 'regi.di.
     'regi.bigdata.samsung.com', 'lcprd1.samsungcloudsolution.net', 'samsungads.com', 'config.samsungads.com',
     'ads.samsung.com', 'samsungacr.com', 'log-config.samsungacr.com', 'log-ingestion.samsungacr.com',
     'acr0.samsungcloudsolution.com')
-Write-Host (Tr "  ===== ALSO =====" "  ===== EN PLUS =====") -ForegroundColor Yellow
-Write-Host (Tr "    - Vetro switches 'all ads and tracking' and 'Bixby': turned off (Alexa stays on the microphone button)" "    - interrupteurs Vetro « toutes les pubs et le pistage » et « Bixby » : coupés (Alexa reste sur le bouton micro)")
-Write-Host (Tr "    - ad filter on the screen: $($DNS_BLOCK.Count) Samsung ad / tracking addresses blocked" "    - filtre anti-pub sur l'écran : $($DNS_BLOCK.Count) adresses de pub / pistage Samsung bloquées")
-Write-Host (Tr "    - cleanup of installation leftovers (frees up storage)" "    - nettoyage des restes d'installation (libère du stockage)")
-Write-Host (Tr "    - Smart Hub no longer opens by itself at power-on" "    - Smart Hub ne s'ouvre plus tout seul à l'allumage")
+Write-Host (Tr "  ===== ALSO =====" "  ===== EN PLUS =====" "  ===== TAMBÉM =====") -ForegroundColor Yellow
+Write-Host (Tr "    - Vetro switches 'all ads and tracking' and 'Bixby': turned off (Alexa stays on the microphone button)" "    - interrupteurs Vetro « toutes les pubs et le pistage » et « Bixby » : coupés (Alexa reste sur le bouton micro)" "    - O Vetro desativa 'todos os anúncios e rastreamento' e a 'Bixby': desativados (a Alexa continua no botão do microfone)")
+Write-Host (Tr "    - ad filter on the screen: $($DNS_BLOCK.Count) Samsung ad / tracking addresses blocked" "    - filtre anti-pub sur l'écran : $($DNS_BLOCK.Count) adresses de pub / pistage Samsung bloquées" "    - filtro de anúncios na TV: $($DNS_BLOCK.Count) endereços de anúncios / rastreamento da Samsung bloqueados")
+Write-Host (Tr "    - cleanup of installation leftovers (frees up storage)" "    - nettoyage des restes d'installation (libère du stockage)" "    - limpeza de restos de instalação (libera armazenamento)")
+Write-Host (Tr "    - Smart Hub no longer opens by itself at power-on" "    - Smart Hub ne s'ouvre plus tout seul à l'allumage" "    - o Smart Hub deixa de abrir sozinho ao ligar")
 
 Write-Host ""
 # Uninstalling: separate question (the listed apps are kept if the answer is no)
@@ -149,16 +149,16 @@ if ($Unattended) {
     $uninstall = @($uninstall | Where-Object { $wanted -contains $_.appId })
 } elseif ($ytRows.Count) {
     Write-Host ""
-    Write-Host (Tr "  ===== SAMSUNG'S YOUTUBE =====" "  ===== YOUTUBE DE SAMSUNG =====") -ForegroundColor Yellow
+    Write-Host (Tr "  ===== SAMSUNG'S YOUTUBE =====" "  ===== YOUTUBE DE SAMSUNG =====" "  ===== YOUTUBE DA SAMSUNG =====") -ForegroundColor Yellow
     $ytRows | ForEach-Object { Write-Host "    $(Label $_)" }
-    Write-Host (Tr "    TizenTube replaces it. Can be reinstalled from the App Store if needed." "    TizenTube le remplace. Réinstallable depuis l'App Store si besoin.")
-    if (Ask-YesNo (Tr "Delete Samsung's YouTube app?" "Supprimer l'app YouTube de Samsung ?")) { $removeYt = $ytRows }
+    Write-Host (Tr "    TizenTube replaces it. Can be reinstalled from the App Store if needed." "    TizenTube le remplace. Réinstallable depuis l'App Store si besoin." "    O TizenTube o substitui. Pode ser reinstalado pela App Store se necessário.")
+    if (Ask-YesNo (Tr "Delete Samsung's YouTube app?" "Supprimer l'app YouTube de Samsung ?" "Excluir o app YouTube da Samsung?")) { $removeYt = $ytRows }
 }
-if (-not $Unattended -and $uninstall.Count -gt 0 -and -not (Ask-YesNo (Tr "Uninstall the $($uninstall.Count) downloaded apps listed above?" "Désinstaller les $($uninstall.Count) apps téléchargées listées plus haut ?"))) {
+if (-not $Unattended -and $uninstall.Count -gt 0 -and -not (Ask-YesNo (Tr "Uninstall the $($uninstall.Count) downloaded apps listed above?" "Désinstaller les $($uninstall.Count) apps téléchargées listées plus haut ?" "Desinstalar os $($uninstall.Count) apps baixados listados acima?"))) {
     $uninstall = @()
-    Write-Host (Tr "  The downloaded apps are kept." "  Les apps téléchargées sont gardées.")
+    Write-Host (Tr "  The downloaded apps are kept." "  Les apps téléchargées sont gardées." "  Os apps baixados foram mantidos.")
 }
-if (-not $Unattended -and -not (Ask-YesNo (Tr "Apply all of this?" "On applique tout ça ?"))) { Write-Host (Tr "  Nothing was changed." "  Rien n'a été modifié."); Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer"); exit 0 }
+if (-not $Unattended -and -not (Ask-YesNo (Tr "Apply all of this?" "On applique tout ça ?" "Aplicar tudo isso?"))) { Write-Host (Tr "  Nothing was changed." "  Rien n'a été modifié." "  Nada foi alterado."); Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer" "  Pressione Enter para fechar"); exit 0 }
 
 # ---------- backup (for Restore) ----------
 $backupDir = Join-Path $env:APPDATA "APL-Launcher"
@@ -187,18 +187,18 @@ try { $d0 = Invoke-RestMethod -Uri "$base/dns" -TimeoutSec 30; $backup.dnsWas = 
 ($backup | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $backupFile -Encoding UTF8
 
 foreach ($r in $uninstall) {
-    $n++; Send-Progress (90 * $n / $total) (Tr "Uninstalling: $(Label $r)" "Désinstallation : $(Label $r)")
-    if (Act @{ appId = $r.appId; action = 'uninstall' }) { $okCount++ } else { $failed += (Tr "uninstall $(Label $r)" "désinstaller $(Label $r)") }
+    $n++; Send-Progress (90 * $n / $total) (Tr "Uninstalling: $(Label $r)" "Désinstallation : $(Label $r)" "Desinstalando: $(Label $r)")
+    if (Act @{ appId = $r.appId; action = 'uninstall' }) { $okCount++ } else { $failed += (Tr "uninstall $(Label $r)" "désinstaller $(Label $r)" "desinstalar $(Label $r)") }
 }
 foreach ($r in $silence) {
-    $n++; Send-Progress (90 * $n / $total) (Tr "Stopping: $(Label $r)" "Arrêt : $(Label $r)")
+    $n++; Send-Progress (90 * $n / $total) (Tr "Stopping: $(Label $r)" "Arrêt : $(Label $r)" "Parando: $(Label $r)")
     $good = $true
     if ($r.onboot) { $good = (Act @{ appId = $r.appId; action = 'flags'; flag = 'onboot'; enabled = $false }) -and $good }
     if ($r.autorestart) { $good = (Act @{ appId = $r.appId; action = 'flags'; flag = 'autorestart'; enabled = $false }) -and $good }
     if ($running[$r.appId]) { [void](Act @{ appId = $r.appId; action = 'stop' }) }
-    if ($good) { $okCount++ } else { $failed += (Tr "turn off $(Label $r)" "couper $(Label $r)") }
+    if ($good) { $okCount++ } else { $failed += (Tr "turn off $(Label $r)" "couper $(Label $r)" "desativar $(Label $r)") }
 }
-Write-Progress -Activity (Tr "Optimization" "Optimisation") -Completed
+Write-Progress -Activity (Tr "Optimization" "Optimisation" "Otimização") -Completed
 
 foreach ($y in $removeYt) {
     # Closed, then uninstalled through Vetro; otherwise with Samsung's install command.
@@ -209,46 +209,46 @@ foreach ($y in $removeYt) {
         try { Invoke-VetroExec $base "pkgcmd -u -n $pkg 2>&1; true" 120 | Out-Null } catch {}
         try { $gone = -not ((Invoke-VetroExec $base "pkgcmd -l 2>/dev/null | grep 'pkgid \[$pkg\]'; true").Trim()) } catch {}
     }
-    if ($gone) { Write-Host (Tr "    ok  Samsung's YouTube deleted" "    ok  YouTube de Samsung supprimé") -ForegroundColor Green }
-    else { $failed += (Tr "delete Samsung's YouTube (the screen refused)" "supprimer YouTube de Samsung (l'écran a refusé)") }
+    if ($gone) { Write-Host (Tr "    ok  Samsung's YouTube deleted" "    ok  YouTube de Samsung supprimé" "    ok  YouTube da Samsung excluído") -ForegroundColor Green }
+    else { $failed += (Tr "delete Samsung's YouTube (the screen refused)" "supprimer YouTube de Samsung (l'écran a refusé)" "excluir o YouTube da Samsung (a TV recusou)") }
 }
-Write-Host (Tr "  System settings…" "  Réglages système…") -ForegroundColor Cyan
-Send-Progress 92 (Tr "System settings…" "Réglages système…")
+Write-Host (Tr "  System settings…" "  Réglages système…" "  Ajustes do sistema…") -ForegroundColor Cyan
+Send-Progress 92 (Tr "System settings…" "Réglages système…" "Ajustes do sistema…")
 function Post($path, $body) {
     try { return Invoke-RestMethod -Uri "$base$path" -Method Post -ContentType 'application/json' -Body ($body | ConvertTo-Json -Compress -Depth 4) -TimeoutSec 120 }
     catch { return $null }
 }
 foreach ($q in @('tracking-all', 'bixby')) {
     $r = Post '/quick' @{ id = $q; off = $true }
-    if ($r -and $r.ok) { Write-Host (Tr "    ok  Vetro switch '$q' turned off" "    ok  interrupteur Vetro « $q » coupé") -ForegroundColor Green } else { $failed += (Tr "Vetro switch $q" "interrupteur Vetro $q") }
+    if ($r -and $r.ok) { Write-Host (Tr "    ok  Vetro switch '$q' turned off" "    ok  interrupteur Vetro « $q » coupé" "    ok  Chave '$q' do Vetro desativada") -ForegroundColor Green } else { $failed += (Tr "Vetro switch $q" "interrupteur Vetro $q" "Chave $q do Vetro") }
 }
 $domains = @($DNS_BLOCK)
 if ($backup.dnsWas) { $domains = @(@($backup.dnsWas.domains) + $DNS_BLOCK | Where-Object { $_ } | Select-Object -Unique) }
 $r = Post '/dns' @{ action = 'apply'; enabled = $true; domains = $domains }
-if ($r -and -not $r.error) { Write-Host (Tr "    ok  ad filter on ($($domains.Count) addresses)" "    ok  filtre anti-pub actif ($($domains.Count) adresses)") -ForegroundColor Green } else { $failed += (Tr "ad filter" "filtre anti-pub") }
+if ($r -and -not $r.error) { Write-Host (Tr "    ok  ad filter on ($($domains.Count) addresses)" "    ok  filtre anti-pub actif ($($domains.Count) adresses)" "    ok  filtro de anúncios ativado ($($domains.Count) endereços)") -ForegroundColor Green } else { $failed += (Tr "ad filter" "filtre anti-pub" "filtro de anúncios") }
 $r = Post '/leftovers' @{ action = 'clear' }
-if ($r -and -not $r.error) { Write-Host (Tr "    ok  installation leftovers cleaned up" "    ok  restes d'installation nettoyés") -ForegroundColor Green }
+if ($r -and -not $r.error) { Write-Host (Tr "    ok  installation leftovers cleaned up" "    ok  restes d'installation nettoyés" "    ok  restos de instalação limpos") -ForegroundColor Green }
 if ((Get-VconfValue $base 'db/appfw/home_appid') -like 'APLauncher*') {
     # Start on APL Launcher: Autorun Smart Hub opens the screen's home app, the launcher, so it stays on
-    Write-Host (Tr "    ok  the screen starts on APL Launcher (Smart Hub at power-on left on: it opens the launcher)" "    ok  l'écran démarre sur APL Launcher (Smart Hub à l'allumage laissé activé : il ouvre le launcher)") -ForegroundColor Green
+    Write-Host (Tr "    ok  the screen starts on APL Launcher (Smart Hub at power-on left on: it opens the launcher)" "    ok  l'écran démarre sur APL Launcher (Smart Hub à l'allumage laissé activé : il ouvre le launcher)" "    ok  a TV inicia no APL Launcher (Smart Hub ao ligar mantido ativado: ele abre o launcher)") -ForegroundColor Green
 } else {
     try {
         Invoke-VetroExec $base "vconftool set -f -t int db/menu/smart_hub/ontvsetting/auto_start 0" | Out-Null
-        Write-Host (Tr "    ok  Smart Hub no longer opens at power-on" "    ok  Smart Hub ne s'ouvre plus à l'allumage") -ForegroundColor Green
-    } catch { $failed += (Tr "Smart Hub at startup setting" "réglage Smart Hub au démarrage") }
+        Write-Host (Tr "    ok  Smart Hub no longer opens at power-on" "    ok  Smart Hub ne s'ouvre plus à l'allumage" "    ok  o Smart Hub não abre mais ao ligar") -ForegroundColor Green
+    } catch { $failed += (Tr "Smart Hub at startup setting" "réglage Smart Hub au démarrage" "ajuste do Smart Hub na inicialização") }
 }
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor Green
-Write-Host (Tr "    Done: $okCount / $total items processed." "    Terminé : $okCount / $total éléments traités.") -ForegroundColor Green
+Write-Host (Tr "    Done: $okCount / $total items processed." "    Terminé : $okCount / $total éléments traités." "    Concluído: $okCount / $total itens processados.") -ForegroundColor Green
 Write-Host "  ==============================================" -ForegroundColor Green
 if ($failed.Count) {
-    Write-Host (Tr "  Not processed (refused by the screen or by Vetro, harmless):" "  Non traités (refusés par l'écran ou par Vetro, sans gravité) :") -ForegroundColor DarkYellow
+    Write-Host (Tr "  Not processed (refused by the screen or by Vetro, harmless):" "  Non traités (refusés par l'écran ou par Vetro, sans gravité) :" "  Não processados (recusados pela TV ou pelo Vetro, sem problema):") -ForegroundColor DarkYellow
     $failed | ForEach-Object { Write-Host "    - $_" }
 }
 Write-Host ""
-Write-Host (Tr "  Backup: $backupFile" "  Sauvegarde : $backupFile")
-Write-Host (Tr "  To put everything back: Restore, in APL Launcher Setup." "  Pour tout remettre : Restaurer, dans APL Launcher Setup.")
-Write-Host (Tr "  Restart the screen (unplug it for 30 s) for a fresh start." "  Redémarre l'écran (débranche 30 s) pour repartir à neuf.") -ForegroundColor Cyan
-if ($Quiet) { Send-Progress 100 (Tr "Done" "Terminé"); Send-Gui "APL-RESULT ok"; exit 0 }
-Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer")
+Write-Host (Tr "  Backup: $backupFile" "  Sauvegarde : $backupFile" "  Backup: $backupFile")
+Write-Host (Tr "  To put everything back: Restore, in APL Launcher Setup." "  Pour tout remettre : Restaurer, dans APL Launcher Setup." "  Para restaurar tudo: Restaurar, no APL Launcher Setup.")
+Write-Host (Tr "  Restart the screen (unplug it for 30 s) for a fresh start." "  Redémarre l'écran (débranche 30 s) pour repartir à neuf." "  Reinicie a TV (desligue da tomada por 30 s) para começar do zero.") -ForegroundColor Cyan
+if ($Quiet) { Send-Progress 100 (Tr "Done" "Terminé" "Concluído"); Send-Gui "APL-RESULT ok"; exit 0 }
+Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar")

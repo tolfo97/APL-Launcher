@@ -8,14 +8,14 @@
 . "$PSScriptRoot\lib.ps1"
 $ErrorActionPreference = 'Stop'
 Write-Host ""
-Write-Host (Tr "  Sources diagnostic (read-only)" "  Diagnostic des sources (lecture seule)") -ForegroundColor Cyan
+Write-Host (Tr "  Sources diagnostic (read-only)" "  Diagnostic des sources (lecture seule)" "  Diagnóstico de fontes (somente leitura)") -ForegroundColor Cyan
 $savedIp = Get-SavedTvIp
-$ip = Read-Host ((Tr "  Screen IP address" "  Adresse IP de l'écran") + $(if ($savedIp) { " [$savedIp]" } else { "" }))
+$ip = Read-Host ((Tr "  Screen IP address" "  Adresse IP de l'écran" "  Endereço IP da TV") + $(if ($savedIp) { " [$savedIp]" } else { "" }))
 if ([string]::IsNullOrWhiteSpace($ip)) { $ip = $savedIp }
 $base = "http://$ip`:$(Get-VetroPort)"
 try { Invoke-RestMethod -Uri "$base/status" -TimeoutSec 8 | Out-Null } catch {
-    Write-Host (Tr "  Vetro is not responding on ${base}: turn on the screen and open Vetro, then try again." "  Vetro ne répond pas sur $base : allume l'écran et ouvre Vetro, puis relance.") -ForegroundColor Red
-    Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer"); exit 1
+    Write-Host (Tr "  Vetro is not responding on ${base}: turn on the screen and open Vetro, then try again." "  Vetro ne répond pas sur $base : allume l'écran et ouvre Vetro, puis relance." "  O Vetro não está respondendo em ${base}: ligue a TV e abra o Vetro, depois tente novamente.") -ForegroundColor Red
+    Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer" "  Pressione Enter para fechar"); exit 1
 }
 $cmds = @(
     "vconftool get -r db/ 2>/dev/null | grep -iE 'hdmi|cec|anynet|extsrc|source|osd' | head -150",
@@ -30,11 +30,11 @@ foreach ($c in $cmds) {
     try {
         $r = Invoke-RestMethod -Uri "$base/exec" -Method Post -ContentType 'application/json' -Body (@{ cmd = $c } | ConvertTo-Json -Compress) -TimeoutSec 60
         [void]$out.AppendLine([string]$r.output)
-    } catch { [void]$out.AppendLine((Tr "(error: $($_.Exception.Message))" "(erreur : $($_.Exception.Message))")) }
+    } catch { [void]$out.AppendLine((Tr "(error: $($_.Exception.Message))" "(erreur : $($_.Exception.Message))" "(erro: $($_.Exception.Message))")) }
 }
 $file = Join-Path ([Environment]::GetFolderPath('Desktop')) "diagnostic-sources.txt"
 [IO.File]::WriteAllText($file, $out.ToString(), (New-Object Text.UTF8Encoding($true)))
-Write-Host (Tr "  Done: $file" "  Fini : $file") -ForegroundColor Green
-Write-Host (Tr "  Send this file to Claude in the chat." "  Envoie ce fichier à Claude dans le chat.") -ForegroundColor Green
+Write-Host (Tr "  Done: $file" "  Fini : $file" "  Concluído: $file") -ForegroundColor Green
+Write-Host (Tr "  Send this file to Claude in the chat." "  Envoie ce fichier à Claude dans le chat." "  Envie este arquivo ao Claude no chat.") -ForegroundColor Green
 Start-Process notepad.exe $file
-Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer")
+Read-Host (Tr "  Press Enter to close" "  Entrée pour fermer" "  Pressione Enter para fechar")

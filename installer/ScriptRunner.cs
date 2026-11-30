@@ -155,7 +155,7 @@ namespace APL.Setup
                 StandardErrorEncoding = new UTF8Encoding(false)
             };
             psi.EnvironmentVariables["APL_GUI"] = "1";
-            psi.EnvironmentVariables["APL_LANG"] = Strings.French ? "fr" : "en";
+            psi.EnvironmentVariables["APL_LANG"] = Strings.Lang;
 
             Running = title;
             ChangesScreen = changesScreen;

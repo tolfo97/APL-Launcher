@@ -46,7 +46,7 @@ namespace APL.Setup
                 Theme.Load(app);
                 if (ShotFolder != null) return Shots.Run(ShotFolder);
 
-                Log.Info("start " + BuildInfo.Version + " (" + (Strings.French ? "fr" : "en") + ")");
+                Log.Info("start " + BuildInfo.Version + " (" + Strings.Lang + ")");
                 var main = new MainWindow(false);
                 return app.Run(main.Window);
             }

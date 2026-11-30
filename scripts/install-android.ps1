@@ -47,7 +47,7 @@ function Step([int]$n, [string]$txt) {
 }
 function Fail([string]$msg) {
     Write-Host ""
-    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg") -ForegroundColor Red
+    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg" "  PROBLEMA: $msg") -ForegroundColor Red
     if ($Quiet) { Send-Gui ("APL-RESULT fail " + ($msg -replace '\s*\r?\n\s*', ' ')) }
     exit 1
 }
@@ -78,7 +78,7 @@ function Get-ReleaseApk($rel, [string]$pattern, [string]$fixed) {
     if (-not $asset) { $asset = @($rel.assets) | Where-Object { $_.name -eq $fixed } | Select-Object -First 1 }
     if (-not $asset) { return $null }
     $file = Join-Path $env:LOCALAPPDATA ("APL-Launcher\" + $asset.name)
-    Write-Host (Tr "        Downloading $($asset.name)…" "        Téléchargement de $($asset.name)…")
+    Write-Host (Tr "        Downloading $($asset.name)…" "        Téléchargement de $($asset.name)…" "        Baixando $($asset.name)…")
     Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $file -TimeoutSec 300
     $sums = @($rel.assets) | Where-Object { $_.name -match '^SHA256SUMS' -and $_.name -match 'apk' } | Select-Object -First 1
     if ($sums) {
@@ -86,7 +86,7 @@ function Get-ReleaseApk($rel, [string]$pattern, [string]$fixed) {
         if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
         $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
         $got = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($want -and $want -ne $got) { Remove-Item -LiteralPath $file -Force; throw (Tr "The download is damaged (SHA256 differs). Try again." "Le téléchargement est abîmé (SHA256 différent). Réessaie.") }
+        if ($want -and $want -ne $got) { Remove-Item -LiteralPath $file -Force; throw (Tr "The download is damaged (SHA256 differs). Try again." "Le téléchargement est abîmé (SHA256 différent). Réessaie." "O download está corrompido (SHA256 diferente). Tente novamente.") }
     }
     return $file
 }
@@ -102,17 +102,17 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on Android TV" "        APL Launcher - installation sur Android TV") -ForegroundColor White
+Write-Host (Tr "        APL Launcher - install on Android TV" "        APL Launcher - installation sur Android TV" "        APL Launcher - instalação na Android TV") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 
 # ---------- 1. adb ----------
-Step 1 (Tr "Looking for adb on this PC…" "Recherche d'adb sur ce PC…")
+Step 1 (Tr "Looking for adb on this PC…" "Recherche d'adb sur ce PC…" "Procurando o adb neste PC…")
 $adb = Find-Adb
 if (-not $adb) {
-    Write-Host (Tr "        Downloading Android's platform-tools from Google (about 7 MB)…" "        Téléchargement des platform-tools d'Android chez Google (7 Mo environ)…")
+    Write-Host (Tr "        Downloading Android's platform-tools from Google (about 7 MB)…" "        Téléchargement des platform-tools d'Android chez Google (7 Mo environ)…" "        Baixando as platform-tools do Android no Google (cerca de 7 MB)…")
     $zip = Join-Path $env:TEMP "apl-platform-tools.zip"
     try { Invoke-WebRequest -UseBasicParsing -Uri "https://dl.google.com/android/repository/platform-tools-latest-windows.zip" -OutFile $zip -TimeoutSec 300 }
-    catch { Fail (Tr "platform-tools could not be downloaded: $($_.Exception.Message)" "Les platform-tools n'ont pas pu être téléchargés : $($_.Exception.Message)") }
+    catch { Fail (Tr "platform-tools could not be downloaded: $($_.Exception.Message)" "Les platform-tools n'ont pas pu être téléchargés : $($_.Exception.Message)" "Não foi possível baixar as platform-tools: $($_.Exception.Message)") }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $parent = Split-Path $tools -Parent
     New-Item -ItemType Directory -Force -Path $parent | Out-Null
@@ -120,39 +120,39 @@ if (-not $adb) {
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $parent)    # the zip holds a platform-tools\ folder
     Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     $adb = Find-Adb
-    if (-not $adb) { Fail (Tr "adb.exe is missing from the download." "adb.exe manque dans le téléchargement.") }
+    if (-not $adb) { Fail (Tr "adb.exe is missing from the download." "adb.exe manque dans le téléchargement." "O adb.exe está ausente do download.") }
 }
 Write-Host "        adb: $adb" -ForegroundColor Green
 function Adb([string[]]$a) { Invoke-Native $adb $a }
 Adb @('start-server') | Out-Null
 
 # ---------- 2. the package ----------
-Step 2 (Tr "Getting APL Launcher for Android…" "Récupération d'APL Launcher pour Android…")
+Step 2 (Tr "Getting APL Launcher for Android…" "Récupération d'APL Launcher pour Android…" "Obtendo o APL Launcher para Android…")
 if (-not $Apk) { $Apk = Find-LocalApk }
 $ModuleApk = if ($NoHomeService) { $null } else { Find-LocalApk "apl-launcher-home-button-v" }
 if (-not $Apk -or (-not $NoHomeService -and -not $ModuleApk)) {
     $api = "https://api.github.com/repos/$Repo/releases/latest"
     try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60 }
-    catch { Fail (Tr "Could not reach GitHub ($api): $($_.Exception.Message)" "GitHub injoignable ($api) : $($_.Exception.Message)") }
+    catch { Fail (Tr "Could not reach GitHub ($api): $($_.Exception.Message)" "GitHub injoignable ($api) : $($_.Exception.Message)" "Não foi possível acessar o GitHub ($api): $($_.Exception.Message)") }
     if (-not $Apk) {
         try { $Apk = Get-ReleaseApk $rel '^apl-launcher-v.*-android\.apk$' 'apl-launcher-android.apk' } catch { Fail $_.Exception.Message }
-        if (-not $Apk) { Fail (Tr "This release ($($rel.tag_name)) has no Android package yet." "Cette version ($($rel.tag_name)) n'a pas encore de paquet Android.") }
+        if (-not $Apk) { Fail (Tr "This release ($($rel.tag_name)) has no Android package yet." "Cette version ($($rel.tag_name)) n'a pas encore de paquet Android." "Esta versão ($($rel.tag_name)) ainda não tem pacote Android.") }
     }
     if (-not $NoHomeService -and -not $ModuleApk) {
         # Releases up to 1.1.3 have none: the launcher then had the service itself
         try { $ModuleApk = Get-ReleaseApk $rel '^apl-launcher-home-button-v.*-android\.apk$' 'apl-launcher-home-button.apk' } catch { Write-Host "        $($_.Exception.Message)" -ForegroundColor Yellow }
     }
 }
-if (-not (Test-Path -LiteralPath $Apk)) { Fail (Tr "Package not found: $Apk" "Paquet introuvable : $Apk") }
+if (-not (Test-Path -LiteralPath $Apk)) { Fail (Tr "Package not found: $Apk" "Paquet introuvable : $Apk" "Pacote não encontrado: $Apk") }
 Write-Host "        $(Split-Path $Apk -Leaf)" -ForegroundColor Green
 if ($ModuleApk) { Write-Host "        $(Split-Path $ModuleApk -Leaf)" -ForegroundColor Green }
 
 # ---------- 3. connect ----------
-Step 3 (Tr "Connecting to the TV ($TvIp)… Allow this PC on the TV if it asks." "Connexion à la TV ($TvIp)… Autorise ce PC sur la TV si elle le demande.")
+Step 3 (Tr "Connecting to the TV ($TvIp)… Allow this PC on the TV if it asks." "Connexion à la TV ($TvIp)… Autorise ce PC sur la TV si elle le demande." "Conectando à TV ($TvIp)… Permita este PC na TV se ela pedir.")
 if ($PairPort -and $PairCode) {
     $r = Adb @('pair', "${TvIp}:$PairPort", $PairCode)
     Write-Host "        $($r.Output.Trim())"
-    if ($r.Output -notmatch 'Successfully paired') { Fail (Tr "Pairing refused: check the pairing port and code shown by the TV (Wireless debugging › Pair device with pairing code)." "Appairage refusé : vérifie le port et le code d'appairage affichés par la TV (Débogage sans fil › Associer l'appareil avec un code).") }
+    if ($r.Output -notmatch 'Successfully paired') { Fail (Tr "Pairing refused: check the pairing port and code shown by the TV (Wireless debugging › Pair device with pairing code)." "Appairage refusé : vérifie le port et le code d'appairage affichés par la TV (Débogage sans fil › Associer l'appareil avec un code)." "Pareamento recusado: confira a porta e o código de pareamento mostrados pela TV (Depuração sem fio › Parear dispositivo com código de pareamento).") }
 }
 $serial = "${TvIp}:$Port"
 $state = ""
@@ -162,27 +162,27 @@ for ($i = 0; $i -lt 45; $i++) {
     if ($st -eq 'device') { $state = 'device'; break }
     if ($i -eq 0) { Write-Host "        $($r.Output.Trim())" }
     if ($st -match 'unauthorized') {
-        if ($state -ne 'unauthorized') { Write-Host (Tr "        On the TV: allow debugging from this PC (tick Always allow)." "        Sur la TV : autorise le débogage depuis ce PC (coche Toujours autoriser).") -ForegroundColor Yellow }
+        if ($state -ne 'unauthorized') { Write-Host (Tr "        On the TV: allow debugging from this PC (tick Always allow)." "        Sur la TV : autorise le débogage depuis ce PC (coche Toujours autoriser)." "        Na TV: permita a depuração a partir deste PC (marque Sempre permitir).") -ForegroundColor Yellow }
         $state = 'unauthorized'
     }
     Start-Sleep -Seconds 2
 }
 if ($state -ne 'device') {
-    if ($state -eq 'unauthorized') { Fail (Tr "The TV did not allow this PC. Accept the debugging question on the TV, then try again." "La TV n'a pas autorisé ce PC. Accepte la question de débogage sur la TV, puis réessaie.") }
-    Fail (Tr "No adb answer from $serial. Turn on USB debugging (or Network debugging) in the TV's Developer options." "Pas de réponse adb de $serial. Active le débogage USB (ou réseau) dans les Options pour les développeurs de la TV.")
+    if ($state -eq 'unauthorized') { Fail (Tr "The TV did not allow this PC. Accept the debugging question on the TV, then try again." "La TV n'a pas autorisé ce PC. Accepte la question de débogage sur la TV, puis réessaie." "A TV não autorizou este PC. Aceite a pergunta de depuração na TV e tente novamente.") }
+    Fail (Tr "No adb answer from $serial. Turn on USB debugging (or Network debugging) in the TV's Developer options." "Pas de réponse adb de $serial. Active le débogage USB (ou réseau) dans les Options pour les développeurs de la TV." "Sem resposta do adb em $serial. Ative a depuração USB (ou a depuração de rede) nas Opções do desenvolvedor da TV.")
 }
 Save-TvIp $TvIp -Name "android-ip.txt"
 $model = (Adb @('-s', $serial, 'shell', 'getprop', 'ro.product.model')).Output.Trim()
 $sdk = (Adb @('-s', $serial, 'shell', 'getprop', 'ro.build.version.sdk')).Output.Trim()
-Write-Host (Tr "        Connected: $model (Android API $sdk)" "        Connecté : $model (API Android $sdk)") -ForegroundColor Green
+Write-Host (Tr "        Connected: $model (Android API $sdk)" "        Connecté : $model (API Android $sdk)" "        Conectado: $model (Android API $sdk)") -ForegroundColor Green
 
 # ---------- 4. install, Home, open ----------
-Step 4 (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…")
+Step 4 (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…" "Instalando o APL Launcher na TV…")
 $r = Adb @('-s', $serial, 'install', '-r', $Apk)
 Write-Host "        $($r.Output.Trim())"
 if ($r.Output -notmatch 'Success') {
-    if ($r.Output -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') { Fail (Tr "Another APL Launcher (signed with another key) is installed: uninstall it on the TV first." "Un autre APL Launcher (signé avec une autre clé) est installé : désinstalle-le d'abord sur la TV.") }
-    Fail (Tr "The TV did not install the package: $($r.Output.Trim())" "La TV n'a pas installé le paquet : $($r.Output.Trim())")
+    if ($r.Output -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') { Fail (Tr "Another APL Launcher (signed with another key) is installed: uninstall it on the TV first." "Un autre APL Launcher (signé avec une autre clé) est installé : désinstalle-le d'abord sur la TV." "Outro APL Launcher (assinado com outra chave) está instalado: desinstale-o na TV primeiro.") }
+    Fail (Tr "The TV did not install the package: $($r.Output.Trim())" "La TV n'a pas installé le paquet : $($r.Output.Trim())" "A TV não instalou o pacote: $($r.Output.Trim())")
 }
 if ($ModuleApk) {
     # Home opens APL Launcher: APL Launcher Home Button and its accessibility service (docs/android.md, way A), added to
@@ -190,7 +190,7 @@ if ($ModuleApk) {
     $r = Adb @('-s', $serial, 'install', '-r', $ModuleApk)
     Write-Host "        $($r.Output.Trim())"
     if ($r.Output -notmatch 'Success') {
-        Write-Host (Tr "        APL Launcher Home Button could not be installed: Home keeps the TV's own launcher. APL Launcher shows how to get it (Settings › Android TV)." "        APL Launcher Home Button n'a pas pu être installé : Home garde le launcher de la TV. APL Launcher explique comment l'obtenir (Réglages › Android TV).") -ForegroundColor Yellow
+        Write-Host (Tr "        APL Launcher Home Button could not be installed: Home keeps the TV's own launcher. APL Launcher shows how to get it (Settings › Android TV)." "        APL Launcher Home Button n'a pas pu être installé : Home garde le launcher de la TV. APL Launcher explique comment l'obtenir (Réglages › Android TV)." "        Não foi possível instalar o APL Launcher Home Button: o Home mantém o launcher da própria TV. O APL Launcher mostra como obtê-lo (Ajustes › Android TV).") -ForegroundColor Yellow
     } else {
         $cur = (Adb @('-s', $serial, 'shell', 'settings', 'get', 'secure', 'enabled_accessibility_services')).Output.Trim()
         if ($cur -eq 'null') { $cur = '' }
@@ -198,8 +198,8 @@ if ($ModuleApk) {
         Adb @('-s', $serial, 'shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', ($list -join ':')) | Out-Null
         Adb @('-s', $serial, 'shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1') | Out-Null
         $now = (Adb @('-s', $serial, 'shell', 'settings', 'get', 'secure', 'enabled_accessibility_services')).Output
-        if ($now -match [regex]::Escape($KeyService)) { Write-Host (Tr "        Remote buttons on: Home opens APL Launcher." "        Boutons de la télécommande activés : Home ouvre APL Launcher.") -ForegroundColor Green }
-        else { Write-Host (Tr "        The remote buttons service could not be turned on: APL Launcher will offer it at its first start." "        Le service des boutons n'a pas pu être activé : APL Launcher le proposera à son premier démarrage.") -ForegroundColor Yellow }
+        if ($now -match [regex]::Escape($KeyService)) { Write-Host (Tr "        Remote buttons on: Home opens APL Launcher." "        Boutons de la télécommande activés : Home ouvre APL Launcher." "        Botões do controle ativados: Home abre o APL Launcher.") -ForegroundColor Green }
+        else { Write-Host (Tr "        The remote buttons service could not be turned on: APL Launcher will offer it at its first start." "        Le service des boutons n'a pas pu être activé : APL Launcher le proposera à son premier démarrage." "        Não foi possível ativar o serviço dos botões do controle: o APL Launcher o oferecerá na primeira inicialização.") -ForegroundColor Yellow }
     }
     # Its Control Center over the app in front: "draw over other apps" (also in the TV's Settings › Apps › Special app access)
     Adb @('-s', $serial, 'shell', 'appops', 'set', $AppId, 'SYSTEM_ALERT_WINDOW', 'allow') | Out-Null
@@ -223,18 +223,18 @@ foreach ($n in @('tmdb', 'youtube', 'fanart')) {
 if ($keyArgs.Count) {
     $r = Adb (@('-s', $serial, 'shell', 'am', 'broadcast', '-a', 'com.knikt.apllauncher.SET_KEYS', '-n', "$AppId/.KeysReceiver") + $keyArgs)
     $n = $keyArgs.Count / 3
-    if ($r.Output -match 'result=1') { Write-Host (Tr "        $n key(s) given to APL Launcher (Top Shelf)." "        $n clé(s) donnée(s) à APL Launcher (Top Shelf).") -ForegroundColor Green }
-    else { Write-Host (Tr "        The keys could not be given to APL Launcher: type them on the TV, Settings › Appearance › Top Shelf › Online Services." "        Les clés n'ont pas pu être données à APL Launcher : tape-les sur la TV, Réglages › Apparence › Top Shelf › Services en ligne.") -ForegroundColor Yellow }
+    if ($r.Output -match 'result=1') { Write-Host (Tr "        $n key(s) given to APL Launcher (Top Shelf)." "        $n clé(s) donnée(s) à APL Launcher (Top Shelf)." "        $n chave(s) entregue(s) ao APL Launcher (Top Shelf).") -ForegroundColor Green }
+    else { Write-Host (Tr "        The keys could not be given to APL Launcher: type them on the TV, Settings › Appearance › Top Shelf › Online Services." "        Les clés n'ont pas pu être données à APL Launcher : tape-les sur la TV, Réglages › Apparence › Top Shelf › Services en ligne." "        Não foi possível entregar as chaves ao APL Launcher: digite-as na TV, Ajustes › Aparência › Top Shelf › Serviços online.") -ForegroundColor Yellow }
 }
 
 # ---------- APL TV (optional: never stops the install) ----------
 if ($AplTv) {
-    Step 5 (Tr "Installing APL TV…" "Installation d'APL TV…")
+    Step 5 (Tr "Installing APL TV…" "Installation d'APL TV…" "Instalando o APL TV…")
     try {
         $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60
         $asset = @($rel.assets) | Where-Object { $_.name -match '^apl-tv-v.*-android\.apk$' } | Select-Object -First 1
         if (-not $asset) { $asset = @($rel.assets) | Where-Object { $_.name -eq 'apl-tv-android.apk' } | Select-Object -First 1 }
-        if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no Android package" "APL TV $($rel.tag_name) n'a pas de paquet Android") }
+        if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no Android package" "APL TV $($rel.tag_name) n'a pas de paquet Android" "O APL TV $($rel.tag_name) não tem pacote Android") }
         $tvApk = Join-Path $env:LOCALAPPDATA ("APL-Launcher\" + $asset.name)
         Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $tvApk -TimeoutSec 300
         $sums = @($rel.assets) | Where-Object { $_.name -eq 'SHA256SUMS-apk.txt' } | Select-Object -First 1
@@ -242,17 +242,17 @@ if ($AplTv) {
             $txt = (Invoke-WebRequest -UseBasicParsing -Uri $sums.browser_download_url -TimeoutSec 60).Content
             if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
             $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
-            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvApk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)") }
+            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvApk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
         }
         $r = Adb @('-s', $serial, 'install', '-r', $tvApk)
         if ($r.Output -notmatch 'Success') { throw $r.Output.Trim() }
-        Write-Host (Tr "        APL TV installed ($($asset.name))." "        APL TV installé ($($asset.name)).") -ForegroundColor Green
+        Write-Host (Tr "        APL TV installed ($($asset.name))." "        APL TV installé ($($asset.name))." "        APL TV instalado ($($asset.name)).") -ForegroundColor Green
     } catch {
-        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions.") -ForegroundColor Yellow
+        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O APL Launcher está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
     }
 }
 Adb @('-s', $serial, 'shell', 'am', 'start', '-n', "$AppId/.MainActivity") | Out-Null
 Write-Host ""
-Write-Host (Tr "  Done: APL Launcher is on the TV." "  Terminé : APL Launcher est sur la TV.") -ForegroundColor Green
+Write-Host (Tr "  Done: APL Launcher is on the TV." "  Terminé : APL Launcher est sur la TV." "  Concluído: o APL Launcher está na TV.") -ForegroundColor Green
 if ($Quiet) { Send-Gui "APL-RESULT ok" }
 exit 0

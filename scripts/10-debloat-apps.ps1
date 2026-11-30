@@ -47,36 +47,36 @@ $sdbPath = Find-Sdb $Sdb
 & $sdbPath start-server | Out-Null
 $serial = Connect-Tv -Sdb $sdbPath -Ip $TvIp
 
-Write-Title ($(if ($Apply) { Tr "Uninstalling (REAL)" "Désinstallation (RÉEL)" } else { Tr "Simulation (nothing is deleted)" "Simulation (aucune suppression)" }))
+Write-Title ($(if ($Apply) { Tr "Uninstalling (REAL)" "Désinstallation (RÉEL)" "Desinstalando (REAL)" } else { Tr "Simulation (nothing is deleted)" "Simulation (aucune suppression)" "Simulação (nada é excluído)" }))
 
 foreach ($pkg in $Targets) {
     # Safeguards
-    if ($KEEP -contains $pkg) { Write-Host (Tr "PROTECTED (kept)  : $pkg" "PROTÉGÉ (gardé)   : $pkg") -ForegroundColor Green; continue }
+    if ($KEEP -contains $pkg) { Write-Host (Tr "PROTECTED (kept)  : $pkg" "PROTÉGÉ (gardé)   : $pkg" "PROTEGIDO (mantido): $pkg") -ForegroundColor Green; continue }
     if ($pkg -match '^(com\.samsung|org\.tizen)') {
-        Write-Host (Tr "REFUSED (system)  : $pkg" "REFUSÉ (système)  : $pkg") -ForegroundColor Red; continue
+        Write-Host (Tr "REFUSED (system)  : $pkg" "REFUSÉ (système)  : $pkg" "RECUSADO (sistema) : $pkg") -ForegroundColor Red; continue
     }
 
     if (-not $Apply) {
-        Write-Host (Tr "To remove         : $pkg" "À retirer         : $pkg") -ForegroundColor Yellow
+        Write-Host (Tr "To remove         : $pkg" "À retirer         : $pkg" "A remover          : $pkg") -ForegroundColor Yellow
         continue
     }
 
     try {
         $out = (Invoke-Native $sdbPath @('-s', $serial, 'uninstall', $pkg)).Output
         if ($out -match 'fail|error|not installed') {
-            Write-Host (Tr "Skipped           : $pkg ($out)" "Ignoré            : $pkg ($out)") -ForegroundColor DarkYellow
+            Write-Host (Tr "Skipped           : $pkg ($out)" "Ignoré            : $pkg ($out)" "Ignorado           : $pkg ($out)") -ForegroundColor DarkYellow
         } else {
-            Write-Host (Tr "Deleted           : $pkg" "Supprimé          : $pkg") -ForegroundColor Green
+            Write-Host (Tr "Deleted           : $pkg" "Supprimé          : $pkg" "Excluído           : $pkg") -ForegroundColor Green
         }
     } catch {
-        Write-Host (Tr "Failed            : $pkg ($_)" "Échec             : $pkg ($_)") -ForegroundColor DarkYellow
+        Write-Host (Tr "Failed            : $pkg ($_)" "Échec             : $pkg ($_)" "Falhou             : $pkg ($_)") -ForegroundColor DarkYellow
     }
 }
 
 Write-Host ""
 if (-not $Apply) {
-    Write-Host (Tr "This was a SIMULATION. Run it again with -Apply to really delete." "Ceci était une SIMULATION. Relancez avec -Apply pour supprimer réellement.") -ForegroundColor Cyan
+    Write-Host (Tr "This was a SIMULATION. Run it again with -Apply to really delete." "Ceci était une SIMULATION. Relancez avec -Apply pour supprimer réellement." "Isto foi uma SIMULAÇÃO. Execute de novo com -Apply para excluir de verdade.") -ForegroundColor Cyan
 } else {
-    Write-Host (Tr "An app deleted by mistake can be reinstalled from the Samsung Apps Store." "Une app supprimée par erreur se réinstalle depuis le Samsung Apps Store.") -ForegroundColor Cyan
+    Write-Host (Tr "An app deleted by mistake can be reinstalled from the Samsung Apps Store." "Une app supprimée par erreur se réinstalle depuis le Samsung Apps Store." "Um app excluído por engano pode ser reinstalado pela Samsung Apps Store.") -ForegroundColor Cyan
 }
-Write-Host (Tr "For the Samsung ADS themselves, use the DNS list: extras\dns-blocklist-samsung.txt" "Pour les PUBS Samsung elles-mêmes, utilisez la liste DNS : extras\dns-blocklist-samsung.txt") -ForegroundColor Cyan
+Write-Host (Tr "For the Samsung ADS themselves, use the DNS list: extras\dns-blocklist-samsung.txt" "Pour les PUBS Samsung elles-mêmes, utilisez la liste DNS : extras\dns-blocklist-samsung.txt" "Para os próprios ANÚNCIOS da Samsung, use a lista de DNS: extras\dns-blocklist-samsung.txt") -ForegroundColor Cyan
