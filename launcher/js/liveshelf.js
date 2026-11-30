@@ -761,11 +761,28 @@
                       " order by s.position, s._id, t.position, t._id limit 8").then(function (rows) {
             return rows.map(function (r) {
                 return { bg: hubArt(r.url, 1920, 1080), bgSmall: hubArt(r.url, 480, 270), logo: null, link: r.link || null,
-                         title: r.title || "", sub: r.section || "",
+                         title: r.title || "", sub: hubSection(r.section),
                          // Under the title (metaOf): an episode or artists, not a playlist's description
-                         type: [r.sub && r.sub.length <= 48 ? r.sub : "", r.section].filter(Boolean).join(" · ") };
+                         type: [r.sub && r.sub.length <= 48 ? r.sub : "", hubSection(r.section)].filter(Boolean).join(" · "),
+                         _raw: r.url };
             });
+        }).then(function (items) {
+            // Streaming apps publish small pictures: the title's own backdrop and logo from TMDB, when a key exists
+            if (!KEYS.tmdb) return items;
+            return Promise.all(items.map(function (it) {
+                if (!it.title || /scdn[.]co|[/]photo[/]:[/]transcode/.test(it._raw || "")) return it;
+                return Promise.all([searchArt(it.title), logoArt(it.title)]).then(function (a) {
+                    if (a[0] && a[0].image) { it.bg = a[0].image.replace(/[/]w(780|1280)[/]/, "/" + big("w1280") + "/"); it.bgSmall = a[0].image.replace(/[/]w(780|1280)[/]/, "/w300/"); if (a[0].titled) it.title = ""; }
+                    if (a[1] && it.title) it.logo = a[1];
+                    return it;
+                }, function () { return it; });
+            }));
         });
+    }
+    /* Section titles come in the app's language (English for most): the usual ones are translated. */
+    function hubSection(t) {
+        t = String(t || "");
+        return { "Featured": 1, "Continue Watching": 1, "Recommended": 1, "Trending": 1, "New": 1, "Popular": 1, "Recently Watched": 1, "Top Picks": 1 }[t] ? APL.t(t) : t;
     }
 
     /* Which source for this app? (null = no dynamic Top Shelf) */
