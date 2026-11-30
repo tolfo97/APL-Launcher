@@ -99,14 +99,13 @@
                         (APL.wallpapers ? APL.wallpapers.list() : []).map(function (w) { return [w.id, w.name]; }),
                         APL.t("Behind every app, instead of their pictures: a drawn backdrop, your own pictures (added with install-via-vetro.py --backdrops) or a colour gradient."),
                         function () { APL.sys.setPref("shelfArt", "wall"); if (APL.restyleArt) APL.restyleArt(); }),
-                    menu(APL.t("Online Services"), "globe", [
-                        info(APL.t("TMDB Key"), function () { return APL.live && APL.live.keys().tmdb ? APL.t("Configured") : APL.t("Missing"); },
-                            APL.t("Films and series in What's Popular. Set it in APL Launcher Setup.")),
-                        info(APL.t("YouTube Key"), function () { return APL.live && APL.live.keys().youtube ? APL.t("Configured") : APL.t("Missing"); },
-                            APL.t("Optional: trending videos in TizenTube's Top Shelf.")),
-                        info(APL.t("Fanart.tv Key"), function () { return APL.live && APL.live.keys().fanart ? APL.t("Configured") : APL.t("Missing"); },
-                            APL.t("Optional: HD backgrounds for movies and shows. Set it in APL Launcher Setup."))
-                    ], APL.t("The keys are set in APL Launcher Setup, on the PC."))
+                    menu(APL.t("Online Services"), "globe",
+                        (APL.live && APL.live.providers ? APL.live.providers : []).map(function (p) {
+                            return info(APL.t("{name} Key", { name: p.name }), function () { return APL.live.keys()[p.id] ? APL.t("Configured") : APL.t("Missing"); }, APL.t(p.use));
+                        }).concat([
+                            action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
+                                APL.t("Type a key, or scan the QR code to get one."), "lock")
+                        ]), APL.t("Keys can be typed here or set in APL Launcher Setup, on the PC."))
                 ], APL.t("The Top Shelf shows the first one available, top to bottom. Turn one off to skip it.")),
                 toggle(APL.t("Visual Effects"), "visualEffects", APL.t("Blur and glass. Prettier but slower: off by default so the screen stays smooth.")),
                 toggle(APL.t("Trailers in Full Screen"), "trailers",
@@ -271,7 +270,7 @@
                     APL.toast(APL.t("Searching for artwork in the background…"), true);
                 }, APL.t("Clears the artwork found and searches again for all apps."), "reset"),
                 action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
-                    APL.t("TMDB, YouTube and Fanart.tv keys for the Top Shelf. Paste them with the phone's keyboard (SmartThings); the launcher reads and activates them."), "lock"),
+                    APL.t("Keys of the online services (Top Shelf pictures, trailers). Type or paste each one; a QR code shows where to get it for free."), "lock"),
                 info(APL.t("Installed Apps"), function () { return String(apps.length); }),
                 action(APL.t("Home Assistant"), function () {
                     APL.settings.close();
