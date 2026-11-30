@@ -753,6 +753,12 @@
         // HBO Max (discomax CDN): the height is in the address (h=250), the picture is resized for any other
         if (/^https:[/][/]images[.]cdn[.]prd[.]api[.]discomax[.]com[/]/.test(url) && /[?&]h=[0-9]+/.test(url))
             return url.replace(/([?&]h=)[0-9]+/, "$1" + h).replace(/([?&]q=)[0-9]+/, "$185");
+        // Any other address that carries its size (w=, width=, h=, height=): asked for the size of the wall
+        if (/[?&](w|width|h|height)=[0-9]+/.test(url) && !/[/]photo[/]:[/]transcode[?]/.test(url)) {
+            var asked = /[?&](?:w|width)=([0-9]+)/.exec(url), tall = /[?&](?:h|height)=([0-9]+)/.exec(url);
+            if ((asked && +asked[1] < w) || (tall && +tall[1] < h))
+                return url.replace(/([?&](?:w|width)=)[0-9]+/, "$1" + w).replace(/([?&](?:h|height)=)[0-9]+/, "$1" + h);
+        }
         // Plex: 240×360 posters; the same transcode address gives the 16:9 artwork
         if (!/[/]photo[/]:[/]transcode[?]/.test(url) || !/%2Fthumb%2F/.test(url)) return url;
         return url.replace(/width=[0-9]+/, "width=" + w).replace(/height=[0-9]+/, "height=" + h)
