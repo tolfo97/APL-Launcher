@@ -110,19 +110,27 @@ jobs:
           name: APL-Launcher-wgt
           path: dist/
 
+  # In this fork every push to main publishes the release v<version of launcher/config.xml> (a tag v* does too):
+  # APL Launcher Setup installs the latest release of the fork, so a new version only needs its number raised.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     needs: [build, wgt]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+      - name: Version of this build
+        id: ver
+        run: echo "version=$(sed -n 's/.*<widget[^>]* version="\([^"]*\)".*/\1/p' launcher/config.xml)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
           files: |
             dist/APL-Launcher-Setup.exe
             dist/apl-launcher-v*.wgt
