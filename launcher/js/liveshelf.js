@@ -750,6 +750,9 @@
     function hubArt(url, w, h) {
         // Spotify album covers: the size is in the image id (b273 = 640 px, 82c1 = 2000 px)
         if (/^https:[/][/]i[.]scdn[.]co[/]image[/]ab67616d0000(b273|1e02)/.test(url)) return w > 1000 ? url.replace(/ab67616d0000(b273|1e02)/, "ab67616d000082c1") : url;
+        // HBO Max (discomax CDN): the height is in the address (h=250), the picture is resized for any other
+        if (/^https:[/][/]images[.]cdn[.]prd[.]api[.]discomax[.]com[/]/.test(url) && /[?&]h=[0-9]+/.test(url))
+            return url.replace(/([?&]h=)[0-9]+/, "$1" + h).replace(/([?&]q=)[0-9]+/, "$185");
         // Plex: 240×360 posters; the same transcode address gives the 16:9 artwork
         if (!/[/]photo[/]:[/]transcode[?]/.test(url) || !/%2Fthumb%2F/.test(url)) return url;
         return url.replace(/width=[0-9]+/, "width=" + w).replace(/height=[0-9]+/, "height=" + h)
