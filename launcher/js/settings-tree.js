@@ -104,7 +104,9 @@
                             return info(APL.t("{name} Key", { name: p.name }), function () { return APL.live.keys()[p.id] ? APL.t("Configured") : APL.t("Missing"); }, APL.t(p.use));
                         }).concat([
                             action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
-                                APL.t("Type a key, or scan the QR code to get one."), "lock")
+                                APL.t("Type a key, or scan the QR code to get one."), "lock"),
+                            action(APL.t("Smart Hub Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.hubDiag) APL.liveKeys.hubDiag(); },
+                                APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info")
                         ]), APL.t("Keys can be typed here or set in APL Launcher Setup, on the PC."))
                 ], APL.t("The Top Shelf shows the first one available, top to bottom. Turn one off to skip it.")),
                 toggle(APL.t("Visual Effects"), "visualEffects", APL.t("Blur and glass. Prettier but slower: off by default so the screen stays smooth.")),

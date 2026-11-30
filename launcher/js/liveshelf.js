@@ -1196,7 +1196,54 @@
         APL.pushNav(kNav);
         kShowList();
     }
-    APL.liveKeys = { open: openKeys, status: kStatus };
+    /* ---------- Smart Hub diagnostics (Settings > Apps > Online Services) ----------
+       What each app publishes for Samsung's home: title, subtitle, section, picture and link, so a card that
+       does not find its art can be fixed. Tokens in the addresses are hidden. */
+    var dRoot = null, dBox = null, dTitle, dList, dNav = null, dOpen = false, dPkgs = [], dView = "list";
+    function dClean(u) {
+        u = String(u || "").replace(/([?&;](?:X-Plex-Token|token|access_token|auth|sig|signature|key)=)[^&\s]*/ig, "$1…");
+        return u.length > 150 ? u.substr(0, 100) + " … " + u.substr(u.length - 45) : u;
+    }
+    function dRow(label, sub) { var r = kRow(label, sub); dList.appendChild(r); return r; }
+    function dShowList() {
+        dView = "list"; dTitle.textContent = APL.t("Smart Hub Diagnostics"); dList.innerHTML = "";
+        var rows = [];
+        hubSql("select distinct a.app_pkg_name pkg, count(*) n" + HUB_JOIN + " where t.image_url like 'http%' group by a.app_pkg_name").then(function (r) {
+            dPkgs = r;
+            if (!r.length) { dRow(APL.t("Nothing published yet.")); dNav.setTiles([dRow(APL.t("Back"))]); dNav.focus(0); return; }
+            r.forEach(function (x) { rows.push(dRow(x.pkg, x.n + " ")); });
+            dNav.setTiles(rows); dNav.focus(0);
+        }, function () { dNav.setTiles([dRow(APL.t("Back"))]); dNav.focus(0); });
+    }
+    function dShowApp(pkg) {
+        dView = "app"; dTitle.textContent = pkg; dList.innerHTML = "";
+        hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
+               " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%' order by s.position, s._id, t.position, t._id limit 3").then(function (r) {
+            var rows = [];
+            r.forEach(function (x) {
+                var row = kRow((x.title || "?") + " · " + (x.sub || "-"), x.section + " | " + dClean(x.url) + " | " + dClean(x.link));
+                row.lastChild.style.fontSize = "15px"; row.lastChild.style.wordBreak = "break-all";
+                dList.appendChild(row); rows.push(row);
+            });
+            rows.push(dRow(APL.t("Back")));
+            dNav.setTiles(rows); dNav.focus(0);
+        });
+    }
+    function dClose() { if (!dOpen) return; dOpen = false; dRoot.classList.remove("is-open"); APL.popNav(dNav); }
+    function openHubDiag() {
+        if (dOpen) return;
+        if (!dRoot) {
+            dRoot = kEl("section", "wpick"); dBox = kEl("div", "wpick__box"); dBox.style.width = "1500px";
+            dTitle = kEl("h2", "wpick__title", ""); dList = kEl("div", "wpick__list");
+            dBox.appendChild(dTitle); dBox.appendChild(dList); dRoot.appendChild(dBox); document.body.appendChild(dRoot);
+            dNav = new APL.Nav({
+                onSelect: function (i) { if (dView === "list") { if (dPkgs[i]) dShowApp(dPkgs[i].pkg); else dClose(); } else if (i >= dList.children.length - 1) dShowList(); },
+                onBack: function () { if (dView === "app") dShowList(); else dClose(); }
+            });
+        }
+        dOpen = true; dRoot.classList.add("is-open"); APL.pushNav(dNav); dShowList();
+    }
+    APL.liveKeys = { open: openKeys, status: kStatus, hubDiag: openHubDiag };
 
     APL.live = {
         searchArt: searchArt,

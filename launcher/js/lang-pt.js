@@ -617,6 +617,9 @@ window.APL_LANG_PT = {
     "All the screen's settings, the Apple TV way.": "Todos os ajustes da tela, no estilo Apple TV.",
 
     /* Top Shelf and Continue Watching */
+    "Smart Hub Diagnostics": "Diagnóstico do Smart Hub",
+    "Nothing published yet.": "Nada publicado ainda.",
+    "Shows what each app publishes to Samsung's home: titles, pictures and links.": "Mostra o que cada aplicativo publica na tela inicial da Samsung: títulos, imagens e links.",
     "Featured": "Em destaque",
     "Recommended": "Recomendados",
     "Trending": "Em alta",
