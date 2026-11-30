@@ -190,10 +190,21 @@
     /* A single App Store tile: the screen sometimes lists two entries for the Samsung
        store (the store and the old Apps panel). com.samsung.tv.store is kept. */
     function dedupe(apps) {
+        apps = onlyOne(apps, "workspace");
         var stores = apps.filter(function (a) { return STORE_ID.test(a.id); });
         if (stores.length < 2) return apps;
         var keep = stores.filter(function (a) { return a.id === "com.samsung.tv.store"; })[0] || stores[0];
         return apps.filter(function (a) { return !STORE_ID.test(a.id) || a === keep; });
+    }
+
+    /* Some screens list the same Samsung app twice under one name (Workspace). One tile: the entry whose id
+       says "workspace", else one that is not a system id, else the first. */
+    function onlyOne(apps, key) {
+        var same = apps.filter(function (a) { return a.key === key; });
+        if (same.length < 2) return apps;
+        var keep = same.filter(function (a) { return /workspace/i.test(a.id); })[0] ||
+                   same.filter(function (a) { return !SYSTEM_ID.test(a.id); })[0] || same[0];
+        return apps.filter(function (a) { return a.key !== key || a === keep; });
     }
 
     /* The screen's apps, as they come from its list: [{ id, name, icon }], Overscan in place of Samsung Internet. */
