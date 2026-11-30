@@ -36,8 +36,10 @@
         return "en";
     }
 
-    var choice = saved();
-    var lang = choice === "en" || TABLES[choice] ? choice : screenLanguage();
+    /* This fork: Brazilian Portuguese unless another language is picked in Settings. "Automatic" follows the
+       screen's language, and an English or unknown one still gives Portuguese. */
+    var choice = saved() || "pt";
+    var lang = choice === "en" || TABLES[choice] ? choice : (screenLanguage() === "en" ? "pt" : screenLanguage());
     var table = TABLES[lang] || {};
 
     function t(text, vars) {

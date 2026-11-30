@@ -6,10 +6,15 @@
 $ErrorActionPreference = 'Stop'
 
 # Message language: French when Windows is in French, English otherwise.
-# Tr "English text" "texte français" returns the text for that language.
+# Tr "English text" "texte français" "Texto em português" returns the text for that language.
 $script:French = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
-if ($env:APL_LANG) { $script:French = $env:APL_LANG -eq 'fr' }   # language chosen by APL Launcher Setup
-function Tr([string]$En, [string]$Fr) { if ($script:French) { return $Fr } else { return $En } }
+$script:Portuguese = $true   # this fork speaks Brazilian Portuguese by default
+if ($env:APL_LANG) { $script:French = $env:APL_LANG -eq 'fr'; $script:Portuguese = $env:APL_LANG -eq 'pt' }   # language chosen by APL Launcher Setup
+else { $script:French = $false }
+function Tr([string]$En, [string]$Fr, [string]$Pt) {
+    if ($script:Portuguese -and $Pt) { return $Pt }
+    if ($script:French) { return $Fr } else { return $En }
+}
 
 # Started by APL Launcher Setup (APL_GUI=1): no questions, UTF-8 output, and marker lines
 # the app reads (APL-STEP, APL-PROGRESS, APL-RESULT, APL-CHECK, APL-PLAN).
@@ -18,7 +23,7 @@ if ($script:Gui) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encodin
 function Send-Gui([string]$Line) { if ($script:Gui) { [Console]::Out.WriteLine($Line); [Console]::Out.Flush() } }
 function Send-Progress([int]$Percent, [string]$Text) {
     Send-Gui "APL-PROGRESS $([Math]::Max(0, [Math]::Min(100, $Percent))) $Text"
-    if (-not $script:Gui) { Write-Progress -Activity (Tr "Optimization" "Optimisation") -Status $Text -PercentComplete $Percent }
+    if (-not $script:Gui) { Write-Progress -Activity (Tr "Optimization" "Optimisation" "Otimização") -Status $Text -PercentComplete $Percent }
 }
 
 # For APL Overlay: a C# compiler (Visual Studio Build Tools) and the .NET 6 runtime.
@@ -60,7 +65,7 @@ function Find-Sdb {
         ".\work\sdb\data\tools\sdb.exe"
     )
     $p = Find-Tool -Explicit $Sdb -Name 'sdb.exe' -Candidates $cand
-    if (-not $p) { throw (Tr "sdb.exe not found. Install Tizen Studio or pass -Sdb 'C:\path\sdb.exe'." "sdb.exe introuvable. Installez Tizen Studio ou passez -Sdb 'C:\chemin\sdb.exe'.") }
+    if (-not $p) { throw (Tr "sdb.exe not found. Install Tizen Studio or pass -Sdb 'C:\path\sdb.exe'." "sdb.exe introuvable. Installez Tizen Studio ou passez -Sdb 'C:\chemin\sdb.exe'." "sdb.exe não encontrado. Instale o Tizen Studio ou informe -Sdb 'C:\path\sdb.exe'.") }
     return $p
 }
 
@@ -73,7 +78,7 @@ function Find-Tizen {
         ".\work\tizen-studio\tools\ide\bin\tizen.bat"
     )
     $p = Find-Tool -Explicit $TizenCli -Name 'tizen.bat' -Candidates $cand
-    if (-not $p) { throw (Tr "tizen.bat (Tizen Studio CLI) not found. Install Tizen Studio (with the CLI) or pass -TizenCli." "tizen.bat (CLI Tizen Studio) introuvable. Installez Tizen Studio (avec le CLI) ou passez -TizenCli.") }
+    if (-not $p) { throw (Tr "tizen.bat (Tizen Studio CLI) not found. Install Tizen Studio (with the CLI) or pass -TizenCli." "tizen.bat (CLI Tizen Studio) introuvable. Installez Tizen Studio (avec le CLI) ou passez -TizenCli." "tizen.bat (CLI do Tizen Studio) não encontrado. Instale o Tizen Studio (com a CLI) ou informe -TizenCli.") }
     return $p
 }
 
@@ -93,7 +98,7 @@ function Save-TvIp([string]$Ip, [string]$Name = "tv-ip.txt") {
 function Test-TvIp {
     param([string]$Ip)
     if ($Ip -notmatch '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {
-        throw (Tr "Invalid IPv4 address: '$Ip'. Example: 192.168.1.50" "Adresse IPv4 invalide : '$Ip'. Exemple : 192.168.1.50")
+        throw (Tr "Invalid IPv4 address: '$Ip'. Example: 192.168.1.50" "Adresse IPv4 invalide : '$Ip'. Exemple : 192.168.1.50" "Endereço IPv4 inválido: '$Ip'. Exemplo: 192.168.1.50")
     }
 }
 
@@ -104,7 +109,7 @@ function Invoke-WithRetry {
         try { return & $Script }
         catch {
             if ($i -eq $Max) { throw }
-            Write-Host (Tr "  … failed (attempt $i/$Max), retrying in ${delay}s" "  … échec (tentative $i/$Max), nouvel essai dans ${delay}s") -ForegroundColor DarkYellow
+            Write-Host (Tr "  … failed (attempt $i/$Max), retrying in ${delay}s" "  … échec (tentative $i/$Max), nouvel essai dans ${delay}s" "  … falhou (tentativa $i/$Max), tentando novamente em ${delay}s") -ForegroundColor DarkYellow
             Start-Sleep -Seconds $delay
             $delay *= 2
         }
@@ -114,14 +119,14 @@ function Invoke-WithRetry {
 function Connect-Tv {
     param([string]$Sdb, [string]$Ip)
     Test-TvIp $Ip
-    Write-Host (Tr "SDB connection to $Ip …" "Connexion SDB à $Ip …")
+    Write-Host (Tr "SDB connection to $Ip …" "Connexion SDB à $Ip …" "Conexão SDB com $Ip …")
     Invoke-WithRetry { & $Sdb connect $Ip | Out-Host }
     $serial = "$Ip`:26101"
     $devices = & $Sdb devices
     if (-not ($devices -match [regex]::Escape($Ip))) {
-        throw (Tr "The TV does not show up in 'sdb devices'. Easiest fix: open Vetro on the screen (Apps), wait 1 minute and try again. DO NOT CHANGE 'Host PC IP' in developer mode: TizenBrew and Vetro need 127.0.0.1." "Le téléviseur n'apparaît pas dans 'sdb devices'. Le plus simple : ouvre Vetro sur l'écran (Applis), attends 1 minute et relance. NE CHANGE PAS « Host PC IP » du mode développeur : TizenBrew et Vetro ont besoin de 127.0.0.1.")
+        throw (Tr "The TV does not show up in 'sdb devices'. Easiest fix: open Vetro on the screen (Apps), wait 1 minute and try again. DO NOT CHANGE 'Host PC IP' in developer mode: TizenBrew and Vetro need 127.0.0.1." "Le téléviseur n'apparaît pas dans 'sdb devices'. Le plus simple : ouvre Vetro sur l'écran (Applis), attends 1 minute et relance. NE CHANGE PAS « Host PC IP » du mode développeur : TizenBrew et Vetro ont besoin de 127.0.0.1." "A TV não aparece em 'sdb devices'. Solução mais fácil: abra o Vetro na TV (Apps), aguarde 1 minuto e tente novamente. NÃO ALTERE 'Host PC IP' no modo desenvolvedor: TizenBrew e Vetro precisam de 127.0.0.1.")
     }
-    Write-Host (Tr "Connected: $serial" "Connecté : $serial") -ForegroundColor Green
+    Write-Host (Tr "Connected: $serial" "Connecté : $serial" "Conectado: $serial") -ForegroundColor Green
     return $serial
 }
 
@@ -164,7 +169,7 @@ function Invoke-VetroExec {
     param([string]$Base, [string]$Cmd, [int]$Timeout = 60)
     $body = @{ cmd = $Cmd } | ConvertTo-Json -Compress
     $r = Invoke-RestMethod -Uri "$Base/exec" -Method Post -ContentType 'application/json' -Body $body -TimeoutSec $Timeout
-    if (-not $r.ok) { throw (Tr "the screen refused a command ($($r.stderr)$($r.error))" "l'écran a refusé une commande ($($r.stderr)$($r.error))") }
+    if (-not $r.ok) { throw (Tr "the screen refused a command ($($r.stderr)$($r.error))" "l'écran a refusé une commande ($($r.stderr)$($r.error))" "a TV recusou um comando ($($r.stderr)$($r.error))") }
     return [string]$r.output
 }
 
@@ -231,7 +236,7 @@ function Get-PackageInfo {
         $type = 'tpk'
         $version = ([regex]::Match($manifest, '<manifest[^>]*\sversion="([^"]+)"')).Groups[1].Value
         $package = ([regex]::Match($manifest, '<manifest[^>]*\spackage="([^"]+)"')).Groups[1].Value
-    } else { throw (Tr "$Path is not a Tizen package (no config.xml, no tizen-manifest.xml)." "$Path n'est pas un paquet Tizen (pas de config.xml ni de tizen-manifest.xml).") }
+    } else { throw (Tr "$Path is not a Tizen package (no config.xml, no tizen-manifest.xml)." "$Path n'est pas un paquet Tizen (pas de config.xml ni de tizen-manifest.xml)." "$Path não é um pacote Tizen (sem config.xml, sem tizen-manifest.xml).") }
     $hybrid = [bool]($config -and $manifest)
     $overlay = $hybrid -and $manifest -match 'appid="[^"]+\.Overlay"'
     [pscustomobject]@{ Type = $type; Package = $package; Version = $version; Hybrid = $hybrid; Overlay = [bool]$overlay }
@@ -247,7 +252,7 @@ function Reset-ScreenHomeApp {
     if (-not $original -or $original -like 'APLauncher*' -or $original -notmatch '^[A-Za-z0-9_.-]+$') { $original = 'com.samsung.tv.csfs' }
     Invoke-VetroExec $Base "vconftool set -f -t string db/appfw/home_appid $original" | Out-Null
     if ((Get-VconfValue $Base 'db/appfw/home_appid') -ne $original) {
-        throw (Tr "the screen kept APL Launcher as its home app" "l'écran garde APL Launcher comme application d'accueil")
+        throw (Tr "the screen kept APL Launcher as its home app" "l'écran garde APL Launcher comme application d'accueil" "a TV manteve o APL Launcher como app inicial")
     }
     return $original
 }
@@ -292,7 +297,7 @@ function Install-ViaVetro {
     # A .wgt's package is the start of its app id (APLauncher.Home); a .tpk's is in its manifest (apl.launcher.overlay)
     $pkg = if ($type -eq 'tpk') { $info.Package } else { ($AppId -split '\.')[0] }
     $tmp = "/tmp/apl-" + $pkg.ToLower() + "." + $type
-    if (-not $version -or -not $pkg) { throw (Tr "$Wgt has no version or package id." "$Wgt n'a pas de version ou d'identifiant de paquet.") }
+    if (-not $version -or -not $pkg) { throw (Tr "$Wgt has no version or package id." "$Wgt n'a pas de version ou d'identifiant de paquet." "$Wgt não tem versão nem id de pacote.") }
     $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($Wgt))
     $chunk = 48000
     Invoke-VetroExec $base ": > $tmp.b64" | Out-Null
@@ -300,21 +305,21 @@ function Install-ViaVetro {
         $part = $b64.Substring($o, [Math]::Min($chunk, $b64.Length - $o))
         Invoke-VetroExec $base "printf '%s' '$part' >> $tmp.b64" | Out-Null
         $pct = [int](100 * [Math]::Min($o + $chunk, $b64.Length) / $b64.Length)
-        Write-Progress -Activity (Tr "Sending $Name to the screen" "Envoi de $Name vers l'écran") -PercentComplete $pct -Status "$pct %"
+        Write-Progress -Activity (Tr "Sending $Name to the screen" "Envoi de $Name vers l'écran" "Enviando $Name para a TV") -PercentComplete $pct -Status "$pct %"
     }
-    Write-Progress -Activity (Tr "Sending $Name to the screen" "Envoi de $Name vers l'écran") -Completed
+    Write-Progress -Activity (Tr "Sending $Name to the screen" "Envoi de $Name vers l'écran" "Enviando $Name para a TV") -Completed
     $sum = Invoke-VetroExec $base "base64 -d $tmp.b64 > $tmp && rm -f $tmp.b64 && chmod 644 $tmp && sha256sum $tmp"
     $local = (Get-FileHash -LiteralPath $Wgt -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($sum -notmatch $local) { throw (Tr "the package arrived damaged on the screen (different hash). Run the installation again." "le paquet est arrivé abîmé sur l'écran (empreinte différente). Relance l'installation.") }
-    Write-Host (Tr "        Package copied to the screen and verified." "        Paquet copié sur l'écran et vérifié.") -ForegroundColor Green
+    if ($sum -notmatch $local) { throw (Tr "the package arrived damaged on the screen (different hash). Run the installation again." "le paquet est arrivé abîmé sur l'écran (empreinte différente). Relance l'installation." "o pacote chegou corrompido à TV (hash diferente). Execute a instalação novamente.") }
+    Write-Host (Tr "        Package copied to the screen and verified." "        Paquet copié sur l'écran et vérifié." "        Pacote copiado para a TV e verificado.") -ForegroundColor Green
 
     # 1) Samsung's install command (root, synchronous): shows the real reason if it fails. A .tpk's app is
     #    stopped first, as APL Launcher Setup always did for APL Overlay's own package.
     $out = ""
     $stop = if ($type -eq 'tpk') { "app_launcher -k $AppId >/dev/null 2>&1; " } else { "" }
     try { $out = Invoke-VetroExec $base "${stop}pkgcmd -i -t $type -p $tmp 2>&1; echo exit=`$?" 120 }
-    catch { $out = (Tr "pkgcmd: " "pkgcmd : ") + $_.Exception.Message }
-    Write-Host (Tr "        Response from the screen:" "        Réponse de l'écran :") -ForegroundColor DarkGray
+    catch { $out = (Tr "pkgcmd: " "pkgcmd : " "pkgcmd: ") + $_.Exception.Message }
+    Write-Host (Tr "        Response from the screen:" "        Réponse de l'écran :" "        Resposta da TV:") -ForegroundColor DarkGray
     Write-Host ($out.Trim() -replace '(?m)^', '          ')
 
     # 2) Check the screen's package list.
@@ -333,17 +338,17 @@ function Install-ViaVetro {
         try {
             $r = Invoke-RestMethod -Uri "$base/install" -Method Post -ContentType 'application/json' `
                 -Body (@{ path = $tmp } | ConvertTo-Json -Compress) -TimeoutSec 180
-            Write-Host ((Tr "        Vetro: " "        Vetro : ") + "$($r | ConvertTo-Json -Compress -Depth 3)") -ForegroundColor DarkGray
+            Write-Host ((Tr "        Vetro: " "        Vetro : " "        Vetro: ") + "$($r | ConvertTo-Json -Compress -Depth 3)") -ForegroundColor DarkGray
         } catch {
-            Write-Host ((Tr "        Vetro: " "        Vetro : ") + "$($_.ErrorDetails.Message)$($_.Exception.Message)") -ForegroundColor DarkGray
+            Write-Host ((Tr "        Vetro: " "        Vetro : " "        Vetro: ") + "$($_.ErrorDetails.Message)$($_.Exception.Message)") -ForegroundColor DarkGray
         }
         for ($i = 0; $i -lt 5 -and -not $found; $i++) { Start-Sleep -Seconds 4; $found = Test-Installed }
     }
     try { Invoke-VetroExec $base "rm -f $tmp" | Out-Null } catch {}
     if (-not $found) {
-        throw (Tr "the screen did not install $Name $version. Send me all the text above ('Response from the screen')." "l'écran n'a pas installé $Name $version. Envoie-moi tout le texte au-dessus (« Réponse de l'écran »).")
+        throw (Tr "the screen did not install $Name $version. Send me all the text above ('Response from the screen')." "l'écran n'a pas installé $Name $version. Envoie-moi tout le texte au-dessus (« Réponse de l'écran »)." "a TV não instalou $Name $version. Envie-me todo o texto acima ('Resposta da TV').")
     }
-    Write-Host (Tr "        $Name is installed." "        $Name est installé.") -ForegroundColor Green
+    Write-Host (Tr "        $Name is installed." "        $Name est installé." "        $Name está instalado.") -ForegroundColor Green
     if ($NoLaunch) { return }
     try {
         Invoke-RestMethod -Uri "$base/apps/launch" -Method Post -ContentType 'application/json' `

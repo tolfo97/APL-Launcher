@@ -19,8 +19,8 @@ param(
 $tizen = Find-Tizen $TizenCli
 $authorP12 = Join-Path $CertDir $Author
 $distP12   = Join-Path $CertDir $Distributor
-if (-not (Test-Path $authorP12)) { throw (Tr "Not found: $authorP12" "Introuvable : $authorP12") }
-if (-not (Test-Path $distP12))   { throw (Tr "Not found: $distP12" "Introuvable : $distP12") }
+if (-not (Test-Path $authorP12)) { throw (Tr "Not found: $authorP12" "Introuvable : $authorP12" "Não encontrado: $authorP12") }
+if (-not (Test-Path $distP12))   { throw (Tr "Not found: $distP12" "Introuvable : $distP12" "Não encontrado: $distP12") }
 
 function Read-Plain([string]$prompt) {
     $sec = Read-Host -AsSecureString $prompt
@@ -29,15 +29,15 @@ function Read-Plain([string]$prompt) {
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 }
 
-Write-Title (Tr "Creating signing profile '$ProfileName'" "Création du profil de signature '$ProfileName'")
-$authorPw = Read-Plain (Tr "AUTHOR certificate password (author.p12)" "Mot de passe du certificat AUTEUR (author.p12)")
-$distPw   = Read-Plain (Tr "DISTRIBUTOR certificate password (distributor.p12)" "Mot de passe du certificat DISTRIBUTEUR (distributor.p12)")
+Write-Title (Tr "Creating signing profile '$ProfileName'" "Création du profil de signature '$ProfileName'" "Criando o perfil de assinatura '$ProfileName'")
+$authorPw = Read-Plain (Tr "AUTHOR certificate password (author.p12)" "Mot de passe du certificat AUTEUR (author.p12)" "Senha do certificado AUTHOR (author.p12)")
+$distPw   = Read-Plain (Tr "DISTRIBUTOR certificate password (distributor.p12)" "Mot de passe du certificat DISTRIBUTEUR (distributor.p12)" "Senha do certificado DISTRIBUTOR (distributor.p12)")
 
 & $tizen security-profiles add -n $ProfileName -a $authorP12 -p $authorPw -d $distP12 -dp $distPw
 $authorPw = $null; $distPw = $null
 
 Write-Host ""
-Write-Host (Tr "Available profiles:" "Profils disponibles :") -ForegroundColor Cyan
+Write-Host (Tr "Available profiles:" "Profils disponibles :" "Perfis disponíveis:") -ForegroundColor Cyan
 & $tizen security-profiles list
 Write-Host ""
-Write-Host (Tr "Profile '$ProfileName' ready. You can build: 03-build-launcher.ps1" "Profil '$ProfileName' prêt. Vous pouvez compiler : 03-build-launcher.ps1") -ForegroundColor Green
+Write-Host (Tr "Profile '$ProfileName' ready. You can build: 03-build-launcher.ps1" "Profil '$ProfileName' prêt. Vous pouvez compiler : 03-build-launcher.ps1" "Perfil '$ProfileName' pronto. Você pode compilar: 03-build-launcher.ps1") -ForegroundColor Green

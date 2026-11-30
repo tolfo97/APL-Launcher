@@ -35,23 +35,23 @@ function Ask([string]$question, [string]$default) {
 }
 function Fail([string]$msg) {
     Write-Host ""
-    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg") -ForegroundColor Red
+    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg" "  PROBLEMA: $msg") -ForegroundColor Red
     if ($Quiet) { Send-Gui ("APL-RESULT fail " + ($msg -replace '\s*\r?\n\s*', ' ')); exit 1 }
     Write-Host ""
-    Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer")
+    Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar")
     exit 1
 }
 
 if (-not $Quiet) { Clear-Host }
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on the screen" "        APL Launcher - installation sur l'écran") -ForegroundColor White
-Write-Host (Tr "        (installer version 24)" "        (installateur version 24)") -ForegroundColor DarkGray
+Write-Host (Tr "        APL Launcher - install on the screen" "        APL Launcher - installation sur l'écran" "        APL Launcher - instalação na TV") -ForegroundColor White
+Write-Host (Tr "        (installer version 24)" "        (installateur version 24)" "        (versão do instalador 24)") -ForegroundColor DarkGray
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "  The screen must be on, on the same Wi-Fi as this PC." "  L'écran doit être allumé, sur le même Wi-Fi que ce PC.")
+Write-Host (Tr "  The screen must be on, on the same Wi-Fi as this PC." "  L'écran doit être allumé, sur le même Wi-Fi que ce PC." "  A TV deve estar ligada, no mesmo Wi-Fi deste PC.")
 
 # ---------- 1. tools ----------
-Step 1 (Tr "Looking for Tizen Studio on the PC…" "Recherche de Tizen Studio sur le PC…")
+Step 1 (Tr "Looking for Tizen Studio on the PC…" "Recherche de Tizen Studio sur le PC…" "Procurando o Tizen Studio no PC…")
 function Search-Tool([string]$name) {
     $found = Find-Tool -Explicit $null -Name $name -Candidates @()
     if ($found) { return $found }
@@ -66,14 +66,14 @@ function Search-Tool([string]$name) {
 }
 $tizen = Search-Tool 'tizen.bat'
 $sdb = Search-Tool 'sdb.exe'
-if (-not $tizen -and -not $CheckOnly) { Fail (Tr "Tizen Studio was not found. Install it (https://developer.tizen.org/development/tizen-studio/download) then run the installer again." "Tizen Studio est introuvable. Installe-le (https://developer.tizen.org/development/tizen-studio/download) puis relance l'installateur.") }
-if (-not $sdb -and -not $CheckOnly) { Fail (Tr "sdb.exe was not found (it comes with Tizen Studio)." "sdb.exe est introuvable (il est fourni avec Tizen Studio).") }
-if ($tizen) { Write-Host (Tr "        OK: $tizen" "        OK : $tizen") -ForegroundColor Green }
+if (-not $tizen -and -not $CheckOnly) { Fail (Tr "Tizen Studio was not found. Install it (https://developer.tizen.org/development/tizen-studio/download) then run the installer again." "Tizen Studio est introuvable. Installe-le (https://developer.tizen.org/development/tizen-studio/download) puis relance l'installateur." "O Tizen Studio não foi encontrado. Instale-o (https://developer.tizen.org/development/tizen-studio/download) e execute o instalador novamente.") }
+if (-not $sdb -and -not $CheckOnly) { Fail (Tr "sdb.exe was not found (it comes with Tizen Studio)." "sdb.exe est introuvable (il est fourni avec Tizen Studio)." "O sdb.exe não foi encontrado (ele vem com o Tizen Studio).") }
+if ($tizen) { Write-Host (Tr "        OK: $tizen" "        OK : $tizen" "        OK: $tizen") -ForegroundColor Green }
 
 # ---------- 2. settings ----------
 if (-not $CheckOnly) {
-Step 2 (Tr "A few questions (Enter = suggested value)" "Quelques questions (Entrée = valeur proposée)")
-if (-not $TvIp) { $TvIp = Ask (Tr "Screen IP address (on the screen: Settings › Connection › Network › Network Status)" "Adresse IP de l'écran (sur l'écran : Paramètres › Connexion › Réseau › État du réseau)") (Get-SavedTvIp) }
+Step 2 (Tr "A few questions (Enter = suggested value)" "Quelques questions (Entrée = valeur proposée)" "Algumas perguntas (Enter = valor sugerido)")
+if (-not $TvIp) { $TvIp = Ask (Tr "Screen IP address (on the screen: Settings › Connection › Network › Network Status)" "Adresse IP de l'écran (sur l'écran : Paramètres › Connexion › Réseau › État du réseau)" "Endereço IP da TV (na TV: Ajustes › Conexão › Rede › Status da rede)") (Get-SavedTvIp) }
 try { Test-TvIp $TvIp } catch { Fail $_.Exception.Message }
 Save-TvIp $TvIp
 
@@ -102,40 +102,40 @@ if ($Unattended) {
 }
 if (-not (Test-Path $keysFile) -and (Test-Path $keysSaved)) { Copy-Item $keysSaved $keysFile -Force }
 if (-not (Test-Path $keysFile)) {
-    Write-Host (Tr "        TMDB key: on themoviedb.org > Settings > API > 'API Key'." "        Clé TMDB : sur themoviedb.org > Paramètres > API > « Clé de l'API ».")
-    $tmdb = Ask (Tr "Paste your TMDB key (or Enter to skip)" "Colle ta clé TMDB (ou Entrée pour passer)") ""
-    $yt = Ask (Tr "YouTube Data API key, optional (or Enter to skip)" "Clé YouTube Data API, optionnelle (ou Entrée pour passer)") ""
+    Write-Host (Tr "        TMDB key: on themoviedb.org > Settings > API > 'API Key'." "        Clé TMDB : sur themoviedb.org > Paramètres > API > « Clé de l'API »." "        Chave TMDB: em themoviedb.org > Ajustes > API > 'API Key'.")
+    $tmdb = Ask (Tr "Paste your TMDB key (or Enter to skip)" "Colle ta clé TMDB (ou Entrée pour passer)" "Cole sua chave TMDB (ou Enter para pular)") ""
+    $yt = Ask (Tr "YouTube Data API key, optional (or Enter to skip)" "Clé YouTube Data API, optionnelle (ou Entrée pour passer)" "Chave da YouTube Data API, opcional (ou Enter para pular)") ""
     $content = "window.APL_KEYS = {`r`n    tmdb: `"$tmdb`",`r`n    youtube: `"$yt`"`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $content, (New-Object Text.UTF8Encoding($false)))
     New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
     Copy-Item $keysFile $keysSaved -Force
-    Write-Host (Tr "        Keys saved on this PC only." "        Clés enregistrées sur ce PC uniquement.") -ForegroundColor Green
+    Write-Host (Tr "        Keys saved on this PC only." "        Clés enregistrées sur ce PC uniquement." "        Chaves salvas somente neste PC.") -ForegroundColor Green
 } else {
     New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
     Copy-Item $keysFile $keysSaved -Force
-    Write-Host (Tr "        Keys already saved." "        Clés déjà enregistrées.") -ForegroundColor Green
+    Write-Host (Tr "        Keys already saved." "        Clés déjà enregistrées." "        Chaves já salvas.") -ForegroundColor Green
 }
 # Fanart.tv key (HD logos and backgrounds for movies and shows): asked only once
 $keysText = [IO.File]::ReadAllText($keysFile)
 if ($keysText -notmatch 'fanart\s*:') {
-    Write-Host (Tr "        Fanart.tv key, optional: fanart.tv > your profile > API Key." "        Clé Fanart.tv, optionnelle : fanart.tv > ton profil > API Key.")
-    $fan = (Ask (Tr "Paste your Fanart.tv key (or Enter to skip)" "Colle ta clé Fanart.tv (ou Entrée pour passer)") "") -replace '[^A-Za-z0-9]', ''
+    Write-Host (Tr "        Fanart.tv key, optional: fanart.tv > your profile > API Key." "        Clé Fanart.tv, optionnelle : fanart.tv > ton profil > API Key." "        Chave Fanart.tv, opcional: fanart.tv > seu perfil > API Key.")
+    $fan = (Ask (Tr "Paste your Fanart.tv key (or Enter to skip)" "Colle ta clé Fanart.tv (ou Entrée pour passer)" "Cole sua chave Fanart.tv (ou Enter para pular)") "") -replace '[^A-Za-z0-9]', ''
     $keysText = $keysText -replace '(\S)\s*\};\s*$', "`$1,`r`n    fanart: `"$fan`"`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $keysText, (New-Object Text.UTF8Encoding($false)))
     Copy-Item $keysFile $keysSaved -Force
-    if ($fan) { Write-Host (Tr "        Fanart.tv key saved on this PC only." "        Clé Fanart.tv enregistrée sur ce PC uniquement.") -ForegroundColor Green }
+    if ($fan) { Write-Host (Tr "        Fanart.tv key saved on this PC only." "        Clé Fanart.tv enregistrée sur ce PC uniquement." "        Chave Fanart.tv salva somente neste PC.") -ForegroundColor Green }
 }
 # Personal websites to show as apps (opened in Internet): asked only once
 $keysText = [IO.File]::ReadAllText($keysFile)
 if ($keysText -notmatch 'webApps\s*:') {
-    Write-Host (Tr "        Websites to show as apps (they open in Internet), optional." "        Sites web à afficher comme des apps (ils s'ouvrent dans Internet), optionnel.")
-    Write-Host (Tr "        Type the name then the address, e.g.: MySite https://example.com   (empty Enter to finish)" "        Tape le nom puis l'adresse, ex. : MonSite https://exemple.fr   (Entrée vide pour finir)")
+    Write-Host (Tr "        Websites to show as apps (they open in Internet), optional." "        Sites web à afficher comme des apps (ils s'ouvrent dans Internet), optionnel." "        Sites para exibir como apps (abrem no Internet), opcional.")
+    Write-Host (Tr "        Type the name then the address, e.g.: MySite https://example.com   (empty Enter to finish)" "        Tape le nom puis l'adresse, ex. : MonSite https://exemple.fr   (Entrée vide pour finir)" "        Digite o nome e depois o endereço, ex.: MeuSite https://example.com   (Enter vazio para terminar)")
     $sites = @()
     while ($true) {
         $line = Read-Host "        Site"
         if ([string]::IsNullOrWhiteSpace($line)) { break }
         $m = [regex]::Match($line.Trim(), '^(.+?)\s+(https?://[^\s"''\\$]+)$')
-        if (-not $m.Success) { Write-Host (Tr "        Expected format: Name https://address" "        Format attendu : Nom https://adresse") -ForegroundColor DarkYellow; continue }
+        if (-not $m.Success) { Write-Host (Tr "        Expected format: Name https://address" "        Format attendu : Nom https://adresse" "        Formato esperado: Nome https://endereço") -ForegroundColor DarkYellow; continue }
         $name = ($m.Groups[1].Value -replace '[^\p{L}\p{N} +.\-]', '').Trim()
         if ($name) { $sites += ('{ name: "' + $name + '", url: "' + $m.Groups[2].Value + '" }') }
     }
@@ -143,7 +143,7 @@ if ($keysText -notmatch 'webApps\s*:') {
     $keysText = $keysText -replace '(\S)\s*\};\s*$', ('$1,' + "`r`n    webApps: " + $list + "`r`n};`r`n")
     [IO.File]::WriteAllText($keysFile, $keysText, (New-Object Text.UTF8Encoding($false)))
     Copy-Item $keysFile $keysSaved -Force
-    if ($sites.Count) { Write-Host (Tr "        $($sites.Count) site(s) saved on this PC only." "        $($sites.Count) site(s) enregistré(s) sur ce PC uniquement.") -ForegroundColor Green }
+    if ($sites.Count) { Write-Host (Tr "        $($sites.Count) site(s) saved on this PC only." "        $($sites.Count) site(s) enregistré(s) sur ce PC uniquement." "        $($sites.Count) site(s) salvo(s) somente neste PC.") -ForegroundColor Green }
 }
 
 # Personal avatars (your Memoji): images put in  Pictures\APL Launcher avatars  on this PC.
@@ -163,7 +163,7 @@ foreach ($f in $avFiles) {
     Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $avOut $dest) -Force
     $avNames += ('"custom/' + $dest + '"')
 }
-if ($avFiles.Count) { Write-Host (Tr "        $($avFiles.Count) personal avatar(s) added from $avDir" "        $($avFiles.Count) avatar(s) perso ajouté(s) depuis $avDir") -ForegroundColor Green }
+if ($avFiles.Count) { Write-Host (Tr "        $($avFiles.Count) personal avatar(s) added from $avDir" "        $($avFiles.Count) avatar(s) perso ajouté(s) depuis $avDir" "        $($avFiles.Count) avatar(es) pessoal(is) adicionado(s) de $avDir") -ForegroundColor Green }
 
 # Apple Memoji (58 faces) for the profiles: downloaded once from
 # github.com/wimell/tapback-memojis (MIT license), kept on this PC, resized to
@@ -196,7 +196,7 @@ New-Item -ItemType Directory -Force -Path $mjCache | Out-Null
 New-Item -ItemType Directory -Force -Path $mjOut | Out-Null
 $mjMissing = @(1..58 | Where-Object { -not (Test-Path (Join-Path $mjCache "$_.png")) })
 if ($mjMissing.Count) {
-    Write-Host (Tr "        Downloading Memoji for the profiles ($($mjMissing.Count))…" "        Téléchargement des Memoji pour les profils ($($mjMissing.Count))…")
+    Write-Host (Tr "        Downloading Memoji for the profiles ($($mjMissing.Count))…" "        Téléchargement des Memoji pour les profils ($($mjMissing.Count))…" "        Baixando Memoji para os perfis ($($mjMissing.Count))…")
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
     foreach ($n in $mjMissing) {
         $f = Join-Path $mjCache "$n.png"
@@ -212,13 +212,13 @@ foreach ($n in 1..58) {
     if (-not (Resize-Png $src $dst 200)) { Copy-Item -LiteralPath $src -Destination $dst -Force }
     $mjNames += ('"memoji/' + $n + '.png"')
 }
-if ($mjNames.Count) { Write-Host (Tr "        $($mjNames.Count) Memoji ready for the profiles." "        $($mjNames.Count) Memoji prêts pour les profils.") -ForegroundColor Green }
-else { Write-Host (Tr "        Memoji not downloaded (no network?): the profiles will use the 3D avatars." "        Memoji non téléchargés (pas de réseau ?) : les profils auront les avatars 3D.") -ForegroundColor DarkYellow }
+if ($mjNames.Count) { Write-Host (Tr "        $($mjNames.Count) Memoji ready for the profiles." "        $($mjNames.Count) Memoji prêts pour les profils." "        $($mjNames.Count) Memoji pronto(s) para os perfis.") -ForegroundColor Green }
+else { Write-Host (Tr "        Memoji not downloaded (no network?): the profiles will use the 3D avatars." "        Memoji non téléchargés (pas de réseau ?) : les profils auront les avatars 3D." "        Memoji não baixados (sem rede?): os perfis usarão os avatares 3D.") -ForegroundColor DarkYellow }
 [IO.File]::WriteAllText($avJs, ("window.APL_CUSTOM_AVATARS = [" + ($avNames -join ", ") + "];`r`nwindow.APL_MEMOJI = [" + ($mjNames -join ", ") + "];`r`n"), (New-Object Text.UTF8Encoding($false)))
 }
 
 # ---------- 3. certificate ----------
-Step 3 (Tr "Samsung certificate (signing)…" "Certificat Samsung (signature)…")
+Step 3 (Tr "Samsung certificate (signing)…" "Certificat Samsung (signature)…" "Certificado Samsung (assinatura)…")
 # The author.pwd / distributor.pwd files are ENCRYPTED: we don't read them.
 # We reuse the Tizen Studio profile that already points to them (the one created for
 # TizenTube): Tizen decrypts the passwords itself, no questions asked.
@@ -306,13 +306,13 @@ function Use-Cert($c) {
     return ($r.ExitCode -eq 0)
 }
 
-Write-Host (Tr "        Looking for a valid Samsung certificate on the PC (1 minute max)…" "        Recherche d'un certificat Samsung valable sur le PC (1 minute max)…")
+Write-Host (Tr "        Looking for a valid Samsung certificate on the PC (1 minute max)…" "        Recherche d'un certificat Samsung valable sur le PC (1 minute max)…" "        Procurando um certificado Samsung válido no PC (1 minuto no máximo)…")
 $now = Get-Date
 $certs = @(Find-CertCandidates)
 foreach ($c in $certs) {
-    $when = if ($c.Expires) { $c.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy')) } else { Tr "unreadable date" "date illisible" }
-    $tag = if ($c.Expires -and $c.Expires -lt $now) { Tr "EXPIRED" "EXPIRÉ" } else { "ok" }
-    Write-Host (Tr "          - $($c.Dir)  (until ${when}: $tag)" "          - $($c.Dir)  (jusqu'au $when : $tag)")
+    $when = if ($c.Expires) { $c.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy' 'dd/MM/yyyy')) } else { Tr "unreadable date" "date illisible" "data ilegível" }
+    $tag = if ($c.Expires -and $c.Expires -lt $now) { Tr "EXPIRED" "EXPIRÉ" "EXPIRADO" } else { "ok" }
+    Write-Host (Tr "          - $($c.Dir)  (until ${when}: $tag)" "          - $($c.Dir)  (jusqu'au $when : $tag)" "          - $($c.Dir)  (até ${when}: $tag)")
 }
 # Valid ones first; then those whose date could not be read (most recent first).
 function Select-Usable($list) {
@@ -338,10 +338,10 @@ if (-not $valid.Count) {
     $a2sCli = Search-Tool 'apps2samsung-cli.exe'
     if ($a2sCli) {
         Write-Host ""
-        Write-Host (Tr "        No valid Samsung certificate. Creating a NEW one with Apps2Samsung." "        Aucun certificat Samsung valable. On en crée un NEUF avec Apps2Samsung.") -ForegroundColor Yellow
-        Write-Host (Tr "        A Samsung page will open in the browser: sign in with your Samsung account," "        Une page Samsung va s'ouvrir dans le navigateur : connecte-toi avec ton compte Samsung,") -ForegroundColor Yellow
-        Write-Host (Tr "        then come back here. (Never give your Samsung password to anyone, not even in the chat.)" "        puis reviens ici. (Ne donne ton mot de passe Samsung à personne, même pas dans le chat.)") -ForegroundColor Yellow
-        if (-not $Quiet) { Read-Host (Tr "        Press Enter to start" "        Appuie sur Entrée pour commencer") }
+        Write-Host (Tr "        No valid Samsung certificate. Creating a NEW one with Apps2Samsung." "        Aucun certificat Samsung valable. On en crée un NEUF avec Apps2Samsung." "        Nenhum certificado Samsung válido. Criando um NOVO com o Apps2Samsung.") -ForegroundColor Yellow
+        Write-Host (Tr "        A Samsung page will open in the browser: sign in with your Samsung account," "        Une page Samsung va s'ouvrir dans le navigateur : connecte-toi avec ton compte Samsung," "        Uma página da Samsung será aberta no navegador: entre com sua conta Samsung") -ForegroundColor Yellow
+        Write-Host (Tr "        then come back here. (Never give your Samsung password to anyone, not even in the chat.)" "        puis reviens ici. (Ne donne ton mot de passe Samsung à personne, même pas dans le chat.)" "        e depois volte aqui. (Nunca dê sua senha Samsung a ninguém, nem no chat.)") -ForegroundColor Yellow
+        if (-not $Quiet) { Read-Host (Tr "        Press Enter to start" "        Appuie sur Entrée pour commencer" "        Pressione Enter para começar") }
         & $a2sCli cert --tv $TvIp
         $certs = @(Find-CertCandidates)
         $valid = @(Select-Usable $certs)
@@ -352,10 +352,10 @@ if ($valid.Count) {
     if (Use-Cert $best) {
         $signProfile = 'APLPartner'
         $certPwdFile = $best.Pwd
-        $until = if ($best.Expires) { (Tr "valid until " "valable jusqu'au ") + $best.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy')) } else { Tr "unreadable date" "date non lisible" }
-        Write-Host (Tr "        Chosen certificate: $($best.Dir) ($until)" "        Certificat choisi : $($best.Dir) ($until)") -ForegroundColor Green
+        $until = if ($best.Expires) { (Tr "valid until " "valable jusqu'au " "válido até ") + $best.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy' 'dd/MM/yyyy')) } else { Tr "unreadable date" "date non lisible" "data ilegível" }
+        Write-Host (Tr "        Chosen certificate: $($best.Dir) ($until)" "        Certificat choisi : $($best.Dir) ($until)" "        Certificado escolhido: $($best.Dir) ($until)") -ForegroundColor Green
     } else {
-        Write-Host (Tr "        (This certificate could not be registered in Tizen.)" "        (Ce certificat n'a pas pu être enregistré dans Tizen.)") -ForegroundColor DarkYellow
+        Write-Host (Tr "        (This certificate could not be registered in Tizen.)" "        (Ce certificat n'a pas pu être enregistré dans Tizen.)" "        (Não foi possível registrar este certificado no Tizen.)") -ForegroundColor DarkYellow
     }
 }
 
@@ -365,9 +365,9 @@ if (-not $signProfile) { $signProfile = Find-SigningProfile }
 if (-not $signProfile) {
     $newest = $certs | Where-Object { $_.Expires } | Sort-Object Expires -Descending | Select-Object -First 1
     $found = if ($newest) {
-        $d = $newest.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy'))
-        Tr "the newest one found expired on $d" "le plus récent trouvé a expiré le $d"
-    } else { Tr "none was found" "aucun n'a été trouvé" }
+        $d = $newest.Expires.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy' 'dd/MM/yyyy'))
+        Tr "the newest one found expired on $d" "le plus récent trouvé a expiré le $d" "o mais recente encontrado expirou em $d"
+    } else { Tr "none was found" "aucun n'a été trouvé" "nenhum foi encontrado" }
     Fail (Tr ("no valid Samsung certificate on this PC ($found).`n" +
               "  Create one with Apps2Samsung, or with Tizen Studio's Certificate Manager (Samsung certificate for this screen, with your Samsung account), then try again.") `
              ("aucun certificat Samsung valable sur ce PC ($found).`n" +
@@ -394,7 +394,7 @@ if ($signProfile -and $script:profileXml) {
     $visible = (Invoke-Native $tizen @('security-profiles', 'list')).Output
     if ($visible -notmatch [regex]::Escape($signProfile)) {
         $target = Get-CliProfilesXml
-        Write-Host (Tr "        Copying profile '$signProfile' to $target" "        Copie du profil '$signProfile' vers $target")
+        Write-Host (Tr "        Copying profile '$signProfile' to $target" "        Copie du profil '$signProfile' vers $target" "        Copiando o perfil '$signProfile' para $target")
         try {
             [xml]$src = Get-Content $script:profileXml -Raw
             $node = $src.profiles.profile | Where-Object { $_.name -eq $signProfile } | Select-Object -First 1
@@ -409,19 +409,19 @@ if ($signProfile -and $script:profileXml) {
             foreach ($o in @($old)) { if ($o) { [void]$dst.profiles.RemoveChild($o) } }
             [void]$dst.DocumentElement.AppendChild($dst.ImportNode($node, $true))
             $dst.Save($target)
-        } catch { Fail (Tr "could not copy the profile: $($_.Exception.Message)" "copie du profil impossible : $($_.Exception.Message)") }
+        } catch { Fail (Tr "could not copy the profile: $($_.Exception.Message)" "copie du profil impossible : $($_.Exception.Message)" "não foi possível copiar o perfil: $($_.Exception.Message)") }
         $visible = (Invoke-Native $tizen @('security-profiles', 'list')).Output
         if ($visible -notmatch [regex]::Escape($signProfile)) {
-            Write-Host (Tr "        (Tizen still shows:)" "        (Tizen affiche encore :)") -ForegroundColor Yellow
+            Write-Host (Tr "        (Tizen still shows:)" "        (Tizen affiche encore :)" "        (O Tizen ainda mostra:)") -ForegroundColor Yellow
             Write-Host $visible
-            Write-Host (Tr "        Trying the build anyway…" "        On tente quand même la compilation…") -ForegroundColor Yellow
+            Write-Host (Tr "        Trying the build anyway…" "        On tente quand même la compilation…" "        Tentando a compilação mesmo assim…") -ForegroundColor Yellow
         }
     }
 }
-Write-Host (Tr "        Profile: $signProfile" "        Profil : $signProfile") -ForegroundColor Green
+Write-Host (Tr "        Profile: $signProfile" "        Profil : $signProfile" "        Perfil: $signProfile") -ForegroundColor Green
 
 # ---------- 4. build ----------
-Step 4 (Tr "Building the launcher…" "Compilation du launcher…")
+Step 4 (Tr "Building the launcher…" "Compilation du launcher…" "Compilando o launcher…")
 # Tizen 6.x: in the full package, opening the launcher starts APL Overlay instead (#10, #21). There the launcher
 # (with the .NET bridge and the start-up service built for Tizen 6) and APL Overlay come as two packages, one
 # pair for 6.0 and one for 6.5 (03-build-launcher.ps1 -Tizen6). Older screens, or a Tizen 6 whose version can't
@@ -432,31 +432,31 @@ $tizen6 = ""
 if (Test-Vetro $TvIp) {
     $platform = Get-ScreenPlatform "http://$TvIp`:$(Get-VetroPort)"
     if ($platform) {
-        $seen = if ($platform.Tizen) { "Tizen $($platform.Tizen)" } else { Tr "an unknown Tizen version" "une version de Tizen inconnue" }
+        $seen = if ($platform.Tizen) { "Tizen $($platform.Tizen)" } else { Tr "an unknown Tizen version" "une version de Tizen inconnue" "uma versão desconhecida do Tizen" }
         if ($platform.Tizen6) {
             $tizen6 = $platform.Tizen6
-            Write-Host (Tr "        The screen runs Tizen $($tizen6): the launcher and APL Overlay are installed as two packages, as Tizen 6 needs." "        L'écran est sous Tizen $tizen6 : le launcher et APL Overlay sont installés en deux paquets, comme Tizen 6 le demande.") -ForegroundColor Green
+            Write-Host (Tr "        The screen runs Tizen $($tizen6): the launcher and APL Overlay are installed as two packages, as Tizen 6 needs." "        L'écran est sous Tizen $tizen6 : le launcher et APL Overlay sont installés en deux paquets, comme Tizen 6 le demande." "        A TV roda o Tizen $($tizen6): o launcher e o APL Overlay são instalados como dois pacotes, como o Tizen 6 exige.") -ForegroundColor Green
         } else {
             $webOnly = ($platform.Tizen -ge 1 -and $platform.Tizen -lt 7) -or ($platform.Tizen -eq 0 -and -not $platform.DotNet6)
         }
         if ($webOnly -and $platform.Tizen -eq 6) {
-            Write-Host (Tr "        The screen runs Tizen 6, but neither 6.0 nor 6.5 could be read: APL Overlay is made for one of them, so the launcher is installed on its own." "        L'écran est sous Tizen 6, mais ni 6.0 ni 6.5 n'a pu être lu : APL Overlay est fait pour l'un des deux, le launcher est donc installé seul.") -ForegroundColor Yellow
-            Write-Host (Tr "        Home, the Home Screen and the settings work; the Control Center over videos and Alexa need APL Overlay." "        Home, l'écran d'accueil et les réglages marchent ; le Centre de contrôle sur les vidéos et Alexa demandent APL Overlay.") -ForegroundColor Yellow
+            Write-Host (Tr "        The screen runs Tizen 6, but neither 6.0 nor 6.5 could be read: APL Overlay is made for one of them, so the launcher is installed on its own." "        L'écran est sous Tizen 6, mais ni 6.0 ni 6.5 n'a pu être lu : APL Overlay est fait pour l'un des deux, le launcher est donc installé seul." "        A TV roda o Tizen 6, mas não foi possível ler se é 6.0 ou 6.5: o APL Overlay é feito para uma dessas versões, então o launcher é instalado sozinho.") -ForegroundColor Yellow
+            Write-Host (Tr "        Home, the Home Screen and the settings work; the Control Center over videos and Alexa need APL Overlay." "        Home, l'écran d'accueil et les réglages marchent ; le Centre de contrôle sur les vidéos et Alexa demandent APL Overlay." "        Home, a Tela inicial e os ajustes funcionam; a Central de Controle sobre vídeos e a Alexa precisam do APL Overlay.") -ForegroundColor Yellow
         } elseif ($webOnly) {
-            Write-Host (Tr "        The screen runs $($seen): APL Overlay needs Tizen 6 or newer, so the launcher is installed on its own." "        L'écran est sous $seen : APL Overlay demande Tizen 6 ou plus, le launcher est donc installé seul.") -ForegroundColor Yellow
-            Write-Host (Tr "        Home, the Home Screen and the settings work; the Control Center over videos and Alexa need APL Overlay." "        Home, l'écran d'accueil et les réglages marchent ; le Centre de contrôle sur les vidéos et Alexa demandent APL Overlay.") -ForegroundColor Yellow
+            Write-Host (Tr "        The screen runs $($seen): APL Overlay needs Tizen 6 or newer, so the launcher is installed on its own." "        L'écran est sous $seen : APL Overlay demande Tizen 6 ou plus, le launcher est donc installé seul." "        A TV roda $($seen): o APL Overlay precisa do Tizen 6 ou mais recente, então o launcher é instalado sozinho.") -ForegroundColor Yellow
+            Write-Host (Tr "        Home, the Home Screen and the settings work; the Control Center over videos and Alexa need APL Overlay." "        Home, l'écran d'accueil et les réglages marchent ; le Centre de contrôle sur les vidéos et Alexa demandent APL Overlay." "        Home, a Tela inicial e os ajustes funcionam; a Central de Controle sobre vídeos e a Alexa precisam do APL Overlay.") -ForegroundColor Yellow
         }
     }
 }
 if ($certPwdFile -and $signProfile -eq 'APLPartner') {
-    Write-Host (Tr "        If you are asked for 'Author password' or 'Distributor password':" "        Si on te demande « Author password » ou « Distributor password » :") -ForegroundColor Yellow
-    Write-Host (Tr "        open $certPwdFile with Notepad, copy its content, right-click to paste, Enter." "        ouvre $certPwdFile avec le Bloc-notes, copie son contenu, clic droit pour coller, Entrée.") -ForegroundColor Yellow
+    Write-Host (Tr "        If you are asked for 'Author password' or 'Distributor password':" "        Si on te demande « Author password » ou « Distributor password » :" "        Se pedirem 'Author password' ou 'Distributor password':") -ForegroundColor Yellow
+    Write-Host (Tr "        open $certPwdFile with Notepad, copy its content, right-click to paste, Enter." "        ouvre $certPwdFile avec le Bloc-notes, copie son contenu, clic droit pour coller, Entrée." "        abra $certPwdFile com o Bloco de Notas, copie o conteúdo, clique com o botão direito para colar, Enter.") -ForegroundColor Yellow
 }
 $sf = "$env:USERPROFILE\Downloads\sf-pro-display_2"
 try {
     if (Test-Path $sf) { & "$PSScriptRoot\03-build-launcher.ps1" -ProfileName $signProfile -TizenCli $tizen -SfProDir $sf -WebOnly:$webOnly -Tizen6 $tizen6 }
     else { & "$PSScriptRoot\03-build-launcher.ps1" -ProfileName $signProfile -TizenCli $tizen -WebOnly:$webOnly -Tizen6 $tizen6 }
-} catch { Fail ((Tr "the build failed: " "la compilation a échoué : ") + $_.Exception.Message) }
+} catch { Fail ((Tr "the build failed: " "la compilation a échoué : " "a compilação falhou: ") + $_.Exception.Message) }
 
 # An expired certificate signs without a word, then the screen refuses the package: say it here.
 $wgt = Join-Path $Root "dist\APL-Launcher.wgt"
@@ -470,7 +470,7 @@ if ($tizen6) {
 }
 $certEnd = Get-WgtCertExpiry $wgt
 if ($certEnd -and $certEnd -lt (Get-Date)) {
-    $d = $certEnd.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy'))
+    $d = $certEnd.ToString((Tr 'yyyy-MM-dd' 'dd/MM/yyyy' 'dd/MM/yyyy'))
     Fail (Tr ("the Samsung certificate of profile '$signProfile' expired on $d.`n" +
               "  Create a new one with Apps2Samsung, or with Tizen Studio's Certificate Manager (Samsung certificate for this screen), then try again.") `
              ("le certificat Samsung du profil « $signProfile » a expiré le $d.`n" +
@@ -478,14 +478,14 @@ if ($certEnd -and $certEnd -lt (Get-Date)) {
 }
 
 # ---------- 5. installation ----------
-Step 5 (Tr "Installing the launcher on the screen $TvIp…" "Installation du launcher sur l'écran $TvIp…")
+Step 5 (Tr "Installing the launcher on the screen $TvIp…" "Installation du launcher sur l'écran $TvIp…" "Instalando o launcher na TV $TvIp…")
 if (Test-Vetro $TvIp) {
-    Write-Host (Tr "        Vetro is running on the screen: installing through Vetro (nothing to change on the screen)." "        Vetro est actif sur l'écran : installation par Vetro (rien à changer sur l'écran).")
+    Write-Host (Tr "        Vetro is running on the screen: installing through Vetro (nothing to change on the screen)." "        Vetro est actif sur l'écran : installation par Vetro (rien à changer sur l'écran)." "        O Vetro está em execução na TV: instalando pelo Vetro (nada a alterar na TV).")
     # Tizen 6: the launcher opens once APL Overlay is there too, so that it finds it and hands it its settings
     try { Install-ViaVetro -Ip $TvIp -Wgt $wgt -NoLaunch:$pair }
-    catch { Fail ((Tr "the installation failed: " "l'installation a échoué : ") + $_.Exception.Message) }
+    catch { Fail ((Tr "the installation failed: " "l'installation a échoué : " "a instalação falhou: ") + $_.Exception.Message) }
     if ($pair) {
-        Write-Host (Tr "        APL Overlay, in its own package on Tizen 6…" "        APL Overlay, dans son propre paquet sur Tizen 6…")
+        Write-Host (Tr "        APL Overlay, in its own package on Tizen 6…" "        APL Overlay, dans son propre paquet sur Tizen 6…" "        APL Overlay, em pacote próprio no Tizen 6…")
         try { Install-ViaVetro -Ip $TvIp -Wgt $overlayTpk -AppId "apl.launcher.overlay" -Name "APL Overlay" -NoLaunch }
         catch {
             # The launcher works without it. One installed before (a test build) is left in place and still used.
@@ -493,8 +493,8 @@ if (Test-Vetro $TvIp) {
             $left = ""
             try { $left = Invoke-VetroExec "http://$TvIp`:$(Get-VetroPort)" "pkgcmd -l 2>/dev/null | grep -cF '[apl.launcher.overlay]' || true" } catch {}
             $pair = ($left.Trim() -split '\s+')[-1] -notin @('', '0')
-            if ($pair) { Write-Host ((Tr "        APL Overlay was not updated: " "        APL Overlay n'a pas été mis à jour : ") + $why + (Tr " The one already on the screen stays." " Celui déjà sur l'écran reste.")) -ForegroundColor DarkYellow }
-            else { Write-Host ((Tr "        APL Overlay was not installed: " "        APL Overlay n'a pas été installé : ") + $why + (Tr " The launcher works on its own." " Le launcher marche seul.")) -ForegroundColor DarkYellow }
+            if ($pair) { Write-Host ((Tr "        APL Overlay was not updated: " "        APL Overlay n'a pas été mis à jour : " "        O APL Overlay não foi atualizado: ") + $why + (Tr " The one already on the screen stays." " Celui déjà sur l'écran reste." " O que já está na TV continua.")) -ForegroundColor DarkYellow }
+            else { Write-Host ((Tr "        APL Overlay was not installed: " "        APL Overlay n'a pas été installé : " "        O APL Overlay não foi instalado: ") + $why + (Tr " The launcher works on its own." " Le launcher marche seul." " O launcher funciona sozinho.")) -ForegroundColor DarkYellow }
         }
         try {
             Invoke-RestMethod -Uri "http://$TvIp`:$(Get-VetroPort)/apps/launch" -Method Post -ContentType 'application/json' `
@@ -502,61 +502,61 @@ if (Test-Vetro $TvIp) {
         } catch {}
     }
 } else {
-    Write-Host (Tr "        Vetro is not responding: standard installation (developer mode)." "        Vetro ne répond pas : installation classique (mode développeur).") -ForegroundColor Yellow
-    Write-Host (Tr "        Without Vetro, the launcher opens from the Apps menu, but the Home button, Control Center" "        Sans Vetro, le launcher s'ouvre depuis le menu Applis, mais la touche Home, le Centre de contrôle") -ForegroundColor Yellow
-    Write-Host (Tr "        over videos, Alexa and closing unused apps are missing. Install Vetro (see README)." "        sur les vidéos, Alexa et la fermeture des apps inutilisées manquent. Installe Vetro (voir README).") -ForegroundColor Yellow
+    Write-Host (Tr "        Vetro is not responding: standard installation (developer mode)." "        Vetro ne répond pas : installation classique (mode développeur)." "        O Vetro não está respondendo: instalação padrão (modo desenvolvedor).") -ForegroundColor Yellow
+    Write-Host (Tr "        Without Vetro, the launcher opens from the Apps menu, but the Home button, Control Center" "        Sans Vetro, le launcher s'ouvre depuis le menu Applis, mais la touche Home, le Centre de contrôle" "        Sem o Vetro, o launcher abre pelo menu Apps, mas faltam o botão Home, a Central de Controle") -ForegroundColor Yellow
+    Write-Host (Tr "        over videos, Alexa and closing unused apps are missing. Install Vetro (see README)." "        sur les vidéos, Alexa et la fermeture des apps inutilisées manquent. Installe Vetro (voir README)." "        sobre vídeos, a Alexa e o fechamento de apps não usados. Instale o Vetro (veja o README).") -ForegroundColor Yellow
     try { & "$PSScriptRoot\04-install-launcher.ps1" -TvIp $TvIp -Sdb $sdb -TizenCli $tizen }
     catch {
-        Fail ((Tr "the installation failed: " "l'installation a échoué : ") + $_.Exception.Message + (Tr "`n  Open Vetro once on the screen (Apps menu), wait 1 minute and run the installer again." "`n  Ouvre Vetro une fois sur l'écran (menu Applis), attends 1 minute et relance l'installateur."))
+        Fail ((Tr "the installation failed: " "l'installation a échoué : " "a instalação falhou: ") + $_.Exception.Message + (Tr "`n  Open Vetro once on the screen (Apps menu), wait 1 minute and run the installer again." "`n  Ouvre Vetro une fois sur l'écran (menu Applis), attends 1 minute et relance l'installateur." "`n  Abra o Vetro uma vez na TV (menu Apps), aguarde 1 minuto e execute o instalador novamente."))
     }
 }
 
 if ($webOnly -or ($tizen6 -and -not $pair)) {
     # No APL Overlay: the launcher puts the Home rule back on itself at start-up and frees the other buttons
     # (launcher/js/overlay.js), also when this replaces a full package that had them.
-    Write-Host (Tr "        Without APL Overlay: the launcher keeps the Home button itself." "        Sans APL Overlay : le launcher garde lui-même la touche Home.")
+    Write-Host (Tr "        Without APL Overlay: the launcher keeps the Home button itself." "        Sans APL Overlay : le launcher garde lui-même la touche Home." "        Sem o APL Overlay: o launcher mantém o botão Home por conta própria.")
 } elseif (Test-Vetro $TvIp) {
-    Write-Host (Tr "        Control Center over videos (APL Overlay)…" "        Centre de contrôle sur les vidéos (APL Overlay)…")
+    Write-Host (Tr "        Control Center over videos (APL Overlay)…" "        Centre de contrôle sur les vidéos (APL Overlay)…" "        Central de Controle sobre vídeos (APL Overlay)…")
     try { & "$PSScriptRoot\05-build-overlay.ps1" -TvIp $TvIp -ProfileName $signProfile -TizenCli $tizen }
-    catch { Write-Host ((Tr "        The remote's buttons were not set up: " "        Les boutons de la télécommande n'ont pas été configurés : ") + $_.Exception.Message + (Tr " The launcher works anyway." " Le launcher marche quand même.")) -ForegroundColor DarkYellow }
+    catch { Write-Host ((Tr "        The remote's buttons were not set up: " "        Les boutons de la télécommande n'ont pas été configurés : " "        Os botões do controle não foram configurados: ") + $_.Exception.Message + (Tr " The launcher works anyway." " Le launcher marche quand même." " O launcher funciona mesmo assim.")) -ForegroundColor DarkYellow }
 }
 
 # APL TV, the IPTV player in the launcher's style (your own M3U playlists and Xtream accounts): only when asked.
 if (-not $Quiet -and -not $AplTv) {
-    $a = Ask (Tr "Also install APL TV, the IPTV player for your own playlists? (y/N)" "Installer aussi APL TV, le lecteur IPTV pour tes propres playlists ? (o/N)") ""
+    $a = Ask (Tr "Also install APL TV, the IPTV player for your own playlists? (y/N)" "Installer aussi APL TV, le lecteur IPTV pour tes propres playlists ? (o/N)" "Instalar também o APL TV, o player IPTV para suas próprias playlists? (s/N)") ""
     $AplTv = [bool]($a -match '^(y|yes|o|oui)$')
 }
 if ($AplTv) {
-    Write-Host (Tr "        APL TV (IPTV player)…" "        APL TV (lecteur IPTV)…")
+    Write-Host (Tr "        APL TV (IPTV player)…" "        APL TV (lecteur IPTV)…" "        APL TV (player IPTV)…")
     try { & "$PSScriptRoot\06-install-apltv.ps1" -TvIp $TvIp -ProfileName $signProfile -TizenCli $tizen -Sdb $sdb -NoLaunch }
-    catch { Write-Host ((Tr "        APL TV was not installed: " "        APL TV n'a pas été installé : ") + $_.Exception.Message + (Tr " The launcher works anyway." " Le launcher marche quand même.")) -ForegroundColor DarkYellow }
+    catch { Write-Host ((Tr "        APL TV was not installed: " "        APL TV n'a pas été installé : " "        O APL TV não foi instalado: ") + $_.Exception.Message + (Tr " The launcher works anyway." " Le launcher marche quand même." " O launcher funciona mesmo assim.")) -ForegroundColor DarkYellow }
 }
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor Green
-Write-Host (Tr "    INSTALLED! APL Launcher is on the screen." "    C'EST INSTALLÉ ! APL Launcher est sur l'écran.") -ForegroundColor Green
+Write-Host (Tr "    INSTALLED! APL Launcher is on the screen." "    C'EST INSTALLÉ ! APL Launcher est sur l'écran." "    INSTALADO! O APL Launcher está na TV.") -ForegroundColor Green
 Write-Host "  ==============================================" -ForegroundColor Green
 Write-Host ""
 if ($Quiet) { Send-Gui "APL-RESULT ok"; exit 0 }
-Write-Host (Tr "  There are 2 settings left to do ONCE, with the remote:" "  Il reste 2 réglages à faire UNE fois, avec la télécommande :") -ForegroundColor White
+Write-Host (Tr "  There are 2 settings left to do ONCE, with the remote:" "  Il reste 2 réglages à faire UNE fois, avec la télécommande :" "  Restam 2 ajustes a fazer UMA VEZ, com o controle:") -ForegroundColor White
 Write-Host ""
-Write-Host (Tr "   A) On the screen: Settings > All Settings > Advanced Features" "   A) Sur l'écran : Paramètres > Tous les paramètres > Fonctions avancées")
-Write-Host (Tr "        - 'Autorun Smart Hub'  -> OFF" "        - « Lancer Smart Hub automatiquement »        -> DÉSACTIVÉ")
-Write-Host (Tr "        - 'Autorun Last App'   -> ON" "        - « Lancer automatiquement la dernière app »  -> ACTIVÉ")
+Write-Host (Tr "   A) On the screen: Settings > All Settings > Advanced Features" "   A) Sur l'écran : Paramètres > Tous les paramètres > Fonctions avancées" "   A) Na TV: Ajustes > Todos os ajustes > Recursos avançados")
+Write-Host (Tr "        - 'Autorun Smart Hub'  -> OFF" "        - « Lancer Smart Hub automatiquement »        -> DÉSACTIVÉ" "        - 'Autorun Smart Hub'  -> DESATIVADO")
+Write-Host (Tr "        - 'Autorun Last App'   -> ON" "        - « Lancer automatiquement la dernière app »  -> ACTIVÉ" "        - 'Autorun Last App'   -> ATIVADO")
 Write-Host ""
-Write-Host (Tr "   B) On this PC, open  http://$TvIp`:$(Get-VetroPort)  (Vetro) > Remapper tab:" "   B) Sur ce PC, ouvre  http://$TvIp`:$(Get-VetroPort)  (Vetro) > onglet Remapper :")
-Write-Host (Tr "        in the device list, pick your remote: 'Smart Control 2016' if it is" "        dans la liste des appareils, choisis ta télécommande : « Smart Control 2016 » si elle est")
-Write-Host (Tr "        paired over Bluetooth, 'wt61p807 rc device' if it only works over infrared;" "        appairée en Bluetooth, « wt61p807 rc device » si elle marche en infrarouge seulement ;")
-Write-Host (Tr "        listen for a key > press HOME > open the app 'APL Launcher' > Save" "        écouter une touche > appuie sur HOME > ouvrir l'app « APL Launcher » > Enregistrer")
-Write-Host (Tr "        then turn on the 'Remote interception' switch (it must be blue)," "        puis active l'interrupteur « Remote interception » (il doit être bleu),")
-Write-Host (Tr "        and run the installer once more: it hands Home and Pause over to APL Overlay." "        et relance l'installateur une fois : il confie Home et Pause à APL Overlay.")
+Write-Host (Tr "   B) On this PC, open  http://$TvIp`:$(Get-VetroPort)  (Vetro) > Remapper tab:" "   B) Sur ce PC, ouvre  http://$TvIp`:$(Get-VetroPort)  (Vetro) > onglet Remapper :" "   B) Neste PC, abra  http://$TvIp`:$(Get-VetroPort)  (Vetro) > aba Remapper:")
+Write-Host (Tr "        in the device list, pick your remote: 'Smart Control 2016' if it is" "        dans la liste des appareils, choisis ta télécommande : « Smart Control 2016 » si elle est" "        na lista de dispositivos, escolha seu controle: 'Smart Control 2016' se ele estiver")
+Write-Host (Tr "        paired over Bluetooth, 'wt61p807 rc device' if it only works over infrared;" "        appairée en Bluetooth, « wt61p807 rc device » si elle marche en infrarouge seulement ;" "        pareado por Bluetooth, 'wt61p807 rc device' se só funcionar por infravermelho;")
+Write-Host (Tr "        listen for a key > press HOME > open the app 'APL Launcher' > Save" "        écouter une touche > appuie sur HOME > ouvrir l'app « APL Launcher » > Enregistrer" "        escute uma tecla > pressione HOME > abra o app 'APL Launcher' > Salvar")
+Write-Host (Tr "        then turn on the 'Remote interception' switch (it must be blue)," "        puis active l'interrupteur « Remote interception » (il doit être bleu)," "        depois ative a chave 'Remote interception' (ela deve ficar azul),")
+Write-Host (Tr "        and run the installer once more: it hands Home and Pause over to APL Overlay." "        et relance l'installateur une fois : il confie Home et Pause à APL Overlay." "        e execute o instalador mais uma vez: ele passa Home e Pause para o APL Overlay.")
 Write-Host ""
-Write-Host (Tr "  After a full restart of the screen, Vetro takes up to 2 minutes to take" "  Après un redémarrage complet de l'écran, Vetro met jusqu'à 2 minutes à reprendre")
-Write-Host (Tr "  over again: meanwhile, Home still opens the Samsung menu. That is normal." "  la main : pendant ce temps, Home ouvre encore le menu Samsung. C'est normal.")
+Write-Host (Tr "  After a full restart of the screen, Vetro takes up to 2 minutes to take" "  Après un redémarrage complet de l'écran, Vetro met jusqu'à 2 minutes à reprendre" "  Após uma reinicialização completa da TV, o Vetro leva até 2 minutos para assumir")
+Write-Host (Tr "  over again: meanwhile, Home still opens the Samsung menu. That is normal." "  la main : pendant ce temps, Home ouvre encore le menu Samsung. C'est normal." "  de novo: nesse meio-tempo, o Home ainda abre o menu Samsung. É normal.")
 Write-Host ""
-Write-Host (Tr "  If the screen asks 'Allow APL Launcher?', answer Allow." "  Si l'écran demande « Autoriser APL Launcher ? », réponds Autoriser.")
+Write-Host (Tr "  If the screen asks 'Allow APL Launcher?', answer Allow." "  Si l'écran demande « Autoriser APL Launcher ? », réponds Autoriser." "  Se a TV perguntar 'Allow APL Launcher?', responda Allow.")
 Write-Host ""
-Write-Host (Tr "  NEXT: Optimize in APL Launcher Setup removes unneeded apps and services." "  ENSUITE : Optimiser, dans APL Launcher Setup, enlève les apps et services inutiles.") -ForegroundColor Cyan
-Write-Host (Tr "  Control Center: press Home twice (or the ⏯ button)." "  Centre de contrôle : appuie 2 fois sur Home (ou sur la touche ⏯).") -ForegroundColor Cyan
+Write-Host (Tr "  NEXT: Optimize in APL Launcher Setup removes unneeded apps and services." "  ENSUITE : Optimiser, dans APL Launcher Setup, enlève les apps et services inutiles." "  PRÓXIMO: Otimizar no APL Launcher Setup remove apps e serviços desnecessários.") -ForegroundColor Cyan
+Write-Host (Tr "  Control Center: press Home twice (or the ⏯ button)." "  Centre de contrôle : appuie 2 fois sur Home (ou sur la touche ⏯)." "  Central de Controle: pressione Home duas vezes (ou o botão ⏯).") -ForegroundColor Cyan
 Write-Host ""
-Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer")
+Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar")

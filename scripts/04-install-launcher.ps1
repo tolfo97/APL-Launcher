@@ -14,13 +14,13 @@ param(
 )
 . "$PSScriptRoot\lib.ps1"
 
-if (-not (Test-Path -LiteralPath $Wgt)) { throw (Tr "Package not found: $Wgt. Run 03-build-launcher.ps1 first." "Paquet introuvable : $Wgt. Lancez d'abord 03-build-launcher.ps1.") }
+if (-not (Test-Path -LiteralPath $Wgt)) { throw (Tr "Package not found: $Wgt. Run 03-build-launcher.ps1 first." "Paquet introuvable : $Wgt. Lancez d'abord 03-build-launcher.ps1." "Pacote não encontrado: $Wgt. Execute 03-build-launcher.ps1 primeiro.") }
 
 $sdbPath = Find-Sdb $Sdb
 & $sdbPath start-server | Out-Null
 $serial = Connect-Tv -Sdb $sdbPath -Ip $TvIp
 
-Write-Title (Tr "Installing the launcher" "Installation du launcher")
+Write-Title (Tr "Installing the launcher" "Installation du launcher" "Instalando o launcher")
 $tizen = $null
 try { $tizen = Find-Tizen $TizenCli } catch { }
 
@@ -45,21 +45,21 @@ $list = (Invoke-Native $sdbPath @('-s', $serial, 'shell', '0', 'vd_applist')).Ou
 if ($list -and $list -notmatch 'not found|unknown|error') {
     if ($list -notmatch [regex]::Escape($AppId)) {
         $why = ($messages -split "`n" | Where-Object { $_ -match 'reason|fail|error' }) -join ' | '
-        throw (Tr "the screen did not install the app. Reason given by the screen: $why" "l'écran n'a pas installé l'app. Raison donnée par l'écran : $why")
+        throw (Tr "the screen did not install the app. Reason given by the screen: $why" "l'écran n'a pas installé l'app. Raison donnée par l'écran : $why" "a TV não instalou o app. Motivo informado pela TV: $why")
     }
 } elseif (-not $installed) {
-    throw (Tr "the screen refused the package. Message: $messages" "l'écran a refusé le paquet. Message : $messages")
+    throw (Tr "the screen refused the package. Message: $messages" "l'écran a refusé le paquet. Message : $messages" "a TV recusou o pacote. Mensagem: $messages")
 }
-Write-Host (Tr "Installed." "Installé.") -ForegroundColor Green
+Write-Host (Tr "Installed." "Installé." "Instalado.") -ForegroundColor Green
 
 if (-not $NoLaunch) {
-    Write-Title (Tr "Starting $AppId" "Lancement de $AppId")
+    Write-Title (Tr "Starting $AppId" "Lancement de $AppId" "Iniciando $AppId")
     try {
         Invoke-Native $sdbPath @('-s', $serial, 'shell', '0', 'was_execute', $AppId) | Out-Null
         if ($tizen) { Invoke-Native $tizen @('run', '-p', ($AppId -split '\.')[0], '-s', $serial) | Out-Null }
     } catch { }
-    Write-Host (Tr "If the screen doesn't switch by itself, open the app from the Samsung home screen (Apps menu)." "Si l'écran ne bascule pas tout seul, ouvrez l'app depuis l'accueil Samsung (menu Apps).") -ForegroundColor DarkYellow
+    Write-Host (Tr "If the screen doesn't switch by itself, open the app from the Samsung home screen (Apps menu)." "Si l'écran ne bascule pas tout seul, ouvrez l'app depuis l'accueil Samsung (menu Apps)." "Se a TV não mudar sozinha, abra o app pela tela inicial da Samsung (menu Apps).") -ForegroundColor DarkYellow
 }
 
 Write-Host ""
-Write-Host (Tr "Done." "Terminé.") -ForegroundColor Green
+Write-Host (Tr "Done." "Terminé." "Concluído.") -ForegroundColor Green

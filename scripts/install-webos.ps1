@@ -50,7 +50,7 @@ function Step([int]$n, [string]$txt) {
 }
 function Fail([string]$msg) {
     Write-Host ""
-    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg") -ForegroundColor Red
+    Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg" "  PROBLEMA: $msg") -ForegroundColor Red
     if ($Quiet) { Send-Gui ("APL-RESULT fail " + ($msg -replace '\s*\r?\n\s*', ' ')); exit 1 }
     exit 1
 }
@@ -303,7 +303,7 @@ function Invoke-TvSsh {
     } catch {}
     if (-not $p.WaitForExit($TimeoutSec * 1000)) {
         try { $p.Kill() } catch {}
-        throw (Tr "The TV did not answer in time ($TimeoutSec s)." "La TV n'a pas répondu à temps ($TimeoutSec s).")
+        throw (Tr "The TV did not answer in time ($TimeoutSec s)." "La TV n'a pas répondu à temps ($TimeoutSec s)." "A TV não respondeu a tempo ($TimeoutSec s).")
     }
     $p.WaitForExit()
     [pscustomobject]@{ Code = $p.ExitCode; Out = $out.Result; Err = $err.Result }
@@ -332,15 +332,15 @@ if (-not $PackageOnly) {
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on an LG TV" "        APL Launcher - installation sur une TV LG") -ForegroundColor White
+Write-Host (Tr "        APL Launcher - install on an LG TV" "        APL Launcher - installation sur une TV LG" "        APL Launcher - instalação em uma TV LG") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 
 # ---------- 1. the package ----------
-NextStep (Tr "Building the package with your settings…" "Fabrication du paquet avec tes réglages…")
+NextStep (Tr "Building the package with your settings…" "Fabrication du paquet avec tes réglages…" "Compilando o pacote com os seus ajustes…")
 $L = Join-Path $Root "launcher"
 $config = [IO.File]::ReadAllText((Join-Path $L "config.xml"))
 $version = ([regex]::Match($config, '<widget[^>]*\sversion="([^"]+)"')).Groups[1].Value
-if (-not $version) { Fail (Tr "No version in launcher\config.xml." "Pas de version dans launcher\config.xml.") }
+if (-not $version) { Fail (Tr "No version in launcher\config.xml." "Pas de version dans launcher\config.xml." "Nenhuma versão em launcher\config.xml.") }
 
 # Keys and websites: the same keys.local.js as on Samsung (kept in %APPDATA%\APL-Launcher for next time)
 $keysSaved = Join-Path $env:APPDATA "APL-Launcher\keys.local.js"
@@ -456,7 +456,7 @@ Add-Bytes "$appBase/appinfo.json" $utf8.GetBytes(($appinfo | ConvertTo-Json))
 # The helper service (webos\service)
 foreach ($f in @('index.js', 'ssap.js')) {
     $src = Join-Path $Root "webos\service\$f"
-    if (-not (Test-Path -LiteralPath $src)) { Fail (Tr "Missing file: webos\service\$f" "Fichier manquant : webos\service\$f") }
+    if (-not (Test-Path -LiteralPath $src)) { Fail (Tr "Missing file: webos\service\$f" "Fichier manquant : webos\service\$f" "Arquivo ausente: webos\service\$f") }
     Add-Bytes "$svcBase/$f" ([IO.File]::ReadAllBytes($src))
 }
 Add-Bytes "$svcBase/package.json" $utf8.GetBytes(([ordered]@{ name = $ServiceId; version = $version; main = "index.js"; description = "APL Launcher helper" } | ConvertTo-Json))
@@ -474,7 +474,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $OutFile -Parent) | Out-Nu
                     [byte[][]]@($utf8.GetBytes("2.0`n"), $ctl.TarGz(), $data.TarGz()), $mtime)
 $ipkSize = (Get-Item -LiteralPath $OutFile).Length
 $ipkHash = (Get-FileHash -LiteralPath $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
-Write-Host (Tr "        APL Launcher ${version}: $count files, $([Math]::Round($ipkSize / 1MB, 1)) MB" "        APL Launcher $version : $count fichiers, $([Math]::Round($ipkSize / 1MB, 1)) Mo") -ForegroundColor Green
+Write-Host (Tr "        APL Launcher ${version}: $count files, $([Math]::Round($ipkSize / 1MB, 1)) MB" "        APL Launcher $version : $count fichiers, $([Math]::Round($ipkSize / 1MB, 1)) Mo" "        APL Launcher ${version}: $count arquivos, $([Math]::Round($ipkSize / 1MB, 1)) MB") -ForegroundColor Green
 if ($PackageOnly) {
     Write-Host "        $OutFile"
     if ($Quiet) { Send-Gui "APL-RESULT ok" }
@@ -482,14 +482,14 @@ if ($PackageOnly) {
 }
 
 # ---------- 2. connect ----------
-NextStep (Tr "Connecting to the TV ($TvIp)…" "Connexion à la TV ($TvIp)…")
+NextStep (Tr "Connecting to the TV ($TvIp)…" "Connexion à la TV ($TvIp)…" "Conectando à TV ($TvIp)…")
 $work = Join-Path $env:LOCALAPPDATA "APL-Launcher\webos"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $script:KeyFile = $null
 if ($Rooted) {
     $ssh = Find-Ssh $true
     if (-not $ssh) {
-        Fail (Tr "This PC's SSH client can't be given a password on its own (OpenSSH 8.4 or later is needed: Windows 11, or Git for Windows)." "Le client SSH de ce PC ne peut pas recevoir le mot de passe tout seul (il faut OpenSSH 8.4 ou plus : Windows 11, ou Git pour Windows).")
+        Fail (Tr "This PC's SSH client can't be given a password on its own (OpenSSH 8.4 or later is needed: Windows 11, or Git for Windows)." "Le client SSH de ce PC ne peut pas recevoir le mot de passe tout seul (il faut OpenSSH 8.4 ou plus : Windows 11, ou Git pour Windows)." "O cliente SSH deste PC não aceita senha sozinho (é necessário OpenSSH 8.4 ou posterior: Windows 11 ou Git for Windows).")
     }
     $script:Ssh = $ssh.Path; $script:SshGit = $ssh.Git
     $script:Pw = 'alpine'
@@ -499,28 +499,28 @@ if ($Rooted) {
     Write-Host "        SSH: $($ssh.Path) (OpenSSH $($ssh.Version))"
     $r = Invoke-TvSsh -Command 'id -u; test -d /var/lib/webosbrew && echo hbc' -TimeoutSec 40
     if ($r.Code -ne 0) {
-        if ($r.Err -match 'denied|Permission') { Fail (Tr "The TV refused the SSH password. Check root's password (alpine by default) in the Homebrew Channel." "La TV a refusé le mot de passe SSH. Vérifie le mot de passe de root (alpine par défaut) dans le Homebrew Channel.") }
-        Fail (Tr "No SSH answer from $TvIp. Is the TV on and rooted, with SSH on in the Homebrew Channel? ($($r.Err.Trim()))" "Pas de réponse SSH de $TvIp. La TV est-elle allumée et rootée, avec SSH activé dans le Homebrew Channel ? ($($r.Err.Trim()))")
+        if ($r.Err -match 'denied|Permission') { Fail (Tr "The TV refused the SSH password. Check root's password (alpine by default) in the Homebrew Channel." "La TV a refusé le mot de passe SSH. Vérifie le mot de passe de root (alpine par défaut) dans le Homebrew Channel." "A TV recusou a senha SSH. Confira a senha do root (alpine por padrão) no Homebrew Channel.") }
+        Fail (Tr "No SSH answer from $TvIp. Is the TV on and rooted, with SSH on in the Homebrew Channel? ($($r.Err.Trim()))" "Pas de réponse SSH de $TvIp. La TV est-elle allumée et rootée, avec SSH activé dans le Homebrew Channel ? ($($r.Err.Trim()))" "Sem resposta SSH de $TvIp. A TV está ligada e com root, com SSH ativado no Homebrew Channel? ($($r.Err.Trim()))")
     }
-    if ($r.Out -notmatch '(?m)^0\s*$') { Fail (Tr "SSH works but not as root: this TV isn't rooted." "Le SSH marche mais pas en root : cette TV n'est pas rootée.") }
-    if ($r.Out -notmatch 'hbc') { Fail (Tr "The Homebrew Channel is not on this TV (/var/lib/webosbrew is missing)." "Le Homebrew Channel n'est pas sur cette TV (/var/lib/webosbrew manque).") }
-    Write-Host (Tr "        Rooted TV, Homebrew Channel found." "        TV rootée, Homebrew Channel trouvé.") -ForegroundColor Green
+    if ($r.Out -notmatch '(?m)^0\s*$') { Fail (Tr "SSH works but not as root: this TV isn't rooted." "Le SSH marche mais pas en root : cette TV n'est pas rootée." "O SSH funciona, mas não como root: esta TV não tem root.") }
+    if ($r.Out -notmatch 'hbc') { Fail (Tr "The Homebrew Channel is not on this TV (/var/lib/webosbrew is missing)." "Le Homebrew Channel n'est pas sur cette TV (/var/lib/webosbrew manque)." "O Homebrew Channel não está nesta TV (/var/lib/webosbrew ausente).") }
+    Write-Host (Tr "        Rooted TV, Homebrew Channel found." "        TV rootée, Homebrew Channel trouvé." "        TV com root, Homebrew Channel encontrado.") -ForegroundColor Green
     $tvDir = '/tmp'; $luna = 'luna-send'
 } else {
     $ssh = Find-Ssh $false
-    if (-not $ssh) { Fail (Tr "No SSH client on this PC (Windows' OpenSSH client: Settings › System › Optional features)." "Pas de client SSH sur ce PC (client OpenSSH de Windows : Paramètres › Système › Fonctionnalités facultatives).") }
+    if (-not $ssh) { Fail (Tr "No SSH client on this PC (Windows' OpenSSH client: Settings › System › Optional features)." "Pas de client SSH sur ce PC (client OpenSSH de Windows : Paramètres › Système › Fonctionnalités facultatives)." "Sem cliente SSH neste PC (cliente OpenSSH do Windows: Configurações › Sistema › Recursos opcionais).") }
     $script:Ssh = $ssh.Path; $script:SshGit = $ssh.Git
-    if (-not $Passphrase) { Fail (Tr "Type the passphrase shown in the Developer Mode app." "Tape la phrase secrète affichée dans l'app Developer Mode.") }
+    if (-not $Passphrase) { Fail (Tr "Type the passphrase shown in the Developer Mode app." "Tape la phrase secrète affichée dans l'app Developer Mode." "Digite a senha mostrada no app Developer Mode.") }
     try {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
         $pem = (Invoke-WebRequest -UseBasicParsing -Uri "http://${TvIp}:9991/webos_rsa" -TimeoutSec 10).Content
         if ($pem -is [byte[]]) { $pem = [Text.Encoding]::ASCII.GetString($pem) }
     } catch {
-        Fail (Tr "The TV's Key Server doesn't answer. In the Developer Mode app, turn on Key Server, then try again." "Le Key Server de la TV ne répond pas. Dans l'app Developer Mode, active Key Server, puis réessaie.")
+        Fail (Tr "The TV's Key Server doesn't answer. In the Developer Mode app, turn on Key Server, then try again." "Le Key Server de la TV ne répond pas. Dans l'app Developer Mode, active Key Server, puis réessaie." "O Key Server da TV não responde. No app Developer Mode, ative o Key Server e tente novamente.")
     }
     try { $plain = [AplWebos]::DecryptPem($pem, $Passphrase.Trim()) }
-    catch [UnauthorizedAccessException] { Fail (Tr "Wrong passphrase: type the one the Developer Mode app shows (capital letters and digits)." "Mauvaise phrase secrète : tape celle de l'app Developer Mode (majuscules et chiffres).") }
-    catch { Fail (Tr "The TV's key could not be read: $($_.Exception.Message)" "La clé de la TV n'a pas pu être lue : $($_.Exception.Message)") }
+    catch [UnauthorizedAccessException] { Fail (Tr "Wrong passphrase: type the one the Developer Mode app shows (capital letters and digits)." "Mauvaise phrase secrète : tape celle de l'app Developer Mode (majuscules et chiffres)." "Senha incorreta: digite a que o app Developer Mode mostra (letras maiúsculas e dígitos).") }
+    catch { Fail (Tr "The TV's key could not be read: $($_.Exception.Message)" "La clé de la TV n'a pas pu être lue : $($_.Exception.Message)" "Não foi possível ler a chave da TV: $($_.Exception.Message)") }
     $script:KeyFile = Join-Path $work ("devmode-" + ($TvIp -replace '\.', '-') + ".key")
     if (Test-Path -LiteralPath $script:KeyFile) { Remove-Item -LiteralPath $script:KeyFile -Force }
     [IO.File]::WriteAllText($script:KeyFile, $plain, (New-Object Text.ASCIIEncoding))
@@ -528,15 +528,15 @@ if ($Rooted) {
     & icacls.exe $script:KeyFile /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null
     $r = Invoke-TvSsh -Command 'echo ok' -TimeoutSec 40
     if ($r.Code -ne 0 -or $r.Out -notmatch 'ok') {
-        Fail (Tr "Developer Mode's SSH (port 9922) did not accept the key. Check that Developer Mode is on, then try again. ($($r.Err.Trim()))" "Le SSH du mode développeur (port 9922) n'a pas accepté la clé. Vérifie que le mode développeur est actif, puis réessaie. ($($r.Err.Trim()))")
+        Fail (Tr "Developer Mode's SSH (port 9922) did not accept the key. Check that Developer Mode is on, then try again. ($($r.Err.Trim()))" "Le SSH du mode développeur (port 9922) n'a pas accepté la clé. Vérifie que le mode développeur est actif, puis réessaie. ($($r.Err.Trim()))" "O SSH do Developer Mode (porta 9922) não aceitou a chave. Verifique se o Developer Mode está ativado e tente novamente. ($($r.Err.Trim()))")
     }
-    Write-Host (Tr "        Developer Mode answers." "        Le mode développeur répond.") -ForegroundColor Green
+    Write-Host (Tr "        Developer Mode answers." "        Le mode développeur répond." "        O Developer Mode responde.") -ForegroundColor Green
     $tvDir = '/media/developer/temp'; $luna = 'luna-send-pub'
 }
 Save-TvIp $TvIp -Name "webos-ip.txt"
 
 # ---------- 3. send and install ----------
-NextStep (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…")
+NextStep (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…" "Instalando o APL Launcher na TV…")
 # Sends a package and installs it with LG's own installer (as ares-install does). Returns "" or why it failed.
 function Install-IpkOnTv([string]$LocalIpk, [string]$Name) {
     $hash = (Get-FileHash -LiteralPath $LocalIpk -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -544,9 +544,9 @@ function Install-IpkOnTv([string]$LocalIpk, [string]$Name) {
     $onTv = "$tvDir/$Name.ipk"
     $r = Invoke-TvSsh -Command "mkdir -p $tvDir && cat > $onTv && sha256sum $onTv" -InputFile $LocalIpk -TimeoutSec 300
     if ($r.Code -ne 0 -or $r.Out -notmatch $hash) {
-        return (Tr "the package did not arrive whole on the TV ($($r.Err.Trim()))" "le paquet n'est pas arrivé entier sur la TV ($($r.Err.Trim()))")
+        return (Tr "the package did not arrive whole on the TV ($($r.Err.Trim()))" "le paquet n'est pas arrivé entier sur la TV ($($r.Err.Trim()))" "o pacote não chegou inteiro à TV ($($r.Err.Trim()))")
     }
-    Write-Host (Tr "        Package sent ($([Math]::Round($size / 1MB, 1)) MB), checked." "        Paquet envoyé ($([Math]::Round($size / 1MB, 1)) Mo), vérifié.")
+    Write-Host (Tr "        Package sent ($([Math]::Round($size / 1MB, 1)) MB), checked." "        Paquet envoyé ($([Math]::Round($size / 1MB, 1)) Mo), vérifié." "        Pacote enviado ($([Math]::Round($size / 1MB, 1)) MB), verificado.")
     $installScript = @"
 IPK=$onTv
 LOG=$tvDir/$Name.log
@@ -568,18 +568,18 @@ kill `$PID 2>/dev/null; cat `$LOG; rm -f `$IPK; echo APL-INSTALL-TIMEOUT; exit 1
     return ""
 }
 $why = Install-IpkOnTv $OutFile "apl-launcher-setup"
-if ($why) { Fail (Tr "The TV did not install the package: $why" "La TV n'a pas installé le paquet : $why") }
-Write-Host (Tr "        Installed." "        Installé.") -ForegroundColor Green
+if ($why) { Fail (Tr "The TV did not install the package: $why" "La TV n'a pas installé le paquet : $why" "A TV não instalou o pacote: $why") }
+Write-Host (Tr "        Installed." "        Installé." "        Instalado.") -ForegroundColor Green
 
 # ---------- APL TV (optional: never stops the install) ----------
 if ($AplTv) {
-    NextStep (Tr "Installing APL TV…" "Installation d'APL TV…")
+    NextStep (Tr "Installing APL TV…" "Installation d'APL TV…" "Instalando o APL TV…")
     $done = $false
     try {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
         $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60
         $asset = @($rel.assets) | Where-Object { $_.name -match '^apl-tv-v.*-lg-webos\.ipk$' } | Select-Object -First 1
-        if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no LG package" "APL TV $($rel.tag_name) n'a pas de paquet LG") }
+        if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no LG package" "APL TV $($rel.tag_name) n'a pas de paquet LG" "O APL TV $($rel.tag_name) não tem pacote LG") }
         $tvIpk = Join-Path $work $asset.name
         Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $tvIpk -TimeoutSec 300
         $sums = @($rel.assets) | Where-Object { $_.name -eq 'SHA256SUMS-ipk.txt' } | Select-Object -First 1
@@ -587,21 +587,21 @@ if ($AplTv) {
             $txt = (Invoke-WebRequest -UseBasicParsing -Uri $sums.browser_download_url -TimeoutSec 60).Content
             if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
             $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
-            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvIpk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)") }
+            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvIpk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
         }
         Write-Host "        $($asset.name)"
         $why = Install-IpkOnTv $tvIpk "apl-tv-setup"
         if ($why) { throw $why }
         $done = $true
-        Write-Host (Tr "        APL TV installed: open it from the dock or LG's app list." "        APL TV installé : ouvre-le depuis le dock ou la liste des apps LG.") -ForegroundColor Green
+        Write-Host (Tr "        APL TV installed: open it from the dock or LG's app list." "        APL TV installé : ouvre-le depuis le dock ou la liste des apps LG." "        APL TV instalado: abra-o pelo dock ou pela lista de apps da LG.") -ForegroundColor Green
     } catch {
-        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions.") -ForegroundColor Yellow
+        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O APL Launcher está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
     }
 }
 
 # ---------- 4. rooted: the root scripts ----------
 if ($Rooted) {
-    NextStep (Tr "Root features: Home, picture settings, debloat…" "Fonctions root : Home, réglages d'image, debloat…")
+    NextStep (Tr "Root features: Home, picture settings, debloat…" "Fonctions root : Home, réglages d'image, debloat…" "Recursos de root: Home, ajustes de imagem, remoção de apps…")
     $rootDir = Join-Path $Root "webos\root"
     $tar = New-Object AplTar($mtime)
     $rdone = @{}
@@ -618,7 +618,7 @@ if ($Rooted) {
     $tarFile = Join-Path $work "apl-root.tar"
     [IO.File]::WriteAllBytes($tarFile, $tar.Tar())
     $r = Invoke-TvSsh -Command 'rm -rf /tmp/apl-root && mkdir -p /tmp/apl-root && tar -x -C /tmp/apl-root && echo APL-SENT' -InputFile $tarFile -TimeoutSec 120
-    if ($r.Out -notmatch 'APL-SENT') { Fail (Tr "The root scripts did not arrive on the TV. ($($r.Err.Trim()))" "Les scripts root ne sont pas arrivés sur la TV. ($($r.Err.Trim()))") }
+    if ($r.Out -notmatch 'APL-SENT') { Fail (Tr "The root scripts did not arrive on the TV. ($($r.Err.Trim()))" "Les scripts root ne sont pas arrivés sur la TV. ($($r.Err.Trim()))" "Os scripts de root não chegaram à TV. ($($r.Err.Trim()))") }
     # OFF-noload / OFF-preload: LG's apps opened in the background on their own (LG Channels, the preload
     # manager) are part of the debloat
     $offDebloat = 'OFF-ads OFF-tracking OFF-logs OFF-suggestions OFF-services OFF-noload OFF-preload'
@@ -646,22 +646,22 @@ echo APL-ROOT-OK
 "@
     $r = Invoke-TvSsh -Command 'sh -s' -Script $rootScript -TimeoutSec 240
     foreach ($line in ($r.Out -split "`n")) { if ($line.Trim()) { Write-Host "        $($line.Trim())" } }
-    if ($r.Out -notmatch 'APL-ROOT-OK') { Fail (Tr "The root scripts did not finish. $($r.Err.Trim())" "Les scripts root ne sont pas allés au bout. $($r.Err.Trim())") }
-    Write-Host (Tr "        Root features on. Updates of the TV's software stay blocked (they would remove the root)." "        Fonctions root actives. Les mises à jour du logiciel de la TV restent bloquées (elles enlèveraient le root).") -ForegroundColor Green
+    if ($r.Out -notmatch 'APL-ROOT-OK') { Fail (Tr "The root scripts did not finish. $($r.Err.Trim())" "Les scripts root ne sont pas allés au bout. $($r.Err.Trim())" "Os scripts de root não terminaram. $($r.Err.Trim())") }
+    Write-Host (Tr "        Root features on. Updates of the TV's software stay blocked (they would remove the root)." "        Fonctions root actives. Les mises à jour du logiciel de la TV restent bloquées (elles enlèveraient le root)." "        Recursos de root ativados. As atualizações do software da TV continuam bloqueadas (removeriam o root).") -ForegroundColor Green
 }
 
 # ---------- 5. open it ----------
-NextStep (Tr "Opening APL Launcher…" "Ouverture d'APL Launcher…")
+NextStep (Tr "Opening APL Launcher…" "Ouverture d'APL Launcher…" "Abrindo o APL Launcher…")
 if ($Rooted -and -not $NoHome) {
     # Home opens APL Launcher from now on (app manager restarted: the screen goes black a few seconds)
     $r = Invoke-TvSsh -Command 'sh -s' -Script "grep -q ' /usr/palm/applications/com.webos.app.home ' /proc/mounts && echo APL-HOME-ALREADY || { (sh /media/developer/apl-debloat/apl-home.sh </dev/null >/dev/null 2>&1 &); echo APL-HOME-STARTED; }" -TimeoutSec 60
-    if ($r.Out -match 'APL-HOME-STARTED') { Write-Host (Tr "        Home now opens APL Launcher: the screen goes black a few seconds." "        Home ouvre maintenant APL Launcher : l'écran devient noir quelques secondes.") }
+    if ($r.Out -match 'APL-HOME-STARTED') { Write-Host (Tr "        Home now opens APL Launcher: the screen goes black a few seconds." "        Home ouvre maintenant APL Launcher : l'écran devient noir quelques secondes." "        Agora o Home abre o APL Launcher: a tela fica preta por alguns segundos.") }
 }
 if ($Rooted -and $NoHome) {
     $r = Invoke-TvSsh -Command 'sh -s' -Script "grep -q ' /usr/palm/applications/com.webos.app.home ' /proc/mounts && sh /media/developer/apl-debloat/apl-home-undo.sh </dev/null >/dev/null 2>&1; echo done" -TimeoutSec 120
 }
 $r = Invoke-TvSsh -Command 'sh -s' -Script "$luna -n 1 -w 10000 luna://com.webos.applicationManager/launch '{`"id`":`"$AppId`"}'" -TimeoutSec 40
 Write-Host ""
-Write-Host (Tr "  Done: APL Launcher $version is on the TV." "  Terminé : APL Launcher $version est sur la TV.") -ForegroundColor Green
+Write-Host (Tr "  Done: APL Launcher $version is on the TV." "  Terminé : APL Launcher $version est sur la TV." "  Concluído: o APL Launcher $version está na TV.") -ForegroundColor Green
 if ($Quiet) { Send-Gui "APL-RESULT ok" }
 exit 0
