@@ -182,6 +182,15 @@
                 if (f.length < 3) return false;
                 return apps.some(function (a) { var g = flat(a.name); if (g.length >= 3 && (g.indexOf(f) !== -1 || f.indexOf(g) !== -1)) { hit = a; return true; } return false; });
             });
+            if (hit && /netflix/i.test(hit.name + hit.id) && APL.live.links) {
+                // Test step: the Netflix address JustWatch has for this title, shown before the app opens
+                APL.live.links(t).then(function (links) {
+                    var nf = links.filter(function (l) { return /netflix/i.test(l.url); })[0];
+                    APL.toast(nf ? "Netflix: " + nf.url : APL.t("No Netflix address found for {title}.", { title: t.title }));
+                    setTimeout(function () { close(); APL.openApp(hit); }, 6000);
+                });
+                return;
+            }
             if (hit) { close(); APL.toast(APL.t("{title} is on {app}", { title: t.title, app: hit.name })); APL.openApp(hit); }
             else if (names.length) APL.toast(APL.t("{title} is on: {list}. None of them is on this screen.", { title: t.title, list: names.slice(0, 4).join(", ") }));
             else APL.toast(APL.t("{title}: no streaming service found in your country.", { title: t.title }));

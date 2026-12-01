@@ -1329,7 +1329,38 @@
         }).catch(function () { return []; });
     }
 
+    /* The services' own addresses of a title (JustWatch's public GraphQL, no key): "https://www.netflix.com/title/80057281".
+       Matched to the TMDB title by its id. Unofficial: any failure is an empty list. */
+    function streamLinks(t) {
+        if (!t) return Promise.resolve([]);
+        var q = "query($s:String!,$c:Country!,$l:Language!){popularTitles(country:$c,first:6,filter:{searchQuery:$s}){edges{node{objectType " +
+                "content(country:$c,language:$l){title externalIds{tmdbId}} offers(country:$c,platform:WEB){standardWebURL package{clearName}}}}}}";
+        return new Promise(function (ok) {
+            try {
+                var x = new global.XMLHttpRequest(), done = false;
+                function end(v) { if (!done) { done = true; ok(v); } }
+                x.open("POST", "https://apis.justwatch.com/graphql", true);
+                x.setRequestHeader("Content-Type", "application/json");
+                x.timeout = 8000;
+                x.onload = function () {
+                    try {
+                        var edges = JSON.parse(x.responseText).data.popularTitles.edges || [], out = [];
+                        edges.forEach(function (e) {
+                            var n = e.node, id = n.content && n.content.externalIds && n.content.externalIds.tmdbId;
+                            if (String(id) !== String(t.id)) return;
+                            (n.offers || []).forEach(function (o) { if (o.standardWebURL) out.push({ name: o.package && o.package.clearName || "", url: o.standardWebURL }); });
+                        });
+                        end(out);
+                    } catch (e) { end([]); }
+                };
+                x.onerror = x.ontimeout = function () { end([]); };
+                x.send(JSON.stringify({ query: q, variables: { s: t.title, c: REGION, l: (APL.contentLang || APL.lang || "en") } }));
+            } catch (e) { ok([]); }
+        });
+    }
+
     APL.live = {
+        links: streamLinks,
         titles: findTitles,
         watch: whereToWatch,
         searchArt: searchArt,
