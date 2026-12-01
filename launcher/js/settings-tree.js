@@ -79,6 +79,7 @@
             menu(APL.t("Appearance"), "sun", [
                 choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
                     APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
+                toggle(APL.t("Big Clock"), "bigClock", APL.t("The time in large digits, with the date and the weather, at the top right of the Home Screen.")),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [

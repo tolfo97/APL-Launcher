@@ -224,6 +224,38 @@
         APL.popNav(nav);
     }
 
+    /* ---------- the big clock (Settings > Appearance > Home Screen): time, date and the weather, top right ---------- */
+    var big = null, bigTime, bigDate, bigWx, bigTimer = null;
+    function bigTick() {
+        if (!big) return;
+        var d = new Date(), h = d.getHours(), m = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+        var t = sys.pref("clock24") ? (h < 10 ? "0" : "") + h + ":" + m : ((h % 12) || 12) + ":" + m;
+        if (bigTime.textContent !== t) bigTime.textContent = t;
+        var ds = "";
+        try { ds = d.toLocaleDateString(APL.locale || undefined, { weekday: "long", day: "numeric", month: "long" }); } catch (e) {}
+        if (bigDate.textContent !== ds) bigDate.textContent = ds;
+        var p = place(), w = pill && pill.style.display !== "none" ? pill.textContent : "";
+        var line = w && p ? w + " · " + p.name : "";
+        if (bigWx.textContent !== line) bigWx.textContent = line;
+    }
+    function bigApply() {
+        var on = !!sys.pref("bigClock");
+        document.body.classList.toggle("has-bigclock", on);
+        if (on && !big) {
+            big = document.createElement("div"); big.className = "bigclock";
+            bigTime = document.createElement("div"); bigTime.className = "bigclock__time";
+            bigDate = document.createElement("div"); bigDate.className = "bigclock__date";
+            bigWx = document.createElement("div"); bigWx.className = "bigclock__wx";
+            big.appendChild(bigTime); big.appendChild(bigDate); big.appendChild(bigWx);
+            document.body.appendChild(big);
+        }
+        clearInterval(bigTimer); bigTimer = null;
+        if (on) { bigTick(); bigTimer = setInterval(function () { if (!document.hidden) bigTick(); }, 15000); }
+    }
+    if (sys.onPref) { sys.onPref("bigClock", bigApply); sys.onPref("clock24", bigTick); sys.onPref("weather", function () { setTimeout(bigTick, 1500); }); sys.onPref("weatherPlace", function () { setTimeout(bigTick, 2500); }); }
+    setTimeout(bigApply, 800);
+    setTimeout(bigTick, 4000);
+
     APL.weather = {
         pickCity: pickCity,
         place: place,
