@@ -1600,15 +1600,31 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .theme-light .wpick__row, .theme-light .wpick__qr { background: #e6e7ee; color: #1d1d1f; }
 .theme-light .wpick__row.is-focused { background: #1d1d1f; color: #fff; }
 
-/* Big clock (weather.js): the time, the date and the weather at the top right of the Home Screen */
-.bigclock { position: fixed; top: 130px; right: 64px; z-index: 8; text-align: right; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55); pointer-events: none; transition: opacity 220ms ease; }
-.bigclock__time { font-size: 116px; line-height: 1; font-weight: 600; letter-spacing: -2px; }
-.bigclock__date { margin-top: 8px; font-size: 32px; font-weight: 500; opacity: 0.92; }
+/* Big clock (weather.js): the time, the date and the weather in a sheet of glass, top right of the Home Screen.
+   The same static glass as the status pill (no live blur: as cheap with visual effects off). */
+.bigclock { position: fixed; top: 130px; right: 42px; z-index: 8; box-sizing: border-box; padding: 20px 40px 24px; border-radius: 44px; text-align: right; color: #fff; pointer-events: none; transition: opacity 220ms ease;
+    background:
+        radial-gradient(120% 90% at 12% 0%, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0) 70%),
+        linear-gradient(180deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.01) 50%, rgba(255,255,255,0.03) 100%),
+        rgba(26, 28, 36, 0.55);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 0 14px rgba(255,255,255,0.07), 0 12px 32px rgba(0,0,0,0.24); }
+.bigclock::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; padding: 1px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.10) 24%, rgba(255,255,255,0.02) 50%, rgba(255,255,255,0.06) 76%, rgba(255,255,255,0.24) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.bigclock__time { font-size: 112px; line-height: 1.05; font-weight: 600; letter-spacing: -2px; }
+.bigclock__date { margin-top: 4px; font-size: 30px; font-weight: 500; opacity: 0.92; }
 .bigclock__date::first-letter { text-transform: uppercase; }
-.bigclock__wx { margin-top: 6px; font-size: 28px; opacity: 0.8; }
+.bigclock__wx { margin-top: 4px; font-size: 26px; opacity: 0.8; }
+.bigclock__wx:empty { display: none; }
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
 .mode-grid .bigclock, .has-wdg .bigclock, .has-cc .bigclock, .has-sources .bigclock, .has-search .bigclock,
-.has-settings .bigclock, .has-profiles .bigclock { opacity: 0; }
-.mode-full .bigclock { opacity: 0; }
-.theme-light .bigclock { color: #1c1c1e; text-shadow: 0 2px 18px rgba(255, 255, 255, 0.6); }
-.ts-1 .bigclock__date { font-size: 36px; } .ts-2 .bigclock__date { font-size: 40px; }
+.has-settings .bigclock, .has-profiles .bigclock, .mode-full .bigclock { opacity: 0; }
+.theme-light .bigclock { color: #1c1c1e;
+    background:
+        radial-gradient(120% 90% at 12% 0%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.55) 45%, rgba(255,255,255,0.35) 70%),
+        linear-gradient(180deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0.45) 100%),
+        rgba(236, 238, 244, 0.7);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), inset 0 0 14px rgba(255,255,255,0.35), 0 10px 28px rgba(0,0,0,0.12); }
+.theme-light .bigclock::before { background: linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.35) 25%, rgba(0,0,0,0.04) 55%, rgba(255,255,255,0.25) 80%, rgba(255,255,255,0.6) 100%); }
+.ts-1 .bigclock__date { font-size: 34px; } .ts-2 .bigclock__date { font-size: 38px; }
