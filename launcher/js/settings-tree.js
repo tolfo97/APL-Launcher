@@ -91,6 +91,8 @@
                         APL.t("Trending films, series and videos on each service, top albums, games, sports. Films and series need a TMDB key, videos a YouTube key (see Online Services).")),
                     toggle(APL.t("YouTube: My Channels"), "ytMine",
                         APL.t("TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.")),
+                    action(APL.t("YouTube Channels"), function () { if (APL.liveKeys && APL.liveKeys.channels) APL.liveKeys.channels(); },
+                        APL.t("The channels whose newest videos appear in TizenTube's Top Shelf: add or remove."), "lock"),
                     choice(APL.t("Otherwise"), "shelfArt",
                         [["sheets", APL.t("Sheets of Light")], ["logo", APL.t("Large Logo")], ["wall", APL.t("Wallpaper")], ["black", APL.t("Black")]],
                         APL.t("Apps with their own artwork keep it (YouTube, Netflix, Steam…). For the others: soft sheets of light in their colors, or their logo on a halo of their color. Wallpaper: the one chosen below behind every app. Black: plain dark behind every app, artwork included."),

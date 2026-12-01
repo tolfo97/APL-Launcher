@@ -1330,7 +1330,58 @@
         }
         dOpen = true; dRoot.classList.add("is-open"); APL.pushNav(dNav); dShowList();
     }
-    APL.liveKeys = { open: openKeys, status: kStatus, hubDiag: openHubDiag };
+    /* ---------- YouTube channels (Settings > Appearance > Top Shelf > YouTube: My Channels) ----------
+       The @handles whose newest videos TizenTube's Top Shelf shows: add one, OK on one removes it. */
+    var cRoot = null, cTitle, cList, cField, cNav = null, cOpen = false, cMode = "list", cRows = [];
+    function cHandles() { return (APL.sys.pref("ytChannels") || []).slice(); }
+    function cShow() {
+        cMode = "list"; cField.blur(); cField.style.display = "none"; cList.style.display = "";
+        cTitle.textContent = APL.t("YouTube Channels");
+        cList.innerHTML = ""; cRows = [];
+        var add = kRow(APL.t("Add a Channel"), APL.t("Type its @handle, as on its YouTube page."));
+        cList.appendChild(add); cRows.push(add);
+        cHandles().forEach(function (h) {
+            var r = kRow("@" + h, APL.t("OK removes it")); r._h = h; cList.appendChild(r); cRows.push(r);
+        });
+        cNav.setTiles(cRows); cNav.focus(0);
+    }
+    function cAdd() {
+        cMode = "add"; cList.style.display = "none"; cField.style.display = ""; cField.value = "";
+        cTitle.textContent = APL.t("Add a Channel");
+        cNav.setTiles([]); cField.focus();
+    }
+    function cSave() {
+        var h = cField.value.trim().replace(/^@/, "").replace(/\s+/g, "");
+        var list = cHandles();
+        if (h && list.map(function (x) { return x.toLowerCase(); }).indexOf(h.toLowerCase()) === -1) { list.push(h); APL.sys.setPref("ytChannels", list); }
+        cDrop(); cShow();
+    }
+    function cDrop() { try { global.localStorage.removeItem("apl.live.youtube-mine"); } catch (e) {} }
+    function cClose() { if (!cOpen) return; cOpen = false; cField.blur(); cRoot.classList.remove("is-open"); APL.popNav(cNav); if (APL.onLiveSources) APL.onLiveSources(); }
+    function openChannels() {
+        if (cOpen) return;
+        if (!cRoot) {
+            cRoot = kEl("section", "wpick"); var box = kEl("div", "wpick__box");
+            cTitle = kEl("h2", "wpick__title", ""); cList = kEl("div", "wpick__list");
+            cField = kEl("input", "wpick__field"); cField.type = "text"; cField.maxLength = 60; cField.style.display = "none";
+            cField.setAttribute("autocomplete", "off"); cField.setAttribute("spellcheck", "false");
+            box.appendChild(cTitle); box.appendChild(cList); box.appendChild(cField); cRoot.appendChild(box); document.body.appendChild(cRoot);
+            cField.addEventListener("keydown", function (e) {
+                var c = e.keyCode;
+                if (c === 13 || c === 65376) { e.preventDefault(); e.stopPropagation(); cSave(); }
+                else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); cShow(); }
+            });
+            cNav = new APL.Nav({
+                onSelect: function (i) {
+                    if (i === 0) cAdd();
+                    else if (cRows[i] && cRows[i]._h) { var h = cRows[i]._h; APL.sys.setPref("ytChannels", cHandles().filter(function (x) { return x !== h; })); cDrop(); cShow(); cNav.focus(Math.min(i, cRows.length - 1)); }
+                },
+                onBack: cClose
+            });
+        }
+        cOpen = true; cRoot.classList.add("is-open"); APL.pushNav(cNav); cShow();
+    }
+    APL.liveKeys = { open: openKeys, status: kStatus, hubDiag: openHubDiag, channels: openChannels };
 
     /* Search (search.js): films and series by name, or what is trending; and where one streams in this country. */
     function titleRow(r) {
