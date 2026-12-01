@@ -75,7 +75,7 @@
     }
     var KEYS = global.APL_KEYS;
     var TTL = 6 * 3600 * 1000;
-    var CACHE_VERSION = 10;             // 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
+    var CACHE_VERSION = 11;             // 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
     var MIN_VOTES = 20;                 // below that, a rating doesn't mean anything yet
 
     /* The screen's country, for trending videos, charts, prices and what each service streams there.
@@ -817,6 +817,33 @@
                 }
                 return tryName(0);
             }));
+        }).then(function (items) {
+            // Last: load each picture once. One the CDN refuses at the larger size goes back to the address the app
+            // published; one that stays small is marked, so the wall shows it fitted from its first frame.
+            return Promise.all(items.map(measureArt));
+        });
+    }
+    function loadSize(url) {
+        return new Promise(function (ok) {
+            if (!global.Image || !url) return ok(0);
+            var img = new global.Image(), done = false;
+            function end(w) { if (done) return; done = true; img.onload = img.onerror = null; ok(w); }
+            img.onload = function () { end(img.naturalWidth || 0); };
+            img.onerror = function () { end(0); };
+            setTimeout(function () { end(-1); }, 6000);       // slow: kept as it is
+            img.src = url;
+        });
+    }
+    function measureArt(it) {
+        return loadSize(it.bg).then(function (w) {
+            if (w === 0 && it._raw && it._raw !== it.bg) {          // refused: the published picture
+                it.bg = it.bgSmall = it._raw;
+                return loadSize(it.bg);
+            }
+            return w;
+        }).then(function (w) {
+            if (w > 0 && w < 900) it.small = true;
+            return it;
         });
     }
     /* Section titles come in the app's language (English for most): the usual ones are translated. */
