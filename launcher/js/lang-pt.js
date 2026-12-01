@@ -618,6 +618,11 @@ window.APL_LANG_PT = {
 
     /* Top Shelf and Continue Watching */
     "Movies and Shows": "Filmes e séries",
+    "YouTube Channels": "Canais do YouTube",
+    "Add a Channel": "Adicionar um canal",
+    "Type its @handle, as on its YouTube page.": "Digite o @ do canal, como na página dele no YouTube.",
+    "OK removes it": "OK remove",
+    "The channels whose newest videos appear in TizenTube's Top Shelf: add or remove.": "Os canais cujos vídeos mais novos aparecem no Top Shelf do TizenTube: adicionar ou remover.",
     "YouTube: My Channels": "YouTube: Meus canais",
     "TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.": "O Top Shelf do TizenTube mostra os vídeos mais novos dos canais em que você está inscrito (a lista de quando esta versão foi feita), e não os mais populares. Precisa de uma chave do YouTube.",
     "No Netflix address found for {title}.": "Nenhum endereço da Netflix encontrado para {title}.",
