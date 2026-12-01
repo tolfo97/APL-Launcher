@@ -1599,3 +1599,16 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .theme-light .wpick__note, .theme-light .wpick__qrurl { color: rgba(29,29,31,0.62); opacity: 1; }
 .theme-light .wpick__row, .theme-light .wpick__qr { background: #e6e7ee; color: #1d1d1f; }
 .theme-light .wpick__row.is-focused { background: #1d1d1f; color: #fff; }
+
+/* Big clock (weather.js): the time, the date and the weather at the top right of the Home Screen */
+.bigclock { position: fixed; top: 130px; right: 64px; z-index: 8; text-align: right; color: #fff; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55); pointer-events: none; transition: opacity 220ms ease; }
+.bigclock__time { font-size: 116px; line-height: 1; font-weight: 600; letter-spacing: -2px; }
+.bigclock__date { margin-top: 8px; font-size: 32px; font-weight: 500; opacity: 0.92; }
+.bigclock__date::first-letter { text-transform: uppercase; }
+.bigclock__wx { margin-top: 6px; font-size: 28px; opacity: 0.8; }
+.has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
+.mode-grid .bigclock, .has-wdg .bigclock, .has-cc .bigclock, .has-sources .bigclock, .has-search .bigclock,
+.has-settings .bigclock, .has-profiles .bigclock { opacity: 0; }
+.mode-full .bigclock { opacity: 0; }
+.theme-light .bigclock { color: #1c1c1e; text-shadow: 0 2px 18px rgba(255, 255, 255, 0.6); }
+.ts-1 .bigclock__date { font-size: 36px; } .ts-2 .bigclock__date { font-size: 40px; }

@@ -618,6 +618,8 @@ window.APL_LANG_PT = {
 
     /* Top Shelf and Continue Watching */
     "Movies and Shows": "Filmes e séries",
+    "Big Clock": "Relógio grande",
+    "The time in large digits, with the date and the weather, at the top right of the Home Screen.": "A hora em números grandes, com a data e o clima, no canto superior direito da tela inicial.",
     "YouTube Channels": "Canais do YouTube",
     "Add a Channel": "Adicionar um canal",
     "Type its @handle, as on its YouTube page.": "Digite o @ do canal, como na página dele no YouTube.",
