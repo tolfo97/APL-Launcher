@@ -787,7 +787,7 @@
                       " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%'" +
                       " order by s.position, s._id, t.position, t._id limit 8").then(function (rows) {
             return rows.map(function (r) {
-                return { bg: hubArt(r.url, 1920, 1080), bgSmall: hubArt(r.url, 480, 270), logo: null, link: r.link || null,
+                return { hub: true, bg: hubArt(r.url, 1920, 1080), bgSmall: hubArt(r.url, 480, 270), logo: null, link: r.link || null,
                          title: r.title || "", sub: hubSection(r.section),
                          // Under the title (metaOf): an episode or artists, not a playlist's description
                          type: [r.sub && r.sub.length <= 48 ? r.sub : "", hubSection(r.section)].filter(Boolean).join(" · "),
