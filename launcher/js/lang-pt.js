@@ -617,6 +617,12 @@ window.APL_LANG_PT = {
     "All the screen's settings, the Apple TV way.": "Todos os ajustes da tela, no estilo Apple TV.",
 
     /* Top Shelf and Continue Watching */
+    "Movies and Shows": "Filmes e séries",
+    "Trending Now": "Em alta agora",
+    "Looking for where to watch…": "Procurando onde assistir…",
+    "{title} is on {app}": "{title} está no {app}",
+    "{title} is on: {list}. None of them is on this screen.": "{title} está em: {list}. Nenhum deles está instalado nesta TV.",
+    "{title}: no streaming service found in your country.": "{title}: nenhum serviço de streaming encontrado no seu país.",
     "Smart Hub Diagnostics": "Diagnóstico do Smart Hub",
     "Nothing published yet.": "Nada publicado ainda.",
     "Shows what each app publishes to Samsung's home: titles, pictures and links.": "Mostra o que cada aplicativo publica na tela inicial da Samsung: títulos, imagens e links.",

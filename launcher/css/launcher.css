@@ -1044,6 +1044,17 @@ html, body {
 .search.is-typing .search__field { background: rgba(255, 255, 255, 0.08); }
 .search__results { position: absolute; top: 320px; left: 85px; display: grid; grid-template-columns: repeat(var(--cols, 6), var(--tile-w)); column-gap: var(--gap-x); row-gap: 90px; }
 .search__results .tile__label { opacity: 1; }
+.search__titlehead { position: absolute; top: 610px; left: 90px; margin: 0; font-size: 26px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
+.search.no-apps .search__titlehead { top: 340px; }
+.search.no-apps .search__titles { top: 390px; }
+.search__titles { position: absolute; top: 660px; left: 85px; display: flex; gap: 28px; }
+.search__title { position: relative; flex: none; width: 270px; height: 152px; border-radius: 18px; background: #1c1c1e center / cover no-repeat; overflow: hidden; transition: transform 160ms ease; }
+.search__title.is-poster { background-size: contain; }
+.search__title.is-focused { transform: scale(1.1); box-shadow: 0 0 0 5px #fff, 0 18px 40px rgba(0, 0, 0, 0.5); z-index: 2; }
+.search__titlecap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; display: flex; flex-direction: column; background: linear-gradient(transparent, rgba(0, 0, 0, 0.82)); color: #fff; }
+.search__titlename { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search__titleyear { font-size: 16px; opacity: 0.7; }
+.theme-light .search__titlehead { color: rgba(29, 29, 31, 0.6); }
 .search__empty { position: absolute; top: 250px; left: 90px; font-size: 26px; font-weight: 600; color: rgba(255, 255, 255, 0.6); }
 .has-search .shelfinfo, .has-search .home, .has-search .status, .has-search .hint { opacity: 0; }
 /* Search's hint, top left across from the status pill: a magnifier on the Home Screen, "▲ Search" in full screen.

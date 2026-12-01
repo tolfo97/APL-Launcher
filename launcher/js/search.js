@@ -18,8 +18,8 @@
     var APL = global.APL, K = APL.KEY;
     /* The screen's keyboard: Done and Cancel (Tizen IME), besides OK/Enter and Back/Esc. */
     var IME_DONE = 65376, IME_CANCEL = 65385, BACK = 10009, ESC = 27;
-    var root, fieldEl, resultsEl, emptyEl, nav;
-    var isOpen = false, found = [];
+    var root, fieldEl, resultsEl, emptyEl, titlesEl, titlesHead, nav;
+    var isOpen = false, found = [], titleTimer = null, titleSeq = 0, appTiles = [], titleTiles = [];
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -68,7 +68,10 @@
         fieldEl.setAttribute("spellcheck", "false");
         resultsEl = el("div", "search__results");
         emptyEl = el("p", "search__empty");
+        titlesHead = el("p", "search__titlehead");
+        titlesEl = el("div", "search__titles");
         root.appendChild(fieldEl); root.appendChild(resultsEl); root.appendChild(emptyEl);
+        root.appendChild(titlesHead); root.appendChild(titlesEl);
         document.body.appendChild(root);
 
         fieldEl.addEventListener("input", refresh);
@@ -88,6 +91,7 @@
                 var t = nav.tiles[i];
                 if (t === fieldEl) { type(); return; }
                 if (t._app) { var app = t._app; close(); APL.openApp(app); }
+                else if (t._title) openTitle(t._title);
             },
             onBack: close,
             onKey: function (code, e) {
@@ -128,18 +132,67 @@
             resultsEl.appendChild(t);
             return t;
         });
+        appTiles = tiles;
+        root.classList.toggle("no-apps", !tiles.length);
         emptyEl.textContent = !q ? (found.length ? APL.t("Recently Used") : "") :
             found.length ? "" : APL.t("No apps found for “{q}”", { q: query.trim() });
         root.classList.toggle("has-recent", !q && found.length > 0);
         var at = nav.index > 0 && !root.classList.contains("is-typing") ? Math.min(nav.index, tiles.length) : 0;
-        nav.setTiles([fieldEl].concat(tiles));
+        nav.setTiles([fieldEl].concat(tiles, titleTiles));
         nav.focus(at);
+        clearTimeout(titleTimer);
+        titleTimer = setTimeout(function () { loadTitles(query.trim()); }, q ? 450 : 0);
+    }
+
+    /* Films and series (TMDB, with a key): what matches the words, or what is trending with nothing typed. */
+    function loadTitles(query) {
+        if (!APL.live || !APL.live.titles || !isOpen) return;
+        var seq = ++titleSeq;
+        APL.live.titles(query).then(function (list) {
+            if (seq !== titleSeq || !isOpen) return;
+            titlesEl.innerHTML = "";
+            titleTiles = list.slice(0, 6).map(function (t) {
+                var c = el("div", "search__title");
+                c.style.backgroundImage = 'url("' + t.image + '")';
+                if (t.poster) c.classList.add("is-poster");
+                var cap = el("div", "search__titlecap");
+                cap.appendChild(el("span", "search__titlename", t.title));
+                if (t.year) cap.appendChild(el("span", "search__titleyear", t.year));
+                c.appendChild(cap);
+                c._title = t;
+                titlesEl.appendChild(c);
+                return c;
+            });
+            titlesHead.textContent = titleTiles.length ? (query ? APL.t("Movies and Shows") : APL.t("Trending Now")) : "";
+            var typing = root.classList.contains("is-typing"), cur = nav.tiles[nav.index];
+            nav.setTiles([fieldEl].concat(appTiles, titleTiles));
+            var at = cur ? nav.tiles.indexOf(cur) : 0;
+            nav.focus(at > -1 ? at : 0);
+            if (typing) fieldEl.focus();
+        });
+    }
+    function flat(s) { return norm(s).replace(/plus/g, "").replace(/[^a-z0-9]/g, ""); }
+    /* OK on a title: opens it in the streaming app it is on, if that app is on the screen; else says where it is. */
+    function openTitle(t) {
+        APL.toast(APL.t("Looking for where to watch…"));
+        APL.live.watch(t).then(function (names) {
+            var apps = candidates(), hit = null;
+            names.some(function (n) {
+                var f = flat(n);
+                if (f.length < 3) return false;
+                return apps.some(function (a) { var g = flat(a.name); if (g.length >= 3 && (g.indexOf(f) !== -1 || f.indexOf(g) !== -1)) { hit = a; return true; } return false; });
+            });
+            if (hit) { close(); APL.toast(APL.t("{title} is on {app}", { title: t.title, app: hit.name })); APL.openApp(hit); }
+            else if (names.length) APL.toast(APL.t("{title} is on: {list}. None of them is on this screen.", { title: t.title, list: names.slice(0, 4).join(", ") }));
+            else APL.toast(APL.t("{title}: no streaming service found in your country.", { title: t.title }));
+        });
     }
 
     function open() {
         if (!root) buildDom();
         fieldEl.value = "";
         nav.setTiles([]);
+        titleTiles = []; titlesEl.innerHTML = ""; titlesHead.textContent = "";
         refresh();
         root.classList.add("is-open");
         document.body.classList.add("has-search");          // the Home Screen steps back (launcher.css)

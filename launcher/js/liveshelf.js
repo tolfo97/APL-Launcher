@@ -1304,7 +1304,34 @@
     }
     APL.liveKeys = { open: openKeys, status: kStatus, hubDiag: openHubDiag };
 
+    /* Search (search.js): films and series by name, or what is trending; and where one streams in this country. */
+    function titleRow(r) {
+        var kind = r.media_type || r.kind || "movie";
+        if (kind !== "tv" && kind !== "movie") return null;
+        var img = r.backdrop_path ? IMG + "w300" + r.backdrop_path : r.poster_path ? IMG + "w342" + r.poster_path : "";
+        if (!img) return null;
+        return { id: r.id, kind: kind, title: r.title || r.name || "", image: img, poster: !r.backdrop_path,
+                 year: String(r.release_date || r.first_air_date || "").substr(0, 4) };
+    }
+    function findTitles(query) {
+        if (!KEYS.tmdb) return Promise.resolve([]);
+        var url = query ? TMDB + "/search/multi?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&include_adult=false&query=" + encodeURIComponent(query)
+                        : TMDB + "/trending/all/week?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale);
+        return getJson(url).then(function (d) {
+            return (d.results || []).map(titleRow).filter(Boolean).slice(0, 12);
+        }).catch(function () { return []; });
+    }
+    function whereToWatch(t) {
+        if (!KEYS.tmdb || !t) return Promise.resolve([]);
+        return getJson(TMDB + "/" + t.kind + "/" + t.id + "/watch/providers?api_key=" + KEYS.tmdb).then(function (d) {
+            var r = (d.results || {})[REGION] || {};
+            return (r.flatrate || []).concat(r.free || [], r.ads || []).map(function (p) { return p.provider_name; });
+        }).catch(function () { return []; });
+    }
+
     APL.live = {
+        titles: findTitles,
+        watch: whereToWatch,
         searchArt: searchArt,
         logoOf: logoArt,
         findImdb: findImdb,
