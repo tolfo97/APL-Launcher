@@ -618,6 +618,7 @@ window.APL_LANG_PT = {
 
     /* Top Shelf and Continue Watching */
     "Movies and Shows": "Filmes e séries",
+    "No Netflix address found for {title}.": "Nenhum endereço da Netflix encontrado para {title}.",
     "Trending Now": "Em alta agora",
     "Looking for where to watch…": "Procurando onde assistir…",
     "{title} is on {app}": "{title} está no {app}",
