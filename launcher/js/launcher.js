@@ -1108,8 +1108,9 @@
     }
     /* A Smart Hub picture that stays small (a 300 px cover, a 250 px still): stretched over the wall it is a blur.
        Shown at its own proportions, sharp as it can be, over a blurred copy of itself (Apple TV, Spotify). */
-    function fitSmall(layer, pic, url) {
+    function fitSmall(layer, pic, url, known) {
         if (!pic || !layer) return;
+        if (known) { if (!layer.querySelector(".bg__blur")) { var b = document.createElement("div"); b.className = "bg__blur"; b.style.backgroundImage = 'url("' + url + '")'; layer.insertBefore(b, layer.firstChild); } pic.className = "bg__fit"; return; }
         if (pic.getAttribute("src") !== url || !pic.complete) {
             var again = function () { pic.removeEventListener("load", again); fitSmall(layer, pic, url); };
             pic.addEventListener("load", again);
@@ -1155,7 +1156,7 @@
             /* Drawn here, before anything can return: the drawer's background must
                be ready by the time the user opens it, whatever the wall did. */
             flushBlur(pic);
-            if (item.hub) fitSmall(next, pic, srcOf(item));
+            if (item.small) fitSmall(next, pic, srcOf(item), true);
             /* The title, its logo and its rating follow the picture on the wall,
                including when that picture was already there: leaving this to the
                branch below left the title empty until the focus moved away and
