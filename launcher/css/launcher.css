@@ -108,6 +108,8 @@ html, body {
     width: 100%; height: 100%;
     object-fit: cover;
 }
+.bg__blur { position: absolute; top: -6%; right: -6%; bottom: -6%; left: -6%; background-size: cover; background-position: center; filter: blur(46px) brightness(0.7) saturate(1.3); }
+.bg > img.bg__fit { top: 14%; bottom: auto; height: 70%; object-fit: contain; border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .bg.is-slide > img { animation: bgSlideImg var(--glass-ms, 460ms) var(--glass-ease, ease) both; }
 @keyframes bgSlideImg { from { transform: translateX(40px); } to { transform: translateX(0); } }
 .mode-grid .bg.is-slide > img, .perf .bg.is-slide > img, .reduce-motion .bg.is-slide > img { animation: none; }
