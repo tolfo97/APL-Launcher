@@ -54,6 +54,8 @@
         shelfWall: "pic:dusk",      //   with "wall": the wallpaper behind every app (genart.js APL.wallpapers)
         smartHubTileSet: false,     // the Smart Hub tile was hidden once in this profile (it starts hidden)
         hubShelf: true,             // Top Shelf: the apps' own Smart Hub rows first (liveshelf.js)
+        ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
+        ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt
         visualEffects: PREVIEW,     // blur / glass: costly on the screen, off by default
         gameWanted: false,          // Game Mode requested (applied when switching to an input)

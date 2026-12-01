@@ -485,6 +485,32 @@
         });
     }
 
+    /* TizenTube: the latest videos of the channels chosen in Settings (their @handles), newest first, a few from
+       each so one channel does not take the wall. Two requests per channel (its uploads list, then the videos), on
+       the key's daily quota: cached for 3 hours. A handle that is not found is skipped. */
+    function myChannels() {
+        var list = APL.sys.pref("ytChannels") || [], per = Math.max(1, Math.min(3, Math.ceil(24 / Math.max(1, list.length))));
+        return Promise.all(list.map(function (h) {
+            h = String(h || "").replace(/^@/, "");
+            if (!h) return [];
+            return getJson("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle=" + encodeURIComponent("@" + h) + "&key=" + KEYS.youtube).then(function (c) {
+                var up = c.items && c.items[0] && c.items[0].contentDetails.relatedPlaylists.uploads;
+                if (!up) return [];
+                return getJson("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=" + per + "&playlistId=" + up + "&key=" + KEYS.youtube).then(function (p) {
+                    return (p.items || []).map(function (v) {
+                        var sn = v.snippet || {}, t = sn.thumbnails || {}, best = t.maxres || t.standard || t.high;
+                        return best && sn.title !== "Private video" && sn.title !== "Deleted video" ? { bg: best.url, bgSmall: (t.medium || t.default || best).url, logo: null,
+                            title: sn.title, sub: sn.videoOwnerChannelTitle || sn.channelTitle || "", at: sn.publishedAt || "" } : null;
+                    }).filter(Boolean);
+                });
+            }).catch(function () { return []; });
+        })).then(function (lists) {
+            var all = [].concat.apply([], lists);
+            all.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+            return all.slice(0, 16);
+        });
+    }
+
     /* Games: Steam top sellers in the screen's country (no key). Background = a screenshot of the game at
        1920×1080, title = the game's official logo (else its name). */
     var STEAM_CDN = "https://cdn.akamai.steamstatic.com/steam/apps/";
@@ -929,7 +955,9 @@
            that app does not have. Those apps keep their artwork until their own
            source (a YouTube key, a website) answers. */
         if (APL.sys.PREVIEW && !KEYS.tmdb && (TMDB_PROVIDERS[app.key] || app.tmdbProvider)) return demoSource(app);
-        if (app.live === "youtube") return KEYS.youtube ? { id: "youtube", load: function () { return youtube(); } } : null;
+        if (app.live === "youtube") return KEYS.youtube ? (APL.sys.pref("ytMine") && (APL.sys.pref("ytChannels") || []).length
+            ? { id: "youtube-mine", ttl: 3 * 3600 * 1000, load: function () { return myChannels().then(function (l) { return l.length ? l : youtube(); }); } }
+            : { id: "youtube", load: function () { return youtube(); } }) : null;
         if (app.live === "youtube-music") return KEYS.youtube ? { id: "youtube-10", load: function () { return youtube("10"); } }
                                                               : { id: "music-" + REGION, load: appleCharts };
         if (app.live === "games") return { id: "games-steam", load: games };

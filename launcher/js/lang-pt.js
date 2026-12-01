@@ -618,6 +618,8 @@ window.APL_LANG_PT = {
 
     /* Top Shelf and Continue Watching */
     "Movies and Shows": "Filmes e séries",
+    "YouTube: My Channels": "YouTube: Meus canais",
+    "TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.": "O Top Shelf do TizenTube mostra os vídeos mais novos dos canais em que você está inscrito (a lista de quando esta versão foi feita), e não os mais populares. Precisa de uma chave do YouTube.",
     "No Netflix address found for {title}.": "Nenhum endereço da Netflix encontrado para {title}.",
     "Trending Now": "Em alta agora",
     "Looking for where to watch…": "Procurando onde assistir…",
