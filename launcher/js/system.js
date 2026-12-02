@@ -950,6 +950,26 @@
         });
     }
 
+    /* The pictures a stopped launcher left in /tmp. Each picture the page makes into a blob: URL (the Top Shelf's
+       kept art, the glass panes) is a file /tmp/WebMedia-…, and /tmp lives in the screen's memory. A launcher
+       closed by force (the screen's memory manager, an update, a restart) never deletes them: on an M8, 1,881 of
+       them since 27/11, 490 MB of memory, the swap full, and Vetro and APL Overlay closed by the screen for want of
+       memory (30/11). At each start a mark is left, and a minute and a half later the files older than the mark
+       and than 30 minutes go: they belong to launchers that are gone (APL TV and the other apps make none). */
+    function cleanLeftPictures(tries) {
+        tries = tries || 0;
+        var mark = "/tmp/apl-launcher-started";
+        tvExec("touch " + mark).then(function () {
+            setTimeout(function () {
+                tvExec("n=$(find /tmp -maxdepth 1 -name 'WebMedia-*' -type f ! -newer " + mark + " -mmin +30 | wc -l); " +
+                       "find /tmp -maxdepth 1 -name 'WebMedia-*' -type f ! -newer " + mark + " -mmin +30 -delete; echo $n")
+                    .then(function (r) { try { console.log("[apl] pictures left in /tmp by older launchers: " + String(r.output || "").trim()); } catch (e) {} },
+                          function () {});
+            }, 90000);
+        }, function () { if (tries < 5) setTimeout(function () { cleanLeftPictures(tries + 1); }, 20000); });
+    }
+    if (tz && !P) setTimeout(function () { if (!noVetro) cleanLeftPictures(0); }, 10000);
+
     /* Game Mode: the screen accepts it once an input (HDMI, USB-C) has been shown since
        power-on. Before that, the request is held (gameWanted) and sent when switching to an input. */
     var game = {

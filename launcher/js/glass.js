@@ -169,16 +169,39 @@
             }
         }).catch(function () { delete quickUrl[data]; });
     }
+    /* The panes of the dock's apps stay (#68). The Top Shelf rotation puts a new picture through here every ten
+       seconds and the oldest pane went first, so after a minute or two on the Home Screen the app next door had
+       lost its pane: the step to it had a new one to make, 270 ms on a PC slowed twenty times, and on a Frame the
+       glass went out after 250 ms and came back with the picture. A pane used again goes to the back of the
+       line, and the dock's (keep, from launcher.js) are never the ones let go. */
+    var kept = {};
+    function touch(src) {
+        var i = order.indexOf(src);
+        if (i >= 0 && i < order.length - 1) { order.splice(i, 1); order.push(src); }
+    }
+    function keep(list) {
+        kept = {};
+        for (var i = 0; i < (list || []).length; i++) if (list[i]) kept[list[i]] = true;
+    }
     function remember(src, data) {
         if (!src || !data) return;
         if (!cache[src]) order.push(src);
+        else touch(src);
         cache[src] = data;
         if (DIRECT) quick(data);
-        while (order.length > CACHE_MAX) {
+        var turns = order.length;
+        while (order.length > CACHE_MAX && turns-- > 0) {
             var old = order.shift();
+            if (kept[old]) { order.push(old); continue; }
             if (cache[old] !== baked) {
                 delete lums[cache[old]];      // the pane on screen keeps its measure
-                if (!DIRECT && /^blob:/.test(cache[old])) { try { global.URL.revokeObjectURL(cache[old]); } catch (e) {} }
+                /* A blob: pane is a file in the screen's /tmp, which lives in memory: the direct panes were never
+                   given back, two more files every Top Shelf turn (30/11, 490 MB of them on an M8). A pane
+                   already decoded on screen keeps showing when its URL goes. */
+                if (/^blob:/.test(cache[old])) {
+                    try { global.URL.revokeObjectURL(cache[old]); } catch (e) {}
+                    if (quickUrl[cache[old]] === cache[old]) { delete quickUrl[cache[old]]; quickN--; }
+                }
             }
             delete cache[old];
         }
@@ -333,7 +356,7 @@
     /* One render per artwork, however many ask for it: a bake finishing after
        the focus moved on still answers everybody, and nothing is dropped. */
     function render(src, cb, el) {
-        if (cache[src]) { cb(cache[src]); return; }
+        if (cache[src]) { touch(src); cb(cache[src]); return; }
         if (rendering[src]) { rendering[src].push(cb); return; }
         rendering[src] = [cb];
         function finish(data) {
@@ -494,7 +517,8 @@
     /* The pane for a picture that is about to be shown (the next title of the
        app in focus): made now, so the change lands on a ready slice. */
     function prefetch(src) {
-        if (src && !cache[src] && src !== bakedFrom) render(src, function () {});
+        if (src && cache[src]) touch(src);
+        else if (src && src !== bakedFrom) render(src, function () {});
     }
 
     /* The panes off for a moment, the picture kept: paint() puts them back on (bake) */
@@ -802,6 +826,7 @@
         paint: paint,
         prepare: prepare,
         prefetch: prefetch,
+        keep: keep,
         refresh: refresh,
         setSource: setSource,
         release: release
