@@ -543,8 +543,16 @@
        and the glass swap together with no delay at all. A cold picture (the first
        visit to an app, before this has run) is the only case that waits. */
     var warmed = {};
+    /* The dock's pictures, kept in the glass's cache whatever the rotation puts through it (#68) */
+    function keepDock() {
+        if (!APL.glass || !APL.glass.keep || !apps) return;
+        var list = [], i;
+        for (i = 0; i < apps.length && i < DOCK_SIZE; i++) list.push(artOf(apps[i]));
+        APL.glass.keep(list);
+    }
     function warmDock() {
         if (!APL.glass || !APL.glass.prefetch || !apps || !apps.length) return;
+        keepDock();
         var queue = [], i, art;
         for (i = 0; i < apps.length && i < DOCK_SIZE; i++) {
             art = artOf(apps[i]);
@@ -1282,6 +1290,7 @@
        stepping along the row never waits for one, which was the last place a
        pane could still arrive a moment after the picture it belongs to. */
     function warmNear(i) {
+        keepDock();
         [-1, 1].forEach(function (d) {
             var app = apps[i + d];
             if (!app) return;
