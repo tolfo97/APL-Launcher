@@ -1608,9 +1608,15 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     --bcs: 1;
     --bc-a: rgba(255, 255, 255, 0.98); --bc-b: rgba(255, 255, 255, 0.82); --bc-line: rgba(255, 255, 255, 0.92);
     --bc-txt: rgba(255, 255, 255, 0.94); --bc-txt2: rgba(255, 255, 255, 0.78); --bc-edge: rgba(0, 0, 0, 0.30); --bc-fill: rgba(255, 255, 255, 0.10); }
-.bigclock.bc-tone-dark, .theme-light .bigclock.bc-tone-auto {
+.bigclock.bc-tone-dark, .bigclock.bc-tone-auto.is-dark, .theme-light .bigclock.bc-tone-auto:not(.is-known) {
     --bc-a: rgba(24, 26, 32, 0.92); --bc-b: rgba(24, 26, 32, 0.68); --bc-line: rgba(24, 26, 32, 0.80);
     --bc-txt: rgba(24, 26, 32, 0.90); --bc-txt2: rgba(24, 26, 32, 0.70); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(24, 26, 32, 0.07); }
+/* The color changed with the picture (weather.js, bigAuto): the clock comes back in the new color instead of flipping */
+.bigclock.bc-tone-auto.is-known .bigclock__box { animation: bcToneA 320ms ease both; }
+.bigclock.bc-tone-auto.is-known.is-dark .bigclock__box { animation-name: bcToneB; }
+@keyframes bcToneA { from { opacity: 0; } }
+@keyframes bcToneB { from { opacity: 0; } }
+.perf .bigclock__box, .reduce-motion .bigclock__box { animation: none !important; }
 .bigclock.bc-right { right: 64px; }
 .bigclock.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
 .bigclock.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */
