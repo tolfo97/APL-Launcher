@@ -54,7 +54,15 @@
         shelfWall: "pic:dusk",      //   with "wall": the wallpaper behind every app (genart.js APL.wallpapers)
         smartHubTileSet: false,     // the Smart Hub tile was hidden once in this profile (it starts hidden)
         hubShelf: true,             // Top Shelf: the apps' own Smart Hub rows first (liveshelf.js)
-        bigClock: true,             // time, date and weather at the top right of the Home Screen (weather.js)
+        bigClock: true,             // the big clock on the Home Screen (weather.js), Settings > Appearance > Big Clock
+        bigClockStyle: "digital",   //   "digital" | "stacked" (hour over minutes) | "analog"
+        bigClockSize: "medium",     //   "small" | "medium" | "large" | "huge"
+        bigClockAlign: "right",     //   "left" | "center" | "right"
+        bigClockOpacity: 100,       //   30 to 100, in tens
+        bigClockTone: "auto",       //   "auto" (the theme) | "light" | "dark"
+        bigClockDate: true,
+        bigClockWeather: true,      //   the temperature, the sky and the city, when Weather is on with a city
+        bigClockForecast: false,    //   the day's high and low, and the chance of rain
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
         ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt

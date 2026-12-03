@@ -61,6 +61,7 @@
         }
         /* The clock pill grew or shrank: its glass is cut again for its new width */
         if (pill.style.display + pill.innerHTML !== was && APL.glass && APL.glass.paint) global.setTimeout(function () { APL.glass.paint(); }, 0);
+        bigTick();
     }
 
     function getJson(url) {
@@ -78,9 +79,12 @@
         if (!force && kept && kept.key === keyOf(p) && Date.now() - kept.at < EVERY) return;
         if (!global.fetch) return;
         getJson(API + "?latitude=" + p.lat + "&longitude=" + p.lon + "&current=temperature_2m,weather_code,is_day" +
+                "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1" +
                 "&temperature_unit=" + unit(p) + "&timezone=auto").then(function (j) {
-            var c = j && j.current || {};
-            var w = { key: keyOf(p), at: Date.now(), temp: c.temperature_2m, code: c.weather_code, day: c.is_day !== 0 };
+            var c = j && j.current || {}, d = j && j.daily || {};
+            function first(a) { return a && typeof a[0] === "number" ? a[0] : null; }
+            var w = { key: keyOf(p), at: Date.now(), temp: c.temperature_2m, code: c.weather_code, day: c.is_day !== 0,
+                      max: first(d.temperature_2m_max), min: first(d.temperature_2m_min), rain: first(d.precipitation_probability_max) };
             save(w);
             paint(w);
         }, function () {});
@@ -224,37 +228,122 @@
         APL.popNav(nav);
     }
 
-    /* ---------- the big clock (Settings > Appearance > Home Screen): time, date and the weather, top right ---------- */
-    var big = null, bigTime, bigDate, bigWx, bigTimer = null;
-    function bigTick() {
-        if (!big) return;
-        var d = new Date(), h = d.getHours(), m = (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-        var t = sys.pref("clock24") ? (h < 10 ? "0" : "") + h + ":" + m : ((h % 12) || 12) + ":" + m;
-        if (bigTime.textContent !== t) bigTime.textContent = t;
-        var ds = "";
-        try { ds = d.toLocaleDateString(APL.locale || undefined, { weekday: "long", day: "numeric", month: "long" }); } catch (e) {}
-        if (bigDate.textContent !== ds) bigDate.textContent = ds;
-        var p = place(), w = pill && pill.style.display !== "none" ? pill.textContent : "";
-        var line = w && p ? w + " · " + p.name : "";
-        if (bigWx.textContent !== line) bigWx.textContent = line;
+    /* ---------- the big clock (Settings > Appearance > Big Clock) ----------
+       The time as digits, as hour over minutes, or as an analog face, then the date and the weather, in glass, where
+       and as large as chosen. Only text and one small SVG, drawn again once a minute, on the minute: no filters, no
+       blur, nothing that costs the screen anything between two minutes. */
+    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {};
+    var BC_SIZE = { small: 0.7, medium: 1, large: 1.3, huge: 1.6 };
+    var BC_LOOK = ["bigClock", "bigClockStyle", "bigClockSize", "bigClockAlign", "bigClockOpacity", "bigClockTone"];
+
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
+
+    /* the face: twelve marks, an hour hand and a minute hand, turned to the time (no seconds: it moves once a minute) */
+    function faceSvg(h, m) {
+        var ticks = "", k, a, r1;
+        for (k = 0; k < 12; k++) {
+            a = k * Math.PI / 6;
+            r1 = k % 3 === 0 ? 78 : 85;
+            ticks += '<line x1="' + (100 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (100 - r1 * Math.cos(a)).toFixed(1) +
+                     '" x2="' + (100 + 92 * Math.sin(a)).toFixed(1) + '" y2="' + (100 - 92 * Math.cos(a)).toFixed(1) + '"/>';
+        }
+        return '<svg class="bigclock__face" viewBox="0 0 200 200" aria-hidden="true"><circle class="bc-rim" cx="100" cy="100" r="97"/>' +
+               '<g class="bc-ticks">' + ticks + '</g>' +
+               '<line class="bc-hh" x1="100" y1="100" x2="100" y2="56" transform="rotate(' + ((h % 12) * 30 + m * 0.5) + ' 100 100)"/>' +
+               '<line class="bc-mh" x1="100" y1="100" x2="100" y2="28" transform="rotate(' + (m * 6) + ' 100 100)"/>' +
+               '<circle class="bc-dot" cx="100" cy="100" r="6"/></svg>';
     }
+
+    /* what the weather widget has to say, or null: on, a city chosen, an answer that is that city's */
+    function bigWeather() {
+        if (!sys.pref("bigClockWeather") || !sys.pref("weather")) return null;
+        var p = place(), w = read();
+        return p && w && w.key === keyOf(p) && typeof w.temp === "number" ? { p: p, w: w } : null;
+    }
+
+    function setHtml(node, name, html) {
+        if (bigShown[name] === html) return;
+        bigShown[name] = html;
+        node.innerHTML = html;
+    }
+
+    function bigTick() {
+        if (!big || !sys.pref("bigClock")) return;
+        var d = new Date(), h = d.getHours(), m = d.getMinutes(), style = sys.pref("bigClockStyle");
+        var h24 = sys.pref("clock24"), hh = h24 ? two(h) : String((h % 12) || 12), ap = h24 ? "" : (h < 12 ? "AM" : "PM");
+        var apHtml = ap ? '<small class="bigclock__ap">' + ap + '</small>' : "";
+        if (style === "analog") setHtml(bigTime, "time", faceSvg(h, m));
+        else if (style === "stacked") setHtml(bigTime, "time", '<span class="bc-h">' + hh + '</span><span class="bc-m">' + two(m) + apHtml + '</span>');
+        else setHtml(bigTime, "time", '<span>' + hh + ":" + two(m) + '</span>' + apHtml);
+
+        var ds = "";
+        if (sys.pref("bigClockDate")) {
+            try { ds = d.toLocaleDateString(APL.locale || undefined, { weekday: "long", day: "numeric", month: "long" }); } catch (e) {}
+        }
+        if (bigShown.date !== ds) { bigShown.date = ds; bigDate.textContent = ds; }
+
+        var ww = bigWeather(), wx = "", fc = "";
+        if (ww) {
+            wx = APL.icon(iconFor(ww.w.code, ww.w.day), 34, 1.8) + "<span></span>";
+            if (sys.pref("bigClockForecast") && typeof ww.w.max === "number" && typeof ww.w.min === "number") {
+                fc = APL.t("High {n}°", { n: Math.round(ww.w.max) }) + " · " + APL.t("Low {n}°", { n: Math.round(ww.w.min) }) +
+                     (typeof ww.w.rain === "number" ? " · " + APL.t("Rain {n}%", { n: Math.round(ww.w.rain) }) : "");
+            }
+        }
+        var label = ww ? Math.round(ww.w.temp) + "° · " + ww.p.name : "";
+        if (bigShown.wx !== wx + label) {
+            bigShown.wx = wx + label;
+            bigWx.innerHTML = wx;
+            if (ww) bigWx.lastChild.textContent = label;
+        }
+        if (bigShown.fc !== fc) { bigShown.fc = fc; bigFc.textContent = fc; }
+    }
+
+    /* the next draw, on the next minute (and again when the screen comes back to the launcher) */
+    function bigSchedule() {
+        global.clearTimeout(bigTimer);
+        bigTimer = null;
+        if (!big || !sys.pref("bigClock")) return;
+        bigTimer = global.setTimeout(function () { if (!document.hidden) bigTick(); bigSchedule(); }, 60000 - (Date.now() % 60000) + 80);
+    }
+
     function bigApply() {
         var on = !!sys.pref("bigClock");
         document.body.classList.toggle("has-bigclock", on);
         if (on && !big) {
-            big = document.createElement("div"); big.className = "bigclock";
-            bigTime = document.createElement("div"); bigTime.className = "bigclock__time";
-            bigDate = document.createElement("div"); bigDate.className = "bigclock__date";
-            bigWx = document.createElement("div"); bigWx.className = "bigclock__wx";
-            big.appendChild(bigTime); big.appendChild(bigDate); big.appendChild(bigWx);
+            big = mk("div", "bigclock");
+            bigBox = mk("div", "bigclock__box");
+            bigTime = mk("div", "bigclock__time");
+            bigDate = mk("div", "bigclock__date");
+            bigWx = mk("div", "bigclock__wx");
+            bigFc = mk("div", "bigclock__fc");
+            bigBox.appendChild(bigTime); bigBox.appendChild(bigDate); bigBox.appendChild(bigWx); bigBox.appendChild(bigFc);
+            big.appendChild(bigBox);
             document.body.appendChild(big);
         }
-        clearInterval(bigTimer); bigTimer = null;
-        if (on) { bigTick(); bigTimer = setInterval(function () { if (!document.hidden) bigTick(); }, 15000); }
+        if (!big) return;
+        big.style.display = on ? "" : "none";
+        if (!on) { global.clearTimeout(bigTimer); bigTimer = null; return; }
+        var style = sys.pref("bigClockStyle"), align = sys.pref("bigClockAlign"), tone = sys.pref("bigClockTone"), op = sys.pref("bigClockOpacity");
+        big.className = "bigclock bc-" + (style === "stacked" || style === "analog" ? style : "digital") + " bc-" +
+                        (align === "left" || align === "center" ? align : "right") + " bc-tone-" + (tone === "light" || tone === "dark" ? tone : "auto");
+        big.style.setProperty("--bcs", String(BC_SIZE[sys.pref("bigClockSize")] || 1));
+        bigBox.style.opacity = String(typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1);
+        bigShown = {};
+        bigTick();
+        bigSchedule();
+        // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
+        var kept = read();
+        if (sys.pref("bigClockForecast") && sys.pref("weather") && place() && kept && typeof kept.max !== "number") load(true);
     }
-    if (sys.onPref) { sys.onPref("bigClock", bigApply); sys.onPref("clock24", bigTick); sys.onPref("weather", function () { setTimeout(bigTick, 1500); }); sys.onPref("weatherPlace", function () { setTimeout(bigTick, 2500); }); }
+    if (sys.onPref) {
+        BC_LOOK.concat(["bigClockDate", "bigClockWeather", "bigClockForecast", "clock24", "weather", "weatherPlace"]).forEach(function (k) {
+            sys.onPref(k, function () { setTimeout(bigApply, 0); });
+        });
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && big) { bigTick(); bigSchedule(); } });
     setTimeout(bigApply, 800);
-    setTimeout(bigTick, 4000);
 
     APL.weather = {
         pickCity: pickCity,
