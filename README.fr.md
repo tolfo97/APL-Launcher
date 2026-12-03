@@ -11,7 +11,7 @@ Créé par Knikt (Gero Corp.)
 
 **[▶ L'essayer dans le navigateur](https://knikt.github.io/APL-Launcher/)** : rien à installer, rien ne touche à ta TV.
 
-[Installer](#installer) · [Quelle TV ?](#quelle-tv-) · [Debloat](#debloat-intégré) · [Nouveautés](CHANGELOG.md) · [Aide](#aide) · [English](README.md)
+[Installer](#installer) · [Quelle TV ?](#quelle-tv-) · [Debloat](#debloat-intégré) · [Nouveautés](CHANGELOG.upstream.md) · [Aide](#aide) · [English](README.upstream.md)
 
 </div>
 
@@ -132,7 +132,7 @@ Rien n'est supprimé du système de la TV : tout est seulement coupé, et revien
 - **LG** : le Homebrew Channel montre les nouvelles versions (si tu l'as installé depuis son dépôt), sinon relance l'installateur.
 - **Android TV** : relance l'installateur, ou installe le nouveau `.apk`.
 
-Les nouveautés : [CHANGELOG.md](CHANGELOG.md).
+Les nouveautés : [CHANGELOG.upstream.md](CHANGELOG.upstream.md).
 
 ## APL TV
 
@@ -157,4 +157,4 @@ APL Launcher est gratuit, libre et fait par une seule personne sur son temps lib
 
 ## Licence
 
-APL Launcher est créé par Knikt (Gero Corp.). Code sous [licence MIT](LICENSE). APL Launcher est un projet indépendant, sans lien avec Apple, Samsung, LG, Google ou Amazon ; leurs marques et logos appartiennent à leurs propriétaires. Les crédits complets sont dans le [README en anglais](README.md#license-trademarks-and-credits).
+APL Launcher est créé par Knikt (Gero Corp.). Code sous [licence MIT](LICENSE). APL Launcher est un projet indépendant, sans lien avec Apple, Samsung, LG, Google ou Amazon ; leurs marques et logos appartiennent à leurs propriétaires. Les crédits complets sont dans le [README en anglais](README.upstream.md#license-trademarks-and-credits).
