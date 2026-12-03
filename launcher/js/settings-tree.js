@@ -79,7 +79,29 @@
             menu(APL.t("Appearance"), "sun", [
                 choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
                     APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
-                toggle(APL.t("Big Clock"), "bigClock", APL.t("The time in large digits, with the date and the weather, at the top right of the Home Screen.")),
+                /* The big clock (weather.js): as digits, hour over minutes or an analog face, with the date and the weather */
+                menu(APL.t("Big Clock"), "timer", [
+                    toggle(APL.t("Show the Big Clock"), "bigClock", APL.t("The time in large glass digits on the Home Screen, with the date and the weather.")),
+                    choice(APL.t("Style"), "bigClockStyle",
+                        [["digital", APL.t("Digital")], ["stacked", APL.t("Hour over Minutes")], ["analog", APL.t("Analog")]],
+                        APL.t("Digits side by side, the hour over the minutes, or a clock face with hands.")),
+                    choice(APL.t("Size"), "bigClockSize",
+                        [["small", APL.t("Small")], ["medium", APL.t("Medium")], ["large", APL.t("Large")], ["huge", APL.t("Extra Large")]],
+                        APL.t("The size of the clock and of what is under it.")),
+                    choice(APL.t("Alignment"), "bigClockAlign",
+                        [["left", APL.t("Align Left")], ["center", APL.t("Align Center")], ["right", APL.t("Align Right")]],
+                        APL.t("Where the clock sits at the top of the Home Screen.")),
+                    choice(APL.t("Opacity"), "bigClockOpacity",
+                        [[100, "100%"], [90, "90%"], [80, "80%"], [70, "70%"], [60, "60%"], [50, "50%"], [40, "40%"], [30, "30%"]],
+                        APL.t("How much of the picture shows through the clock.")),
+                    choice(APL.t("Color"), "bigClockTone",
+                        [["auto", APL.t("Automatic")], ["light", APL.t("Light")], ["dark", APL.t("Dark")]],
+                        APL.t("Light glass for dark pictures, dark glass for bright ones. Automatic follows the theme.")),
+                    toggle(APL.t("Date"), "bigClockDate", APL.t("The day of the week and the date under the time.")),
+                    toggle(APL.t("Weather"), "bigClockWeather",
+                        APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
+                    toggle(APL.t("Forecast"), "bigClockForecast", APL.t("The day's high and low, and the chance of rain, under the weather."))
+                ], APL.t("The time, the date and the weather in glass, on the Home Screen.")),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [

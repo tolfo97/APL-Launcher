@@ -1600,24 +1600,52 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .theme-light .wpick__row, .theme-light .wpick__qr { background: #e6e7ee; color: #1d1d1f; }
 .theme-light .wpick__row.is-focused { background: #1d1d1f; color: #fff; }
 
-/* Big clock (weather.js): the time, the date and the weather, top right of the Home Screen. The digits are the
-   glass, like tvOS 26's lock screen: a translucent sheet clipped to the letters, lit from the top, with a light
-   rim and a soft shadow. Gradients and a stroke only (no live blur): as cheap with visual effects off. */
-.bigclock { position: fixed; top: 120px; right: 64px; z-index: 8; text-align: right; color: #fff; pointer-events: none; transition: opacity 220ms ease; }
-.bigclock__time { font-size: 150px; line-height: 1; font-weight: 700; letter-spacing: -3px; color: transparent;
-    background: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.62) 48%, rgba(255,255,255,0.42) 100%);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-stroke: 1.5px rgba(255,255,255,0.55);
-    filter: drop-shadow(0 6px 20px rgba(0,0,0,0.22)); }
-.bigclock__date { margin-top: 6px; font-size: 32px; font-weight: 600; color: rgba(255,255,255,0.72); text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
+/* Big clock (weather.js, Settings > Appearance > Big Clock): the time, the date and the weather, in glass.
+   The digits are a translucent sheet clipped to the letters, lit from the top, with a thin rim: gradients and a
+   stroke only, no filter and no blur (the halo a drop-shadow left around the digits is gone). The user sets the
+   style (digits, hour over minutes, analog face), the size (--bcs), the side, the opacity and the tone. */
+.bigclock { position: fixed; top: 120px; z-index: 8; pointer-events: none; transition: opacity 220ms ease;
+    --bcs: 1;
+    --bc-a: rgba(255, 255, 255, 0.98); --bc-b: rgba(255, 255, 255, 0.82); --bc-line: rgba(255, 255, 255, 0.92);
+    --bc-txt: rgba(255, 255, 255, 0.94); --bc-txt2: rgba(255, 255, 255, 0.78); --bc-edge: rgba(0, 0, 0, 0.30); --bc-fill: rgba(255, 255, 255, 0.10); }
+.bigclock.bc-tone-dark, .theme-light .bigclock.bc-tone-auto {
+    --bc-a: rgba(24, 26, 32, 0.92); --bc-b: rgba(24, 26, 32, 0.68); --bc-line: rgba(24, 26, 32, 0.80);
+    --bc-txt: rgba(24, 26, 32, 0.90); --bc-txt2: rgba(24, 26, 32, 0.70); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(24, 26, 32, 0.07); }
+.bigclock.bc-right { right: 64px; }
+.bigclock.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
+.bigclock.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */
+.bigclock__box { display: flex; flex-direction: column; }
+.bc-right .bigclock__box { align-items: flex-end; text-align: right; }
+.bc-left .bigclock__box { align-items: flex-start; text-align: left; }
+.bc-center .bigclock__box { align-items: center; text-align: center; }
+
+.bigclock__time { font-size: calc(150px * var(--bcs)); line-height: 1; font-weight: 700; letter-spacing: calc(-3px * var(--bcs));
+    font-variant-numeric: tabular-nums; color: transparent;
+    background: linear-gradient(180deg, var(--bc-a) 0%, var(--bc-b) 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1px var(--bc-line); }
+.bigclock__ap { font-size: 0.24em; font-weight: 600; letter-spacing: 0; margin-left: 0.2em; }
+.bc-stacked .bigclock__time { font-size: calc(170px * var(--bcs)); line-height: 0.88; }
+.bc-stacked .bc-h, .bc-stacked .bc-m { display: block; }
+.bc-analog .bigclock__time { font-size: 0; line-height: 0; background: none; -webkit-text-stroke: 0; }
+.bigclock__face { display: block; width: calc(200px * var(--bcs)); height: calc(200px * var(--bcs)); }
+.bigclock__face .bc-rim { fill: var(--bc-fill); stroke: var(--bc-line); stroke-width: 3; }
+.bigclock__face line { stroke-linecap: round; }
+.bigclock__face .bc-ticks line { stroke: var(--bc-line); stroke-width: 3; }
+.bigclock__face .bc-hh { stroke: var(--bc-a); stroke-width: 8; }
+.bigclock__face .bc-mh { stroke: var(--bc-a); stroke-width: 5.5; }
+.bigclock__face .bc-dot { fill: var(--bc-a); }
+
+.bigclock__date { margin-top: calc(6px * var(--bcs)); font-size: calc(32px * var(--bcs)); font-weight: 600;
+    color: var(--bc-txt); text-shadow: 0 1px 2px var(--bc-edge); }
 .bigclock__date::first-letter { text-transform: uppercase; }
-.bigclock__wx { margin-top: 4px; font-size: 28px; font-weight: 500; color: rgba(255,255,255,0.6); text-shadow: 0 2px 14px rgba(0,0,0,0.45); }
-.bigclock__wx:empty { display: none; }
+.bc-analog .bigclock__date { margin-top: calc(16px * var(--bcs)); }
+.bigclock__wx { display: flex; align-items: center; gap: calc(10px * var(--bcs)); margin-top: calc(6px * var(--bcs));
+    font-size: calc(30px * var(--bcs)); font-weight: 600; color: var(--bc-txt2); text-shadow: 0 1px 2px var(--bc-edge); }
+.bigclock__wx svg { flex: none; width: calc(34px * var(--bcs)); height: calc(34px * var(--bcs)); }
+.bigclock__fc { margin-top: calc(2px * var(--bcs)); font-size: calc(24px * var(--bcs)); font-weight: 500;
+    color: var(--bc-txt2); text-shadow: 0 1px 2px var(--bc-edge); }
+.bigclock__date:empty, .bigclock__wx:empty, .bigclock__fc:empty { display: none; }
+
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
 .mode-grid .bigclock, .has-wdg .bigclock, .has-cc .bigclock, .has-sources .bigclock, .has-search .bigclock,
 .has-settings .bigclock, .has-profiles .bigclock, .mode-full .bigclock { opacity: 0; }
-.theme-light .bigclock__time { background: linear-gradient(180deg, rgba(28,28,30,0.62) 0%, rgba(28,28,30,0.34) 50%, rgba(28,28,30,0.2) 100%);
-    -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1.5px rgba(255,255,255,0.7); filter: drop-shadow(0 6px 16px rgba(255,255,255,0.5)); }
-.theme-light .bigclock__date { color: rgba(28,28,30,0.7); text-shadow: 0 2px 12px rgba(255,255,255,0.6); }
-.theme-light .bigclock__wx { color: rgba(28,28,30,0.55); text-shadow: 0 2px 12px rgba(255,255,255,0.6); }
-.ts-1 .bigclock__date { font-size: 36px; } .ts-2 .bigclock__date { font-size: 40px; }
