@@ -637,7 +637,7 @@ window.APL_LANG_PT = {
     "Where the clock sits at the top of the Home Screen.": "Onde o relógio fica no alto da tela inicial.",
     "Opacity": "Opacidade",
     "How much of the picture shows through the clock.": "Quanto da imagem aparece através do relógio.",
-    "Light glass for dark pictures, dark glass for bright ones. Automatic follows the theme.": "Vidro claro para imagens escuras, escuro para imagens claras. Automático segue o tema.",
+    "Light glass for dark pictures, dark glass for bright ones. Automatic chooses by the picture behind the clock.": "Vidro claro para imagens escuras, escuro para imagens claras. O Automático escolhe pela imagem atrás do relógio.",
     "Date": "Data",
     "The day of the week and the date under the time.": "O dia da semana e a data embaixo da hora.",
     "The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.": "A temperatura, o céu e a cidade. Precisa do clima ligado, com uma cidade, em Aparência › Clima.",

@@ -232,7 +232,7 @@
        The time as digits, as hour over minutes, or as an analog face, then the date and the weather, in glass, where
        and as large as chosen. Only text and one small SVG, drawn again once a minute, on the minute: no filters, no
        blur, nothing that costs the screen anything between two minutes. */
-    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {};
+    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {}, bigDark = false, bigKnown = false, bigWatching = false;
     var BC_SIZE = { small: 0.7, medium: 1, large: 1.3, huge: 1.6 };
     var BC_LOOK = ["bigClock", "bigClockStyle", "bigClockSize", "bigClockAlign", "bigClockOpacity", "bigClockTone"];
 
@@ -300,6 +300,31 @@
         if (bigShown.fc !== fc) { bigShown.fc = fc; bigFc.textContent = fc; }
     }
 
+    /* Color > Automatic: light glass digits over a dark picture, dark ones over a bright one. The glass module keeps
+       a grid of the luminances of the picture on the wall (glass.js, brightness); the digits are tested where they
+       sit. The switch has a margin (to dark above 0.25, back to light under 0.19, in linear luminance: white and
+       black digits read the same near 0.22) so a picture at the edge does not flip the clock at every rotation.
+       When the picture cannot be read (a host with no CORS header, a generated card) the theme decides, as before. */
+    function bigRect() {
+        var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+        [bigTime, bigDate, bigWx, bigFc].forEach(function (n) {
+            if (!n || !n.offsetWidth || !n.offsetHeight) return;
+            var o = APL.glass.offset(n);
+            x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h);
+        });
+        return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+    }
+    function bigAuto() {
+        if (!big || !sys.pref("bigClock") || sys.pref("bigClockTone") !== "auto" || !APL.glass || !APL.glass.brightness) return;
+        var y = -1, r = bigRect();
+        if (r) y = APL.glass.brightness(r);
+        var known = y >= 0, dark = known && (bigDark ? y > 0.19 : y > 0.25);
+        if (known === bigKnown && dark === bigDark) return;
+        bigKnown = known; bigDark = dark;
+        big.classList.toggle("is-known", known);
+        big.classList.toggle("is-dark", dark);
+    }
+
     /* the next draw, on the next minute (and again when the screen comes back to the launcher) */
     function bigSchedule() {
         global.clearTimeout(bigTimer);
@@ -326,13 +351,17 @@
         big.style.display = on ? "" : "none";
         if (!on) { global.clearTimeout(bigTimer); bigTimer = null; return; }
         var style = sys.pref("bigClockStyle"), align = sys.pref("bigClockAlign"), tone = sys.pref("bigClockTone"), op = sys.pref("bigClockOpacity");
+        tone = tone === "light" || tone === "dark" ? tone : "auto";
         big.className = "bigclock bc-" + (style === "stacked" || style === "analog" ? style : "digital") + " bc-" +
-                        (align === "left" || align === "center" ? align : "right") + " bc-tone-" + (tone === "light" || tone === "dark" ? tone : "auto");
+                        (align === "left" || align === "center" ? align : "right") + " bc-tone-" + tone +
+                        (tone === "auto" && bigKnown ? " is-known" : "") + (tone === "auto" && bigDark ? " is-dark" : "");
         big.style.setProperty("--bcs", String(BC_SIZE[sys.pref("bigClockSize")] || 1));
         bigBox.style.opacity = String(typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1);
         bigShown = {};
         bigTick();
         bigSchedule();
+        if (!bigWatching && APL.glass && APL.glass.watch) { bigWatching = true; APL.glass.watch(function () { bigAuto(); }); }
+        bigAuto();
         // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
         var kept = read();
         if (sys.pref("bigClockForecast") && sys.pref("weather") && place() && kept && typeof kept.max !== "number") load(true);

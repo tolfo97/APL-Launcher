@@ -96,7 +96,7 @@
                         APL.t("How much of the picture shows through the clock.")),
                     choice(APL.t("Color"), "bigClockTone",
                         [["auto", APL.t("Automatic")], ["light", APL.t("Light")], ["dark", APL.t("Dark")]],
-                        APL.t("Light glass for dark pictures, dark glass for bright ones. Automatic follows the theme.")),
+                        APL.t("Light glass for dark pictures, dark glass for bright ones. Automatic chooses by the picture behind the clock.")),
                     toggle(APL.t("Date"), "bigClockDate", APL.t("The day of the week and the date under the time.")),
                     toggle(APL.t("Weather"), "bigClockWeather",
                         APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),

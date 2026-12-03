@@ -259,6 +259,22 @@
         }
         return n ? { mean: sum / n, hi: hi, lo: lo } : null;
     }
+    /* How bright the backdrop is behind a rectangle of the stage, 0 (black) to 1 (white), or -1 when it is not known
+       (no picture, or one that cannot be read back). For the big clock (weather.js), which turns its glass digits dark
+       over a bright picture. The grid is the middle 80 % of the picture stretched over the stage (see draw), so a
+       point of the stage is looked up at ((x - 192) / 0.8, (y - 108) / 0.8). Half the mean, as for the pills, but
+       a third of it from the brightest cell: a bright spot under the digits counts. */
+    function brightness(r) {
+        var g = baked ? lums[baked] : null;
+        if (!g || !r) return -1;
+        /* what lies outside the sample (the outer tenth of the picture, all around) takes the edge cell */
+        var x0 = Math.min(1919, Math.max(0, (r.x - 192) / 0.8)), x1 = Math.min(1919, Math.max(0, (r.x + r.w - 192) / 0.8));
+        var y0 = Math.min(1079, Math.max(0, (r.y - 108) / 0.8)), y1 = Math.min(1079, Math.max(0, (r.y + r.h - 108) / 0.8));
+        var s = under(g, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+        return s ? 0.7 * s.mean + 0.3 * s.hi : -1;
+    }
+    var watchers = [];
+    function watch(fn) { if (typeof fn === "function") watchers.push(fn); }
     function tint(layer, el, r) {
         var t = TUNE[kindOf(el)], g = lums[baked], s = g ? under(g, r) : null;
         var light = !t.dark && body.classList.contains("theme-light");
@@ -546,6 +562,7 @@
 
     function notify() {
         if (typeof api.onChange === "function") api.onChange(baked);
+        for (var i = 0; i < watchers.length; i++) { try { watchers[i](baked); } catch (e) {} }
     }
 
     function forget() {
@@ -821,6 +838,8 @@
 
     var api = {
         src: function () { return baked; },
+        brightness: brightness,
+        watch: watch,
         lens: lens,
         offset: offset,
         paint: paint,

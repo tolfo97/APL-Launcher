@@ -59,7 +59,7 @@
         bigClockSize: "medium",     //   "small" | "medium" | "large" | "huge"
         bigClockAlign: "right",     //   "left" | "center" | "right"
         bigClockOpacity: 100,       //   30 to 100, in tens
-        bigClockTone: "auto",       //   "auto" (the theme) | "light" | "dark"
+        bigClockTone: "auto",       //   "auto" (by the picture behind it, else the theme) | "light" | "dark"
         bigClockDate: true,
         bigClockWeather: true,      //   the temperature, the sky and the city, when Weather is on with a city
         bigClockForecast: false,    //   the day's high and low, and the chance of rain
