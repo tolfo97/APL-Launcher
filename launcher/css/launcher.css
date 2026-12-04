@@ -1641,15 +1641,14 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock__face .bc-mh { stroke: var(--bc-a); stroke-width: 5.5; }
 .bigclock__face .bc-dot { fill: var(--bc-a); }
 
-.bigclock__date { margin-top: calc(6px * var(--bcs)); font-size: calc(32px * var(--bcs)); font-weight: 600;
-    color: var(--bc-txt); text-shadow: 0 1px 2px var(--bc-edge); }
+.bigclock__date, .bigclock__wx, .bigclock__fc { color: var(--bc-txt2); text-shadow: 0 1px 2px var(--bc-edge); }
+.bigclock__date { margin-top: calc(6px * var(--bcs)); font-size: calc(32px * var(--bcs)); font-weight: 600; color: var(--bc-txt); }
 .bigclock__date::first-letter { text-transform: uppercase; }
 .bc-analog .bigclock__date { margin-top: calc(16px * var(--bcs)); }
 .bigclock__wx { display: flex; align-items: center; gap: calc(10px * var(--bcs)); margin-top: calc(6px * var(--bcs));
-    font-size: calc(30px * var(--bcs)); font-weight: 600; color: var(--bc-txt2); text-shadow: 0 1px 2px var(--bc-edge); }
+    font-size: calc(30px * var(--bcs)); font-weight: 600; }
 .bigclock__wx svg { flex: none; width: calc(34px * var(--bcs)); height: calc(34px * var(--bcs)); }
-.bigclock__fc { margin-top: calc(2px * var(--bcs)); font-size: calc(24px * var(--bcs)); font-weight: 500;
-    color: var(--bc-txt2); text-shadow: 0 1px 2px var(--bc-edge); }
+.bigclock__fc { margin-top: calc(2px * var(--bcs)); font-size: calc(24px * var(--bcs)); font-weight: 500; }
 .bigclock__date:empty, .bigclock__wx:empty, .bigclock__fc:empty { display: none; }
 
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }

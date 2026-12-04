@@ -232,9 +232,8 @@
        The time as digits, as hour over minutes, or as an analog face, then the date and the weather, in glass, where
        and as large as chosen. Only text and one small SVG, drawn again once a minute, on the minute: no filters, no
        blur, nothing that costs the screen anything between two minutes. */
-    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {}, bigDark = false, bigKnown = false, bigWatching = false;
+    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {}, bigDark = false, bigKnown = false;
     var BC_SIZE = { small: 0.7, medium: 1, large: 1.3, huge: 1.6 };
-    var BC_LOOK = ["bigClock", "bigClockStyle", "bigClockSize", "bigClockAlign", "bigClockOpacity", "bigClockTone"];
 
     function two(n) { return (n < 10 ? "0" : "") + n; }
     function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
@@ -360,14 +359,15 @@
         bigShown = {};
         bigTick();
         bigSchedule();
-        if (!bigWatching && APL.glass && APL.glass.watch) { bigWatching = true; APL.glass.watch(function () { bigAuto(); }); }
+        if (APL.glass && !APL.glass.onChange) APL.glass.onChange = bigAuto;     // glass.js calls it when the picture changes
         bigAuto();
         // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
         var kept = read();
         if (sys.pref("bigClockForecast") && sys.pref("weather") && place() && kept && typeof kept.max !== "number") load(true);
     }
     if (sys.onPref) {
-        BC_LOOK.concat(["bigClockDate", "bigClockWeather", "bigClockForecast", "clock24", "weather", "weatherPlace"]).forEach(function (k) {
+        ["bigClock", "bigClockStyle", "bigClockSize", "bigClockAlign", "bigClockOpacity", "bigClockTone",
+         "bigClockDate", "bigClockWeather", "bigClockForecast", "clock24", "weather", "weatherPlace"].forEach(function (k) {
             sys.onPref(k, function () { setTimeout(bigApply, 0); });
         });
     }

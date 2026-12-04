@@ -131,9 +131,9 @@
                 if (py < minY) minY = py;
                 if (py > maxY) maxY = py;
                 count++;
-                var p = { r: d[i], g: d[i + 1], b: d[i + 2] }, q = toHsl(p);
-                sum += lum(p);
-                if (lum(p) > 200) bright++;
+                var p = { r: d[i], g: d[i + 1], b: d[i + 2] }, q = toHsl(p), y = lum(p);
+                sum += y;
+                if (y > 200) bright++;
                 if (q.s > 28 && q.l > 14 && q.l < 88) {
                     var k = Math.floor(q.h / 24), b = buckets[k] || (buckets[k] = { n: 0, h: 0, s: 0, l: 0 });
                     b.n++; b.h += q.h; b.s += q.s; b.l += q.l;
