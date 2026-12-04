@@ -11,14 +11,17 @@
    and nothing is drawn per frame.
 
      src()      the frozen backdrop in use ("" when there is none)
+     brightness(rect)  how bright the picture is under a stage rectangle
+                (0 to 1, -1 when it cannot be read): the big clock's color
      lens(x,y)  the background-position for a stage point
      offset(el) stage rectangle of an element, ignoring transforms
      paint()    re-slice every surface now
      refresh()  re-read the artwork, then paint (debounced)
      setSource(url)  force an artwork (a page that is not the Home
                      Screen, e.g. a fixed backdrop); release() undoes it.
-     onChange(fn)    called with the new backdrop ("" when there is
-                     none), for a sheet that shows it full-frame.
+     onChange        one function (assigned, not called) run with the new
+                     backdrop ("" when there is none): the big clock's
+                     color, or a sheet that shows it full-frame.
 
    Everything is behind body.glass, added here, so the skin can be
    switched off and the old translucent fills come straight back.
@@ -273,8 +276,6 @@
         var s = under(g, { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
         return s ? 0.7 * s.mean + 0.3 * s.hi : -1;
     }
-    var watchers = [];
-    function watch(fn) { if (typeof fn === "function") watchers.push(fn); }
     function tint(layer, el, r) {
         var t = TUNE[kindOf(el)], g = lums[baked], s = g ? under(g, r) : null;
         var light = !t.dark && body.classList.contains("theme-light");
@@ -561,8 +562,7 @@
     }
 
     function notify() {
-        if (typeof api.onChange === "function") api.onChange(baked);
-        for (var i = 0; i < watchers.length; i++) { try { watchers[i](baked); } catch (e) {} }
+        if (typeof api.onChange === "function") { try { api.onChange(baked); } catch (e) {} }
     }
 
     function forget() {
@@ -839,7 +839,6 @@
     var api = {
         src: function () { return baked; },
         brightness: brightness,
-        watch: watch,
         lens: lens,
         offset: offset,
         paint: paint,

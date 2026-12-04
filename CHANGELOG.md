@@ -7,6 +7,11 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.26 · 04/12/2026
+
+- **Limpeza do código, sem mudar o que a TV mostra.** No Smart Hub, a consulta ao banco da Samsung que lista os cartões de um app estava escrita duas vezes (Top Shelf e Diagnóstico), e a consulta que lista os apps também: agora cada uma existe uma vez só. O teste das capas maiores do Spotify passou a usar a mesma medição de imagens das demais. O relógio grande avisa o vidro por um único gancho (`onChange`), e o CSS do texto dele (data, clima e previsão) ficou agrupado.
+- Saiu o que ninguém mais chamava: um caminho do `fitSmall` que media a imagem depois de carregada (a medição já é feita antes de mostrar, desde a 1.99.15), um marcador do editor de canais e 15 textos de tradução de telas que não existem mais.
+
 ## 1.99.25 · 03/12/2026
 
 - **Relógio grande: a cor Automática acompanha a imagem.** O launcher mede o brilho da imagem atrás da hora, da data e do clima: sobre imagens claras o vidro escurece, sobre imagens escuras fica claro. Há uma margem entre os dois estados, para o relógio não ficar trocando de cor numa imagem no limite, e a troca é um fade curto. Se a imagem não puder ser lida (alguns servidores não deixam), vale o tema, como antes. *Ajustes › Aparência › Relógio grande › Cor* continua tendo Claro e Escuro para forçar.

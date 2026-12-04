@@ -41,8 +41,6 @@
             while ((m = re.exec(text))) { if (!K[m[1]]) K[m[1]] = m[2]; }
         } catch (e) {}
     })();
-    /* Keys pasted on the screen (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
-       in the app, and first over the ones the installer wrote. */
     /* Every service that needs a key. To add one: a line here and the key is typed, saved and read like the others;
        "url" is where its key is obtained, shown as a QR code in the keys window; "check" gives a URL that
        answers 400/401/403 to a wrong key, so the key is tried before it is kept. */
@@ -54,6 +52,8 @@
         { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/",
           check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + k; } }
     ];
+    /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
+       in the app, and first over the ones the installer wrote. */
     var KEY_STORE = "apl.keys", KEY_NAMES = PROVIDERS.map(function (p) { return p.id; });
     function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
     var PKG_KEYS = {};                      // the keys the installer wrote, before the typed ones take over
@@ -755,12 +755,21 @@
             return out ? JSON.parse(out) : [];
         });
     }
+    /* The apps that have tiles (and how many), and the tiles of one app in the order Samsung shows them. */
+    function hubApps() {
+        return hubSql("select a.app_pkg_name pkg, count(*) n" + HUB_JOIN + " where t.image_url like 'http%' group by a.app_pkg_name");
+    }
+    function hubTiles(pkg, limit) {
+        return hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
+                      " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%'" +
+                      " order by s.position, s._id, t.position, t._id limit " + limit);
+    }
     /* Which apps have tiles: read once, then every 10 minutes. */
     var hubRetry = null;
     function refreshHub() {
         if (APL.sys.PREVIEW || Date.now() - hubAt < HUB_TTL) return;
         hubAt = Date.now();
-        hubSql("select distinct a.app_pkg_name pkg" + HUB_JOIN + " where t.image_url like 'http%'").then(function (rows) {
+        hubApps().then(function (rows) {
             var before = JSON.stringify(hubPackages);
             hubPackages = {};
             rows.forEach(function (r) { hubPackages[r.pkg] = true; });
@@ -790,28 +799,14 @@
         return url.replace(/width=[0-9]+/, "width=" + w).replace(/height=[0-9]+/, "height=" + h)
                   .replace(/%2Fthumb%2F[0-9]+/, "%2Fart");
     }
-    /* Spotify names the size in the image id: a larger sibling is tried and kept only if it loads. */
+    /* Spotify names the size in the image id: the larger sibling is tried and kept only if it loads. */
+    var SCDN_UP = { "ab6761610000e5eb": "ab6761610000517f", "ab67706f00000002": "ab67706f00000003", "ab67706c0000da84": "ab67706c0000bebb" };
     function scdnBigger(url) {
         var m = /^(https:[/][/]i[.]scdn[.]co[/]image[/])(ab6761610000e5eb|ab67706f00000002|ab67706c0000da84)(.+)$/.exec(url || "");
-        if (!m) return [];
-        return m[2] === "ab6761610000e5eb" ? [m[1] + "ab6761610000517f" + m[3]]
-             : m[2] === "ab67706f00000002" ? [m[1] + "ab67706f00000003" + m[3]] : [m[1] + "ab67706c0000bebb" + m[3]];
-    }
-    function probe(list, fallback) {
-        if (!list.length || !global.Image) return Promise.resolve(fallback);
-        return new Promise(function (ok) {
-            var img = new global.Image(), done = false;
-            function end(v) { if (done) return; done = true; img.onload = img.onerror = null; ok(v); }
-            img.onload = function () { end(img.naturalWidth >= 500 ? list[0] : fallback); };
-            img.onerror = function () { end(fallback); };
-            setTimeout(function () { end(fallback); }, 4000);
-            img.src = list[0];
-        });
+        return m ? m[1] + SCDN_UP[m[2]] + m[3] : null;
     }
     function smartHub(pkg) {
-        return hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
-                      " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%'" +
-                      " order by s.position, s._id, t.position, t._id limit 8").then(function (rows) {
+        return hubTiles(pkg, 8).then(function (rows) {
             return rows.map(function (r) {
                 return { hub: true, bg: hubArt(r.url, 1920, 1080), bgSmall: hubArt(r.url, 480, 270), logo: null, link: r.link || null,
                          title: r.title || "", sub: hubSection(r.section),
@@ -821,8 +816,8 @@
             });
         }).then(function (items) {
             return Promise.all(items.map(function (it) {
-                var big = scdnBigger(it._raw);
-                return big.length ? probe(big, it.bg).then(function (u) { it.bg = u; return it; }) : it;
+                var up = scdnBigger(it._raw);
+                return up ? loadSize(up, 4000).then(function (w) { if (w >= 500) it.bg = up; return it; }) : it;
             }));
         }).then(function (items) {
             // Streaming apps publish small pictures: the title's own backdrop and logo from TMDB, when a key exists
@@ -849,14 +844,15 @@
             return Promise.all(items.map(measureArt));
         });
     }
-    function loadSize(url) {
+    /* The width a picture loads at: 0 if it fails (or cannot be tried), -1 if it takes longer than ms (6 s by default). */
+    function loadSize(url, ms) {
         return new Promise(function (ok) {
             if (!global.Image || !url) return ok(0);
             var img = new global.Image(), done = false;
             function end(w) { if (done) return; done = true; img.onload = img.onerror = null; ok(w); }
             img.onload = function () { end(img.naturalWidth || 0); };
             img.onerror = function () { end(0); };
-            setTimeout(function () { end(-1); }, 6000);       // slow: kept as it is
+            setTimeout(function () { end(-1); }, ms || 6000);
             img.src = url;
         });
     }
@@ -1283,7 +1279,7 @@
         APL.pushNav(kNav);
         kShowList();
     }
-    /* ---------- Smart Hub diagnostics (Settings > Apps > Online Services) ----------
+    /* ---------- Smart Hub diagnostics (Settings > Appearance > Top Shelf > Online Services) ----------
        What each app publishes for Samsung's home: title, subtitle, section, picture and link, so a card that
        does not find its art can be fixed. Tokens in the addresses are hidden. */
     var dRoot = null, dBox = null, dTitle, dList, dNav = null, dOpen = false, dPkgs = [], dView = "list";
@@ -1295,7 +1291,7 @@
     function dShowList() {
         dView = "list"; dTitle.textContent = APL.t("Smart Hub Diagnostics"); dList.innerHTML = "";
         var rows = [];
-        hubSql("select distinct a.app_pkg_name pkg, count(*) n" + HUB_JOIN + " where t.image_url like 'http%' group by a.app_pkg_name").then(function (r) {
+        hubApps().then(function (r) {
             dPkgs = r;
             if (!r.length) { dRow(APL.t("Nothing published yet.")); dNav.setTiles([dRow(APL.t("Back"))]); dNav.focus(0); return; }
             r.forEach(function (x) { rows.push(dRow(x.pkg, x.n + " ")); });
@@ -1304,8 +1300,7 @@
     }
     function dShowApp(pkg) {
         dView = "app"; dTitle.textContent = pkg; dList.innerHTML = "";
-        hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
-               " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%' order by s.position, s._id, t.position, t._id limit 3").then(function (r) {
+        hubTiles(pkg, 3).then(function (r) {
             var rows = [];
             r.forEach(function (x) {
                 var row = kRow((x.title || "?") + " · " + (x.sub || "-"), x.section + " | " + dClean(x.url) + " | " + dClean(x.link));
@@ -1330,12 +1325,12 @@
         }
         dOpen = true; dRoot.classList.add("is-open"); APL.pushNav(dNav); dShowList();
     }
-    /* ---------- YouTube channels (Settings > Appearance > Top Shelf > YouTube: My Channels) ----------
+    /* ---------- YouTube channels (Settings > Appearance > Top Shelf > YouTube Channels) ----------
        The @handles whose newest videos TizenTube's Top Shelf shows: add one, OK on one removes it. */
-    var cRoot = null, cTitle, cList, cField, cNav = null, cOpen = false, cMode = "list", cRows = [];
+    var cRoot = null, cTitle, cList, cField, cNav = null, cOpen = false, cRows = [];
     function cHandles() { return (APL.sys.pref("ytChannels") || []).slice(); }
     function cShow() {
-        cMode = "list"; cField.blur(); cField.style.display = "none"; cList.style.display = "";
+        cField.blur(); cField.style.display = "none"; cList.style.display = "";
         cTitle.textContent = APL.t("YouTube Channels");
         cList.innerHTML = ""; cRows = [];
         var add = kRow(APL.t("Add a Channel"), APL.t("Type its @handle, as on its YouTube page."));
@@ -1346,7 +1341,7 @@
         cNav.setTiles(cRows); cNav.focus(0);
     }
     function cAdd() {
-        cMode = "add"; cList.style.display = "none"; cField.style.display = ""; cField.value = "";
+        cList.style.display = "none"; cField.style.display = ""; cField.value = "";
         cTitle.textContent = APL.t("Add a Channel");
         cNav.setTiles([]); cField.focus();
     }
@@ -1381,7 +1376,7 @@
         }
         cOpen = true; cRoot.classList.add("is-open"); APL.pushNav(cNav); cShow();
     }
-    APL.liveKeys = { open: openKeys, status: kStatus, hubDiag: openHubDiag, channels: openChannels };
+    APL.liveKeys = { open: openKeys, hubDiag: openHubDiag, channels: openChannels };
 
     /* Search (search.js): films and series by name, or what is trending; and where one streams in this country. */
     function titleRow(r) {
