@@ -211,6 +211,11 @@
             cardEl.innerHTML = APL.icon(node.icon || "gear", 250, 1.3);
         }
         cardEl.classList.toggle("is-app", levels.length === 1);
+        // The menu of a clock (weather.js): the card is the clock itself, drawn with the settings
+        var clockCard = !!(node.preview && APL.weather && APL.weather.preview);
+        cardEl.classList.toggle("is-clock", clockCard);
+        if (clockCard) APL.weather.preview(cardEl, node.preview, null);
+        else cardEl.classList.remove("is-light");
         listEl.innerHTML = "";
         listY = 0;
         listEl.style.transform = "translateY(0)";
@@ -273,7 +278,11 @@
        (Link to Vetro and its reason, a long model name) also shows the whole value there: the column
        stops at 380 px, and "Bridge: Vetro refused (450 ms, …" hid the reason (Reddit, S95C). */
     function describe(row) {
-        var item = row._item, slot = row.querySelector(".srow__value");
+        var item = row._item, slot = row.querySelector(".srow__value"), pre = cur().node.preview;
+        // On a clock's card, the option under the cursor shows what it would do
+        if (pre && APL.weather && APL.weather.preview) {
+            APL.weather.preview(cardEl, pre, item.type === "option" && item.key ? APL.weather.previewOver(pre, item.key, item.v) : null);
+        }
         descEl.textContent = item.desc || "";
         if (item.type !== "info" || !slot || slot.scrollWidth <= slot.clientWidth + 1) return;
         var full = el("span", "settings__full");
@@ -303,7 +312,7 @@
                     if (o[0] === sel) selIndex = k;
                     return { type: "option", label: o[1], v: o[0], key: item.key, apply: item.apply, selected: o[0] === sel, desc: item.desc };
                 });
-                levels.push({ node: { label: item.label, icon: L.node.icon, children: opts }, index: selIndex });
+                levels.push({ node: { label: item.label, icon: L.node.icon, preview: L.node.preview, children: opts }, index: selIndex });
                 render("fwd");
                 break;
             case "option":

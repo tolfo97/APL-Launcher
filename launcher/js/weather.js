@@ -61,7 +61,7 @@
         }
         /* The clock pill grew or shrank: its glass is cut again for its new width */
         if (pill.style.display + pill.innerHTML !== was && APL.glass && APL.glass.paint) global.setTimeout(function () { APL.glass.paint(); }, 0);
-        bigTick();
+        tickClocks();
     }
 
     function getJson(url) {
@@ -228,156 +228,301 @@
         APL.popNav(nav);
     }
 
-    /* ---------- the big clock (Settings > Appearance > Big Clock) ----------
-       The time as digits, as hour over minutes, or as an analog face, then the date and the weather, in glass, where
-       and as large as chosen. Only text and one small SVG, drawn again once a minute, on the minute: no filters, no
-       blur, nothing that costs the screen anything between two minutes. */
-    var big = null, bigBox, bigTime, bigDate, bigWx, bigFc, bigTimer = null, bigShown = {}, bigDark = false, bigKnown = false;
-    var BC_SIZE = { small: 0.7, medium: 1, large: 1.3, huge: 1.6 };
+    /* ---------- the clocks (Settings > Appearance > Big Clock, Settings > Screen Saver > Clock) ----------
+       The time as digits (on one line, the hour over the minutes, or staggered on a diagonal) or as an analog face, then
+       the date and the weather, in glass, where and as large as chosen. Only text and one small SVG, drawn again once a
+       minute, on the minute: no filters, no blur, nothing that costs the screen anything between two minutes.
+       The Home Screen has one ("bigClock…" settings), the screen saver another ("saverClock…"), and the card of Settings
+       draws a third that shows the look of the row under the cursor (preview). */
+    var BC_SIZE = { tiny: 0.3, small: 0.7, medium: 1, large: 1.3, huge: 1.6, giant: 2.3 };
+    var BC_TONES = ["auto", "light", "dark", "cyan", "green", "yellow", "orange", "pink", "violet"];
+    var BC_FACES = ["ticks", "dots", "numbers", "roman", "plain"];
+    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "Opacity", "Tone", "Date", "Weather", "Forecast"];
+    var BC_PREVIEW = 0.62;      // the clock in the card of Settings, against its real size
+    /* The themes: a whole look in one choice. Each one sets these settings of a clock (after its prefix: "bigClock" + "Style"…). */
+    var BC_THEMES = [
+        ["glass", { Style: "digital", Orient: "horizontal", Font: "bold", Detail: "none" }],
+        ["frame", { Style: "digital", Orient: "vertical", Font: "thin", Detail: "frame" }],
+        ["underline", { Style: "digital", Orient: "horizontal", Font: "bold", Detail: "underline" }],
+        ["lines", { Style: "digital", Orient: "horizontal", Font: "thin", Detail: "lines" }],
+        ["outline", { Style: "digital", Orient: "diagonal", Font: "outline", Detail: "none" }],
+        ["classic", { Style: "analog", Face: "ticks", Detail: "none" }],
+        ["dots", { Style: "analog", Face: "dots", Detail: "none" }],
+        ["numbers", { Style: "analog", Face: "numbers", Detail: "none" }],
+        ["roman", { Style: "analog", Face: "roman", Detail: "none" }],
+        ["plain", { Style: "analog", Face: "plain", Detail: "none" }]
+    ];
+    var ROMAN = { 0: "XII", 3: "III", 6: "VI", 9: "IX" };            // only the quarters: eight small numerals cannot be read from the sofa
 
     function two(n) { return (n < 10 ? "0" : "") + n; }
     function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
+    function pick(v, list, dflt) { return list.indexOf(v) === -1 ? dflt : v; }
+    function pt(r, deg) { var a = deg * Math.PI / 180; return [(100 + r * Math.sin(a)).toFixed(1), (100 - r * Math.cos(a)).toFixed(1)]; }
 
-    /* the face: twelve marks, an hour hand and a minute hand, turned to the time (no seconds: it moves once a minute) */
-    function faceSvg(h, m) {
-        var ticks = "", k, a, r1;
-        for (k = 0; k < 12; k++) {
-            a = k * Math.PI / 6;
-            r1 = k % 3 === 0 ? 78 : 85;
-            ticks += '<line x1="' + (100 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (100 - r1 * Math.cos(a)).toFixed(1) +
-                     '" x2="' + (100 + 92 * Math.sin(a)).toFixed(1) + '" y2="' + (100 - 92 * Math.cos(a)).toFixed(1) + '"/>';
+    /* The settings a theme gives a clock, as { "bigClockFont": "thin", … }, or null */
+    function themeBundle(pre, id) {
+        var out = null;
+        BC_THEMES.forEach(function (t) {
+            if (t[0] !== id) return;
+            out = {};
+            Object.keys(t[1]).forEach(function (k) { out[pre + k] = t[1][k]; });
+        });
+        return out;
+    }
+    function setTheme(pre, id) {
+        var b = themeBundle(pre, id);
+        if (!b) return;
+        Object.keys(b).forEach(function (k) { sys.setPref(k, b[k]); });
+        sys.setPref(pre + "Theme", id);
+    }
+    /* What a row of Settings would change, for the preview: the theme's settings, or that one setting */
+    function previewOver(pre, key, v) {
+        if (key === pre + "Theme") return themeBundle(pre, v);
+        var o = {};
+        o[key] = v;
+        return o;
+    }
+
+    /* the face: its marks, an hour hand and a minute hand, turned to the time (no seconds: it moves once a minute) */
+    function faceSvg(h, m, face) {
+        var marks = "", k, p, q, words = face === "numbers" || face === "roman";
+        if (face === "dots") {
+            for (k = 0; k < 60; k++) { p = pt(90, k * 6); marks += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (k % 5 ? 1.7 : 3.6) + '"/>'; }
+        } else {
+            for (k = 0; k < 12; k++) {
+                if (face === "numbers") {
+                    if (k % 2) { p = pt(88, k * 30); marks += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="2.6"/>'; }
+                    else { p = pt(74, k * 30); marks += '<text x="' + p[0] + '" y="' + p[1] + '">' + (k || 12) + '</text>'; }
+                } else if (face === "roman" && k % 3 === 0) {
+                    p = pt(72, k * 30);
+                    marks += '<text class="bc-rm" x="' + p[0] + '" y="' + p[1] + '">' + ROMAN[k] + '</text>';
+                } else if (face !== "plain") {
+                    p = pt(k % 3 === 0 ? 78 : 85, k * 30); q = pt(92, k * 30);
+                    marks += '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '"/>';
+                }
+            }
         }
         return '<svg class="bigclock__face" viewBox="0 0 200 200" aria-hidden="true"><circle class="bc-rim" cx="100" cy="100" r="97"/>' +
-               '<g class="bc-ticks">' + ticks + '</g>' +
-               '<line class="bc-hh" x1="100" y1="100" x2="100" y2="56" transform="rotate(' + ((h % 12) * 30 + m * 0.5) + ' 100 100)"/>' +
-               '<line class="bc-mh" x1="100" y1="100" x2="100" y2="28" transform="rotate(' + (m * 6) + ' 100 100)"/>' +
+               '<g class="bc-marks">' + marks + '</g>' +
+               '<line class="bc-hh" x1="100" y1="100" x2="100" y2="' + (words ? 60 : 56) + '" transform="rotate(' + ((h % 12) * 30 + m * 0.5) + ' 100 100)"/>' +
+               '<line class="bc-mh" x1="100" y1="100" x2="100" y2="' + (words ? 44 : 28) + '" transform="rotate(' + (m * 6) + ' 100 100)"/>' +
                '<circle class="bc-dot" cx="100" cy="100" r="6"/></svg>';
     }
 
-    /* what the weather widget has to say, or null: on, a city chosen, an answer that is that city's */
-    function bigWeather() {
-        if (!sys.pref("bigClockWeather") || !sys.pref("weather")) return null;
-        var p = place(), w = read();
-        return p && w && w.key === keyOf(p) && typeof w.temp === "number" ? { p: p, w: w } : null;
-    }
+    var clocks = [], home = null, pv = null, applyTimer = null;
 
-    function setHtml(node, name, html) {
-        if (bigShown[name] === html) return;
-        bigShown[name] = html;
-        node.innerHTML = html;
-    }
+    /* A clock. pre: "bigClock" or "saverClock", the beginning of its settings. mode: "home" (fixed on the Home Screen, follows the picture
+       behind it), "saver" (inside the screen saver, host) or "preview" (inside the card of Settings, host; c.over replaces some settings). */
+    function makeClock(pre, mode, host) {
+        var c = { pre: pre, mode: mode, over: null, side: null, el: mk("div", "bigclock is-" + mode) };
+        var box = mk("div", "bigclock__box"), main = mk("div", "bigclock__main"), time = mk("div", "bigclock__time"),
+            deco = mk("div", "bigclock__deco"), date = mk("div", "bigclock__date"), wx = mk("div", "bigclock__wx"),
+            fc = mk("div", "bigclock__fc"), shown = {}, timer = null, dark = false, known = false, L = null;
+        deco.appendChild(mk("i", ""));
+        deco.appendChild(mk("i", ""));
+        main.appendChild(time);
+        main.appendChild(deco);
+        [main, date, wx, fc].forEach(function (n) { box.appendChild(n); });
+        c.el.appendChild(box);
+        (host || document.body).appendChild(c.el);
+        if (mode !== "preview") clocks.push(c);
 
-    function bigTick() {
-        if (!big || !sys.pref("bigClock")) return;
-        var d = new Date(), h = d.getHours(), m = d.getMinutes(), style = sys.pref("bigClockStyle");
-        var h24 = sys.pref("clock24"), hh = h24 ? two(h) : String((h % 12) || 12), ap = h24 ? "" : (h < 12 ? "AM" : "PM");
-        var apHtml = ap ? '<small class="bigclock__ap">' + ap + '</small>' : "";
-        if (style === "analog") setHtml(bigTime, "time", faceSvg(h, m));
-        else if (style === "stacked") setHtml(bigTime, "time", '<span class="bc-h">' + hh + '</span><span class="bc-m">' + two(m) + apHtml + '</span>');
-        else setHtml(bigTime, "time", '<span>' + hh + ":" + two(m) + '</span>' + apHtml);
+        function val(k) { var o = c.over; return o && o[pre + k] !== undefined ? o[pre + k] : sys.pref(pre + k); }
 
-        var ds = "";
-        if (sys.pref("bigClockDate")) {
-            try { ds = d.toLocaleDateString(APL.locale || undefined, { weekday: "long", day: "numeric", month: "long" }); } catch (e) {}
+        /* the settings, made safe: a value this version does not know gives the default; the screen saver's "auto" ones follow its type */
+        function look() {
+            var type = sys.pref("screensaverStyle"), style = val("Style"), orient = val("Orient"), size = val("Size"), align = val("Align"), op = val("Opacity");
+            if (style === "stacked") { style = "digital"; orient = "vertical"; }                // from before there was an Orientation
+            if (size === "auto") size = type === "clock" ? "giant" : type === "dark" ? "medium" : "tiny";
+            if (align === "auto") align = type === "clock" || type === "dark" ? "center" : "right";
+            return {
+                style: style === "analog" ? "analog" : "digital",
+                orient: pick(orient, ["horizontal", "vertical", "diagonal"], "horizontal"),
+                face: pick(val("Face"), BC_FACES, "ticks"),
+                font: pick(val("Font"), ["bold", "thin", "outline"], "bold"),
+                detail: pick(val("Detail"), ["none", "underline", "lines", "frame"], "none"),
+                size: BC_SIZE[size] || 1,
+                align: c.side || pick(align, ["left", "center", "right"], "right"),
+                tone: pick(val("Tone"), BC_TONES, "auto"),
+                op: typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1,
+                date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast")
+            };
         }
-        if (bigShown.date !== ds) { bigShown.date = ds; bigDate.textContent = ds; }
 
-        var ww = bigWeather(), wx = "", fc = "";
-        if (ww) {
-            wx = APL.icon(iconFor(ww.w.code, ww.w.day), 34, 1.8) + "<span></span>";
-            if (sys.pref("bigClockForecast") && typeof ww.w.max === "number" && typeof ww.w.min === "number") {
-                fc = APL.t("High {n}°", { n: Math.round(ww.w.max) }) + " · " + APL.t("Low {n}°", { n: Math.round(ww.w.min) }) +
-                     (typeof ww.w.rain === "number" ? " · " + APL.t("Rain {n}%", { n: Math.round(ww.w.rain) }) : "");
+        /* what the weather widget has to say, or null: on, a city chosen, an answer that is that city's (a sample, in the card of Settings) */
+        function weatherNow() {
+            if (!L.wx) return null;
+            var p = place(), w = read();
+            if (sys.pref("weather") && p && w && w.key === keyOf(p) && typeof w.temp === "number") return { p: p, w: w };
+            return mode === "preview" ? { p: { name: APL.t("Your City") }, w: { temp: 27, code: 2, day: true, max: 31, min: 20, rain: 10 } } : null;
+        }
+
+        function setHtml(node, name, html) {
+            if (shown[name] === html) return;
+            shown[name] = html;
+            node.innerHTML = html;
+        }
+
+        c.tick = function () {
+            if (!L || (mode === "home" && !sys.pref("bigClock"))) return;
+            var d = new Date(), h = d.getHours(), m = d.getMinutes();
+            var h24 = sys.pref("clock24"), hh = h24 ? two(h) : String((h % 12) || 12), ap = h24 ? "" : (h < 12 ? "AM" : "PM");
+            var apHtml = ap ? '<small class="bigclock__ap">' + ap + '</small>' : "";
+            setHtml(time, "time", L.style === "analog" ? faceSvg(h, m, L.face)
+                : L.orient === "horizontal" ? '<span>' + hh + ":" + two(m) + '</span>' + apHtml
+                : '<span class="bc-h">' + hh + '</span><span class="bc-m">' + two(m) + apHtml + '</span>');
+
+            var ds = "";
+            if (L.date) {
+                try { ds = d.toLocaleDateString(APL.locale || undefined, { weekday: "long", day: "numeric", month: "long" }); } catch (e) {}
             }
+            if (shown.date !== ds) { shown.date = ds; date.textContent = ds; }
+
+            var ww = weatherNow(), x = "", f = "";
+            if (ww) {
+                x = APL.icon(iconFor(ww.w.code, ww.w.day), 34, 1.8) + "<span></span>";
+                if (L.fc && typeof ww.w.max === "number" && typeof ww.w.min === "number") {
+                    f = APL.t("High {n}°", { n: Math.round(ww.w.max) }) + " · " + APL.t("Low {n}°", { n: Math.round(ww.w.min) }) +
+                        (typeof ww.w.rain === "number" ? " · " + APL.t("Rain {n}%", { n: Math.round(ww.w.rain) }) : "");
+                }
+            }
+            var label = ww ? Math.round(ww.w.temp) + "° · " + ww.p.name : "";
+            if (shown.wx !== x + label) {
+                shown.wx = x + label;
+                wx.innerHTML = x;
+                if (ww) wx.lastChild.textContent = label;
+            }
+            if (shown.fc !== f) { shown.fc = f; fc.textContent = f; }
+        };
+
+        /* Color > Automatic: light glass digits over a dark picture, dark ones over a bright one. The glass module keeps
+           a grid of the luminances of the picture on the wall (glass.js, brightness); the digits are tested where they
+           sit. The switch has a margin (to dark above 0.25, back to light under 0.19, in linear luminance: white and
+           black digits read the same near 0.22) so a picture at the edge does not flip the clock at every rotation.
+           When the picture cannot be read (a host with no CORS header, a generated card) the theme decides, as before.
+           Only the Home Screen's clock: the screen saver's is over videos, with its own shade. */
+        function bounds() {
+            var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+            [time, date, wx, fc].forEach(function (n) {
+                if (!n.offsetWidth || !n.offsetHeight) return;
+                var o = APL.glass.offset(n);
+                x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h);
+            });
+            return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
         }
-        var label = ww ? Math.round(ww.w.temp) + "° · " + ww.p.name : "";
-        if (bigShown.wx !== wx + label) {
-            bigShown.wx = wx + label;
-            bigWx.innerHTML = wx;
-            if (ww) bigWx.lastChild.textContent = label;
+        c.auto = function () {
+            if (mode !== "home" || !L || L.tone !== "auto" || !sys.pref("bigClock") || !APL.glass || !APL.glass.brightness) return;
+            var y = -1, r = bounds();
+            if (r) y = APL.glass.brightness(r);
+            var k = y >= 0, d = k && (dark ? y > 0.19 : y > 0.25);
+            if (k === known && d === dark) return;
+            known = k; dark = d;
+            c.el.classList.toggle("is-known", k);
+            c.el.classList.toggle("is-dark", d);
+        };
+
+        /* the next draw, on the next minute (and again when the screen comes back to the launcher) */
+        function schedule() {
+            global.clearTimeout(timer);
+            timer = null;
+            if (mode !== "home" || !sys.pref("bigClock")) return;
+            timer = global.setTimeout(function () { if (!document.hidden) c.tick(); schedule(); }, 60000 - (Date.now() % 60000) + 80);
         }
-        if (bigShown.fc !== fc) { bigShown.fc = fc; bigFc.textContent = fc; }
+        c.resume = function () { c.tick(); schedule(); };
+
+        /* in the card of Settings: smaller than life, to fit, on a dark card (a light one for the dark tone) */
+        function fit() {
+            var s = BC_PREVIEW, room = (host && host.clientWidth ? host.clientWidth : 560) - 90;
+            var w = box.offsetWidth * s, h = box.offsetHeight * s;
+            if (w > room) s *= room / w;
+            if (h > room) s *= room / h;
+            c.el.style.transform = "translate(-50%, -50%) scale(" + s.toFixed(3) + ")";
+            if (host) host.classList.toggle("is-light", L.tone === "dark");
+        }
+
+        /* The screen saver puts its clock in a corner (screensaver.js): the side the text is set on follows */
+        c.align = function (side) {
+            c.side = side || null;
+            if (L) c.apply();
+        };
+
+        c.apply = function () {
+            if (mode === "home") {
+                var on = !!sys.pref("bigClock");
+                c.el.style.display = on ? "" : "none";
+                if (!on) { global.clearTimeout(timer); timer = null; return; }
+            }
+            L = look();
+            var det = L.style === "analog" && L.detail !== "frame" ? "none" : L.detail;
+            c.el.className = "bigclock is-" + mode + " bc-" + L.style + (L.style === "digital" ? " bc-" + L.orient : "") + " bc-" + L.align +
+                             " bc-font-" + L.font + " bc-det-" + det + " bc-tone-" + L.tone +
+                             (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
+            c.el.style.setProperty("--bcs", String(L.size));
+            box.style.opacity = String(L.op);
+            shown = {};
+            c.tick();
+            if (mode === "home") {
+                schedule();
+                if (APL.glass && !APL.glass.onChange) APL.glass.onChange = c.auto;     // glass.js calls it when the picture changes
+                c.auto();
+            } else if (mode === "preview") {
+                fit();
+            }
+            // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
+            if (mode !== "preview" && L.fc && sys.pref("weather") && place()) {
+                var kept = read();
+                if (kept && typeof kept.max !== "number") load(true);
+            }
+        };
+        return c;
     }
 
-    /* Color > Automatic: light glass digits over a dark picture, dark ones over a bright one. The glass module keeps
-       a grid of the luminances of the picture on the wall (glass.js, brightness); the digits are tested where they
-       sit. The switch has a margin (to dark above 0.25, back to light under 0.19, in linear luminance: white and
-       black digits read the same near 0.22) so a picture at the edge does not flip the clock at every rotation.
-       When the picture cannot be read (a host with no CORS header, a generated card) the theme decides, as before. */
-    function bigRect() {
-        var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-        [bigTime, bigDate, bigWx, bigFc].forEach(function (n) {
-            if (!n || !n.offsetWidth || !n.offsetHeight) return;
-            var o = APL.glass.offset(n);
-            x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h);
-        });
-        return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
-    }
-    function bigAuto() {
-        if (!big || !sys.pref("bigClock") || sys.pref("bigClockTone") !== "auto" || !APL.glass || !APL.glass.brightness) return;
-        var y = -1, r = bigRect();
-        if (r) y = APL.glass.brightness(r);
-        var known = y >= 0, dark = known && (bigDark ? y > 0.19 : y > 0.25);
-        if (known === bigKnown && dark === bigDark) return;
-        bigKnown = known; bigDark = dark;
-        big.classList.toggle("is-known", known);
-        big.classList.toggle("is-dark", dark);
-    }
+    function tickClocks() { clocks.forEach(function (c) { c.tick(); }); }
 
-    /* the next draw, on the next minute (and again when the screen comes back to the launcher) */
-    function bigSchedule() {
-        global.clearTimeout(bigTimer);
-        bigTimer = null;
-        if (!big || !sys.pref("bigClock")) return;
-        bigTimer = global.setTimeout(function () { if (!document.hidden) bigTick(); bigSchedule(); }, 60000 - (Date.now() % 60000) + 80);
-    }
-
-    function bigApply() {
+    /* The Home Screen's clock is made when it is first on; a "stacked" style of before Orientation becomes digital, vertical */
+    function applyClocks() {
         var on = !!sys.pref("bigClock");
         document.body.classList.toggle("has-bigclock", on);
-        if (on && !big) {
-            big = mk("div", "bigclock");
-            bigBox = mk("div", "bigclock__box");
-            bigTime = mk("div", "bigclock__time");
-            bigDate = mk("div", "bigclock__date");
-            bigWx = mk("div", "bigclock__wx");
-            bigFc = mk("div", "bigclock__fc");
-            bigBox.appendChild(bigTime); bigBox.appendChild(bigDate); bigBox.appendChild(bigWx); bigBox.appendChild(bigFc);
-            big.appendChild(bigBox);
-            document.body.appendChild(big);
+        if (on && !home) {
+            if (sys.pref("bigClockStyle") === "stacked") { sys.setPref("bigClockOrient", "vertical"); sys.setPref("bigClockStyle", "digital"); }
+            home = makeClock("bigClock", "home");
         }
-        if (!big) return;
-        big.style.display = on ? "" : "none";
-        if (!on) { global.clearTimeout(bigTimer); bigTimer = null; return; }
-        var style = sys.pref("bigClockStyle"), align = sys.pref("bigClockAlign"), tone = sys.pref("bigClockTone"), op = sys.pref("bigClockOpacity");
-        tone = tone === "light" || tone === "dark" ? tone : "auto";
-        big.className = "bigclock bc-" + (style === "stacked" || style === "analog" ? style : "digital") + " bc-" +
-                        (align === "left" || align === "center" ? align : "right") + " bc-tone-" + tone +
-                        (tone === "auto" && bigKnown ? " is-known" : "") + (tone === "auto" && bigDark ? " is-dark" : "");
-        big.style.setProperty("--bcs", String(BC_SIZE[sys.pref("bigClockSize")] || 1));
-        bigBox.style.opacity = String(typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1);
-        bigShown = {};
-        bigTick();
-        bigSchedule();
-        if (APL.glass && !APL.glass.onChange) APL.glass.onChange = bigAuto;     // glass.js calls it when the picture changes
-        bigAuto();
-        // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
-        var kept = read();
-        if (sys.pref("bigClockForecast") && sys.pref("weather") && place() && kept && typeof kept.max !== "number") load(true);
+        clocks.forEach(function (c) { c.apply(); });
     }
+    /* several settings change together (a theme sets four): drawn once */
+    function applyLater() {
+        global.clearTimeout(applyTimer);
+        applyTimer = global.setTimeout(applyClocks, 0);
+    }
+
+    /* The clock in the card of Settings, with the settings of `pre`, some of them replaced by `over`: what the row under the cursor would do */
+    function preview(host, pre, over) {
+        if (!pv || pv.pre !== pre || pv.host !== host || pv.el.parentNode !== host) {
+            host.innerHTML = "";
+            pv = makeClock(pre, "preview", host);
+            pv.host = host;
+        }
+        pv.over = over || null;
+        pv.apply();
+    }
+
     if (sys.onPref) {
-        ["bigClock", "bigClockStyle", "bigClockSize", "bigClockAlign", "bigClockOpacity", "bigClockTone",
-         "bigClockDate", "bigClockWeather", "bigClockForecast", "clock24", "weather", "weatherPlace"].forEach(function (k) {
-            sys.onPref(k, function () { setTimeout(bigApply, 0); });
-        });
+        var watched = ["bigClock", "clock24", "weather", "weatherPlace", "screensaverStyle"];
+        ["bigClock", "saverClock"].forEach(function (pre) { BC_KEYS.forEach(function (k) { watched.push(pre + k); }); });
+        watched.forEach(function (k) { sys.onPref(k, applyLater); });
     }
-    document.addEventListener("visibilitychange", function () { if (!document.hidden && big) { bigTick(); bigSchedule(); } });
-    setTimeout(bigApply, 800);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && home) home.resume(); });
+    setTimeout(applyClocks, 800);
 
     APL.weather = {
         pickCity: pickCity,
         place: place,
-        refresh: function () { start(); load(true); }
+        refresh: function () { start(); load(true); },
+        makeClock: makeClock,                   // the screen saver's clock (screensaver.js)
+        themes: BC_THEMES.map(function (t) { return t[0]; }),
+        setTheme: setTheme,
+        preview: preview,
+        previewOver: previewOver
     };
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
