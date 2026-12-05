@@ -47,6 +47,55 @@
             .sort(function (a, b) { return a.label.localeCompare(b.label, APL.locale); });
     }
 
+    /* A menu whose card shows a clock (weather.js, preview): the look of the row under the cursor. */
+    function previewing(pre, m) { m.preview = pre; return m; }
+    /* The settings of a clock (weather.js): the Big Clock of the Home Screen and the clock of the screen saver have the same ones. A theme
+       sets several at once; changing one by hand makes the theme Custom. */
+    function clockItems(pre) {
+        var saver = pre === "saverClock", W = APL.weather || {};
+        function custom() { sys.setPref(pre + "Theme", "custom"); }
+        var SIZES = { tiny: APL.t("Tiny"), small: APL.t("Small"), medium: APL.t("Medium"), large: APL.t("Large"), huge: APL.t("Extra Large"), giant: APL.t("Giant") };
+        function size(list) { return list.map(function (k) { return [k, SIZES[k]]; }); }
+        var auto = saver ? [["auto", APL.t("Automatic")]] : [];
+        var tones = [["auto", APL.t("Automatic")], ["light", APL.t("Light")], ["dark", APL.t("Dark")], ["cyan", APL.t("Cyan")], ["green", APL.t("Green")],
+                     ["yellow", APL.t("Yellow")], ["orange", APL.t("Orange")], ["pink", APL.t("Pink")], ["violet", APL.t("Violet")]];
+        return [
+            choice(APL.t("Theme"), pre + "Theme",
+                [["glass", APL.t("Glass")], ["frame", APL.t("Frame")], ["underline", APL.t("Underline")], ["lines", APL.t("Two Lines")],
+                 ["outline", APL.t("Outline")], ["classic", APL.t("Classic")], ["dots", APL.t("Dots")], ["numbers", APL.t("Numbers")],
+                 ["roman", APL.t("Roman")], ["plain", APL.t("Plain")], ["custom", APL.t("Custom")]],
+                APL.t("A whole look in one choice: the style, the orientation, the font and the details. Change any setting below and it becomes Custom."),
+                function (v) { if (W.setTheme) W.setTheme(pre, v); }),
+            choice(APL.t("Style"), pre + "Style", [["digital", APL.t("Digital")], ["analog", APL.t("Analog")]],
+                APL.t("A digital clock, or an analog one with hands."), custom),
+            choice(APL.t("Orientation"), pre + "Orient",
+                [["horizontal", APL.t("Horizontal")], ["vertical", APL.t("Vertical")], ["diagonal", APL.t("Diagonal")]],
+                APL.t("The digits on one line, the hour over the minutes, or staggered on a diagonal. Digital clock only."), custom),
+            choice(APL.t("Dial"), pre + "Face",
+                [["ticks", APL.t("Marks")], ["dots", APL.t("Dots")], ["numbers", APL.t("Numbers")], ["roman", APL.t("Roman Numerals")], ["plain", APL.t("Plain")]],
+                APL.t("The marks around the analog clock. Analog clock only."), custom),
+            choice(APL.t("Font"), pre + "Font", [["bold", APL.t("Bold")], ["thin", APL.t("Thin")], ["outline", APL.t("Outline")]],
+                APL.t("The weight of the digits: bold glass, thin glass, or only an outline."), custom),
+            choice(APL.t("Detail"), pre + "Detail",
+                [["none", APL.t("None")], ["underline", APL.t("Underline")], ["lines", APL.t("Two Lines")], ["frame", APL.t("Frame")]],
+                APL.t("A line under the time, two lines, or a glass frame around everything."), custom),
+            choice(APL.t("Size"), pre + "Size", auto.concat(size(saver ? ["tiny", "small", "medium", "large", "huge", "giant"] : ["small", "medium", "large", "huge"])),
+                saver ? APL.t("Automatic: small over the videos and the artwork, larger for the clock on black.") : APL.t("The size of the clock and of what is under it.")),
+            choice(APL.t("Alignment"), pre + "Align",
+                auto.concat([["left", APL.t("Align Left")], ["center", APL.t("Align Center")], ["right", APL.t("Align Right")]]),
+                saver ? APL.t("Where the clock sits on the screen saver. Automatic: the top right, or the center for the clock on black.") : APL.t("Where the clock sits at the top of the Home Screen.")),
+            choice(APL.t("Opacity"), pre + "Opacity",
+                [[100, "100%"], [90, "90%"], [80, "80%"], [70, "70%"], [60, "60%"], [50, "50%"], [40, "40%"], [30, "30%"]],
+                APL.t("How much of the picture shows through the clock.")),
+            choice(APL.t("Color"), pre + "Tone", tones,
+                saver ? APL.t("Automatic is light glass. The others tint the digits and the text.") : APL.t("Automatic: light glass over dark pictures, dark glass over bright ones, by the picture behind the clock. The others tint the digits and the text.")),
+            toggle(APL.t("Date"), pre + "Date", APL.t("The day of the week and the date under the time.")),
+            toggle(APL.t("Weather"), pre + "Weather",
+                APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
+            toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather."))
+        ];
+    }
+
     /* Tint: 15 is neutral, below it more green, above it more red. */
     function tintText(v) { return v === 15 ? "0/0" : v < 15 ? APL.t("G{n}", { n: 15 - v }) : APL.t("tint|R{n}", { n: v - 15 }); }
     function signed(v) { return v > 0 ? "+" + v : String(v); }
@@ -79,29 +128,10 @@
             menu(APL.t("Appearance"), "sun", [
                 choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
                     APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
-                /* The big clock (weather.js): as digits, hour over minutes or an analog face, with the date and the weather */
-                menu(APL.t("Big Clock"), "timer", [
-                    toggle(APL.t("Show the Big Clock"), "bigClock", APL.t("The time in large glass digits on the Home Screen, with the date and the weather.")),
-                    choice(APL.t("Style"), "bigClockStyle",
-                        [["digital", APL.t("Digital")], ["stacked", APL.t("Hour over Minutes")], ["analog", APL.t("Analog")]],
-                        APL.t("Digits side by side, the hour over the minutes, or a clock face with hands.")),
-                    choice(APL.t("Size"), "bigClockSize",
-                        [["small", APL.t("Small")], ["medium", APL.t("Medium")], ["large", APL.t("Large")], ["huge", APL.t("Extra Large")]],
-                        APL.t("The size of the clock and of what is under it.")),
-                    choice(APL.t("Alignment"), "bigClockAlign",
-                        [["left", APL.t("Align Left")], ["center", APL.t("Align Center")], ["right", APL.t("Align Right")]],
-                        APL.t("Where the clock sits at the top of the Home Screen.")),
-                    choice(APL.t("Opacity"), "bigClockOpacity",
-                        [[100, "100%"], [90, "90%"], [80, "80%"], [70, "70%"], [60, "60%"], [50, "50%"], [40, "40%"], [30, "30%"]],
-                        APL.t("How much of the picture shows through the clock.")),
-                    choice(APL.t("Color"), "bigClockTone",
-                        [["auto", APL.t("Automatic")], ["light", APL.t("Light")], ["dark", APL.t("Dark")]],
-                        APL.t("Light glass for dark pictures, dark glass for bright ones. Automatic chooses by the picture behind the clock.")),
-                    toggle(APL.t("Date"), "bigClockDate", APL.t("The day of the week and the date under the time.")),
-                    toggle(APL.t("Weather"), "bigClockWeather",
-                        APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
-                    toggle(APL.t("Forecast"), "bigClockForecast", APL.t("The day's high and low, and the chance of rain, under the weather."))
-                ], APL.t("The time, the date and the weather in glass, on the Home Screen.")),
+                /* The big clock (weather.js): digits or an analog face, with the date and the weather; the card shows it */
+                previewing("bigClock", menu(APL.t("Big Clock"), "timer",
+                    [toggle(APL.t("Show the Big Clock"), "bigClock", APL.t("The time in large glass digits on the Home Screen, with the date and the weather."))].concat(clockItems("bigClock")),
+                    APL.t("The time, the date and the weather in glass, on the Home Screen."))),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [
@@ -262,6 +292,9 @@
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
                     (APL.sys.isOled && APL.sys.isOled() ? " " + APL.t("This screen is an OLED: it's on unless you turn it off.") : "")),
+                /* The clock of the screen saver (weather.js): the same settings as the Big Clock */
+                previewing("saverClock", menu(APL.t("Clock"), "timer", clockItems("saverClock"),
+                    APL.t("The clock of the screen saver: its look, its size and where it sits."))),
                 menu(APL.t("Aerial Themes"), "photo", [
                     flag(APL.t("Cities"), "cityscape", APL.t("New York, London, Hong Kong, Dubai…")),
                     flag(APL.t("Earth from Space"), "space", APL.t("Views from the International Space Station.")),

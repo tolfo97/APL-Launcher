@@ -663,6 +663,11 @@
         out.width = W;
         out.height = H;
         var c = out.getContext("2d", READ);
+        /* Black underneath: the JPEG below is flattened on black, and so must be the luminances read from the same
+           canvas. A glow in an app's colour (rgba, 0.42 and then nothing) was read with its alpha dropped, as bright
+           as a poster: the big clock chose dark digits over a screen that is nearly black. */
+        c.fillStyle = "#000";
+        c.fillRect(0, 0, W, H);
         var g = c.createLinearGradient(0, 0, 0, H), i;
         for (i = 0; i < stops.length; i++) {
             g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), stops[i].trim());

@@ -9,14 +9,15 @@
    type: the apps' artwork slowly scrolling by, and it tries again the
    next time.
    "dark" type: a clock on a black background.
-   On request, the clock moves from corner to corner (OLED screens).
+   The clock is the glass clock of weather.js with its own settings (Settings › Screen Saver › Clock); without it, the
+   time as plain text. On request, the clock moves from corner to corner (OLED screens).
    Any key exits the screen saver without triggering an action.
    ============================================================ */
 (function (global) {
     "use strict";
 
     var APL = global.APL, sys = APL.sys;
-    var root, layers, vids, labelEl, timeEl;
+    var root, layers, vids, labelEl, timeEl, glassClock = null;
     /* Idle time on the page's own clock, not the date: the screen starts at 1970 and only gets the
        time once online, and that jump looked like 56 years without a key (the screen saver at boot). */
     function now() { return global.performance && performance.now ? performance.now() : Date.now(); }
@@ -37,13 +38,15 @@
             root.appendChild(v);
         });
         root.appendChild(el("div", "saver__shade"));
-        timeEl = el("div", "saver__time");
+        glassClock = APL.weather && APL.weather.makeClock ? APL.weather.makeClock("saverClock", "saver", root) : null;
+        timeEl = glassClock ? glassClock.el : root.appendChild(el("div", "saver__time"));
         labelEl = el("div", "saver__label");
-        root.appendChild(timeEl); root.appendChild(labelEl);
+        root.appendChild(labelEl);
         document.body.appendChild(root);
     }
 
     function clock() {
+        if (glassClock) { glassClock.tick(); return; }
         var d = new Date(), h = d.getHours(), m = ((d.getMinutes()) < 10 ? "0" : "") + d.getMinutes();
         timeEl.textContent = sys.pref("clock24") ? ((h) < 10 ? "0" : "") + h + ":" + m : ((h % 12) || 12) + ":" + m;
     }
@@ -163,6 +166,7 @@
         s.left = right ? "auto" : nudge(EDGE_X);
         s.right = right ? nudge(EDGE_X) : "auto";
         s.width = "auto"; s.transform = "none"; s.textAlign = right ? "right" : "left";
+        if (glassClock) glassClock.align(right ? "right" : "left");      // its text is set on the side of the corner
         // The place name of the Aerial videos sits at the bottom left: across the screen while the clock is there
         labelEl.style.left = c === 3 ? "auto" : "";
         labelEl.style.right = c === 3 ? EDGE_X + "px" : "";
@@ -190,7 +194,10 @@
     function stopMoving() {
         clearInterval(moveTimer);
         moveTimer = null;
-        timeEl.removeAttribute("style");
+        if (glassClock) {       // only the place: its style also holds its size
+            ["top", "bottom", "left", "right", "width", "transform", "textAlign"].forEach(function (k) { timeEl.style[k] = ""; });
+            glassClock.align(null);
+        } else timeEl.removeAttribute("style");
         labelEl.removeAttribute("style");
         timeEl.classList.remove("is-away");
         root.classList.remove("is-moving");
@@ -211,6 +218,7 @@
         var style = sys.pref("screensaverStyle");
         root.classList.toggle("is-dark", style === "dark");
         root.classList.toggle("is-clock", style === "clock");
+        if (glassClock) glassClock.apply();                     // its Automatic size and side follow the type
         startMoving();
         if (style === "dark") return;
         if (style === "aerial" && !sys.PREVIEW_NO_VIDEO) {

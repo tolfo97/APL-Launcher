@@ -1,7 +1,7 @@
 name: Setup app
 
-# Builds APL Launcher Setup.exe and the launcher package on every push; a v* tag also publishes
-# both in a GitHub Release.
+# Builds APL Launcher Setup.exe and the launcher package on every push; a GitHub Release is published only
+# for a v* tag, a manual run on main, or a push to main whose commit message has [release].
 #  - APL-Launcher-Setup.exe: the Windows installer.
 #  - apl-launcher-vX.Y.Z.wgt: the launcher alone; apl-launcher-full-vX.Y.Z.wgt: with APL Overlay, for
 #    Apps2Samsung (packaging/apps2samsung/). Signed with the Tizen SDK's default certificate,
@@ -111,10 +111,15 @@ jobs:
           name: APL-Launcher-wgt
           path: dist/
 
-  # In this fork every push to main publishes the release v<version of launcher/config.xml> (a tag v* does too):
-  # APL Launcher Setup installs the latest release of the fork, so a new version only needs its number raised.
+  # In this fork a release is published only for an approved version, so the releases stay few and each one
+  # means something: a push to main whose commit message has [release], a tag v*, or a manual run on main.
+  # Any other push to main still builds and checks everything, and the screens still get the new launcher
+  # from main (launcher/version.json) without a release. APL Launcher Setup installs the latest release.
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')))
     needs: [build, wgt]
     runs-on: ubuntu-latest
     permissions:

@@ -7,6 +7,14 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.27 · 05/12/2026
+
+- **Relógio grande com orientação e temas.** Em *Ajustes › Aparência › Relógio grande*: **Tema** (Vidro, Moldura, Sublinhado, Duas linhas, Contorno, Clássico, Pontos, Números, Romano, Liso) e, por baixo dele, cada peça separada: **Orientação** (horizontal, vertical ou diagonal, com os minutos deslocados para o lado), **Mostrador** do relógio analógico (marcas, pontos, números, algarismos romanos ou liso), **Fonte** (negrito, fina, contorno), **Detalhe** (sublinhado, duas linhas, moldura de vidro) e **Cor** (além de Automático, Claro e Escuro: ciano, verde, amarelo, laranja, rosa e violeta). Mexer em qualquer peça passa o tema para Personalizado. O cartão da esquerda mostra o relógio como ele vai ficar enquanto você passa pelas opções, sem aplicar nada antes do OK.
+- **Relógio da tela de descanso personalizável**, com os mesmos itens, em *Ajustes › Protetor de Tela › Relógio*. Em Automático, o tamanho e o lado seguem o tipo do protetor: pequeno no canto sobre vídeos e imagens, grande no centro sobre preto. *Mover o Relógio* (telas OLED) continua valendo.
+- **Correção: o relógio sumia sobre o TizenTube.** A cor Automática lia o fundo em degradê (o brilho colorido de apps sem imagem) sem contar a transparência e achava que ele era claro: com isso os dígitos ficavam escuros sobre um fundo quase preto. Agora a medida bate com o que aparece na tela.
+- **Menos versões no GitHub.** O workflow só publica uma versão (*release*) quando se envia uma tag `v*`, quando é rodado à mão na `main` ou quando a mensagem do commit tem `[release]`. Os demais envios só rodam as verificações.
+- Novo arquivo de fonte: *Inter Display Light* (19 KB, só letras e dígitos), usada nos dígitos finos.
+
 ## 1.99.26 · 04/12/2026
 
 - **Limpeza do código, sem mudar o que a TV mostra.** No Smart Hub, a consulta ao banco da Samsung que lista os cartões de um app estava escrita duas vezes (Top Shelf e Diagnóstico), e a consulta que lista os apps também: agora cada uma existe uma vez só. O teste das capas maiores do Spotify passou a usar a mesma medição de imagens das demais. O relógio grande avisa o vidro por um único gancho (`onChange`), e o CSS do texto dele (data, clima e previsão) ficou agrupado.

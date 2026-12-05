@@ -55,14 +55,25 @@
         smartHubTileSet: false,     // the Smart Hub tile was hidden once in this profile (it starts hidden)
         hubShelf: true,             // Top Shelf: the apps' own Smart Hub rows first (liveshelf.js)
         bigClock: true,             // the big clock on the Home Screen (weather.js), Settings > Appearance > Big Clock
-        bigClockStyle: "digital",   //   "digital" | "stacked" (hour over minutes) | "analog"
+        bigClockTheme: "glass",     //   the last theme picked (a whole look); "custom" once a setting below is changed by hand
+        bigClockStyle: "digital",   //   "digital" | "analog" ("stacked" of before Orientation reads as digital, vertical)
+        bigClockOrient: "horizontal", // the digital clock: "horizontal" | "vertical" (hour over minutes) | "diagonal" (staggered)
+        bigClockFace: "ticks",      //   the analog dial: "ticks" | "dots" | "numbers" | "roman" | "plain"
+        bigClockFont: "bold",       //   the digits: "bold" | "thin" | "outline"
+        bigClockDetail: "none",     //   "none" | "underline" | "lines" | "frame"
         bigClockSize: "medium",     //   "small" | "medium" | "large" | "huge"
         bigClockAlign: "right",     //   "left" | "center" | "right"
         bigClockOpacity: 100,       //   30 to 100, in tens
-        bigClockTone: "auto",       //   "auto" (by the picture behind it, else the theme) | "light" | "dark"
+        bigClockTone: "auto",       //   "auto" (by the picture behind it, else the theme) | "light" | "dark" | "cyan" "green" "yellow" "orange" "pink" "violet"
         bigClockDate: true,
         bigClockWeather: true,      //   the temperature, the sky and the city, when Weather is on with a city
         bigClockForecast: false,    //   the day's high and low, and the chance of rain
+        /* The clock of the screen saver (weather.js, screensaver.js): the same settings. Size and Align "auto" follow its Type: a tiny one
+           at the top right over the videos and the artwork, as it always was; centered, medium or giant, for "Clock on black" and
+           "Large clock over the artwork". */
+        saverClockTheme: "glass", saverClockStyle: "digital", saverClockOrient: "horizontal", saverClockFace: "ticks", saverClockFont: "bold",
+        saverClockDetail: "none", saverClockSize: "auto", saverClockAlign: "auto", saverClockOpacity: 100, saverClockTone: "auto",
+        saverClockDate: false, saverClockWeather: false, saverClockForecast: false,
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
         ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt
