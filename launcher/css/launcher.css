@@ -1608,28 +1608,28 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
    stroke only, no filter and no blur (the halo a drop-shadow left around the digits is gone). The user sets the style (digits or
    an analog face), the orientation, the font, a detail (lines or a frame), the size (--bcs), the side, the opacity and the color.
    is-home: fixed on the Home Screen. is-saver: inside the screen saver. is-preview: the card of Settings. */
-.bigclock { pointer-events: none; transition: opacity 220ms ease;
-    --bcs: 1;
+.bigclock { display: flex; flex-direction: column; pointer-events: none; transition: opacity 220ms ease;
+    --bcs: 1; --wxs: 1;
     --bc-a: rgba(255, 255, 255, 0.98); --bc-b: rgba(255, 255, 255, 0.82); --bc-line: rgba(255, 255, 255, 0.92);
     --bc-txt: rgba(255, 255, 255, 0.94); --bc-txt2: rgba(255, 255, 255, 0.78); --bc-edge: rgba(0, 0, 0, 0.30); --bc-fill: rgba(255, 255, 255, 0.10);
-    --bc-rim: rgba(255, 255, 255, 0.45); }
+    --bc-rim: rgba(255, 255, 255, 0.45); --bc-card: rgba(10, 14, 22, 0.40); }
 .bigclock.is-home { position: fixed; top: 120px; z-index: 8; }
 .bigclock.bc-tone-dark, .bigclock.bc-tone-auto.is-dark, .theme-light .bigclock.is-home.bc-tone-auto:not(.is-known) {
     --bc-a: rgba(24, 26, 32, 0.92); --bc-b: rgba(24, 26, 32, 0.68); --bc-line: rgba(24, 26, 32, 0.80);
     --bc-txt: rgba(24, 26, 32, 0.90); --bc-txt2: rgba(24, 26, 32, 0.70); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(24, 26, 32, 0.07);
-    --bc-rim: rgba(24, 26, 32, 0.45); }
-.bigclock.bc-tone-cyan { --bc-a: #7cf5ea; --bc-b: #6bd3c9; --bc-line: #7cf5ea; --bc-txt: #aaf8f1; --bc-txt2: rgba(170, 248, 241, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(124, 245, 234, 0.12); --bc-rim: rgba(124, 245, 234, 0.55); }
-.bigclock.bc-tone-green { --bc-a: #8df58a; --bc-b: #79d377; --bc-line: #8df58a; --bc-txt: #b5f8b3; --bc-txt2: rgba(181, 248, 179, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(141, 245, 138, 0.12); --bc-rim: rgba(141, 245, 138, 0.55); }
-.bigclock.bc-tone-yellow { --bc-a: #ffe46b; --bc-b: #dbc45c; --bc-line: #ffe46b; --bc-txt: #ffed9f; --bc-txt2: rgba(255, 237, 159, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 228, 107, 0.12); --bc-rim: rgba(255, 228, 107, 0.55); }
-.bigclock.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #db984f; --bc-line: #ffb15c; --bc-txt: #ffcc95; --bc-txt2: rgba(255, 204, 149, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 177, 92, 0.12); --bc-rim: rgba(255, 177, 92, 0.55); }
-.bigclock.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #db7ba7; --bc-line: #ff8fc2; --bc-txt: #ffb6d7; --bc-txt2: rgba(255, 182, 215, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 143, 194, 0.12); --bc-rim: rgba(255, 143, 194, 0.55); }
-.bigclock.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #a98adb; --bc-line: #c4a1ff; --bc-txt: #d9c2ff; --bc-txt2: rgba(217, 194, 255, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(196, 161, 255, 0.12); --bc-rim: rgba(196, 161, 255, 0.55); }
+    --bc-rim: rgba(24, 26, 32, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.bigclock.bc-tone-cyan { --bc-a: #7cf5ea; --bc-b: #6bd3c9; --bc-line: #7cf5ea; --bc-txt: #aaf8f1; --bc-txt2: rgba(170, 248, 241, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(124, 245, 234, 0.12); --bc-rim: rgba(124, 245, 234, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+.bigclock.bc-tone-green { --bc-a: #8df58a; --bc-b: #79d377; --bc-line: #8df58a; --bc-txt: #b5f8b3; --bc-txt2: rgba(181, 248, 179, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(141, 245, 138, 0.12); --bc-rim: rgba(141, 245, 138, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+.bigclock.bc-tone-yellow { --bc-a: #ffe46b; --bc-b: #dbc45c; --bc-line: #ffe46b; --bc-txt: #ffed9f; --bc-txt2: rgba(255, 237, 159, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 228, 107, 0.12); --bc-rim: rgba(255, 228, 107, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+.bigclock.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #db984f; --bc-line: #ffb15c; --bc-txt: #ffcc95; --bc-txt2: rgba(255, 204, 149, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 177, 92, 0.12); --bc-rim: rgba(255, 177, 92, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+.bigclock.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #db7ba7; --bc-line: #ff8fc2; --bc-txt: #ffb6d7; --bc-txt2: rgba(255, 182, 215, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 143, 194, 0.12); --bc-rim: rgba(255, 143, 194, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+.bigclock.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #a98adb; --bc-line: #c4a1ff; --bc-txt: #d9c2ff; --bc-txt2: rgba(217, 194, 255, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(196, 161, 255, 0.12); --bc-rim: rgba(196, 161, 255, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
 /* The color changed with the picture (weather.js, auto): the clock comes back in the new color instead of flipping */
-.bigclock.bc-tone-auto.is-known .bigclock__box { animation: bcToneA 320ms ease both; }
-.bigclock.bc-tone-auto.is-known.is-dark .bigclock__box { animation-name: bcToneB; }
+.bigclock.bc-tone-auto.is-known .bigclock__box, .bigclock.bc-tone-auto.is-known .bigclock__card { animation: bcToneA 320ms ease both; }
+.bigclock.bc-tone-auto.is-known.is-dark .bigclock__box, .bigclock.bc-tone-auto.is-known.is-dark .bigclock__card { animation-name: bcToneB; }
 @keyframes bcToneA { from { opacity: 0; } }
 @keyframes bcToneB { from { opacity: 0; } }
-.perf .bigclock__box, .reduce-motion .bigclock__box { animation: none !important; }
+.perf .bigclock__box, .reduce-motion .bigclock__box, .perf .bigclock__card, .reduce-motion .bigclock__card { animation: none !important; }
 .bigclock.is-home.bc-right { right: 64px; }
 .bigclock.is-home.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
 .bigclock.is-home.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */
@@ -1647,6 +1647,9 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     box-shadow: 0 30px 70px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .settings__card.is-clock.is-light { background: linear-gradient(160deg, #f2f5fb 0%, #c3cfe5 100%); }
 
+.bc-right { align-items: flex-end; }
+.bc-left { align-items: flex-start; }
+.bc-center { align-items: center; }
 .bigclock__box { display: flex; flex-direction: column; }
 .bigclock__main { display: flex; flex-direction: column; }
 .bc-right .bigclock__box { align-items: flex-end; text-align: right; }
@@ -1703,6 +1706,33 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock__wx svg { flex: none; width: calc(34px * var(--bcs)); height: calc(34px * var(--bcs)); }
 .bigclock__fc { margin-top: calc(2px * var(--bcs)); font-size: calc(24px * var(--bcs)); font-weight: 500; }
 .bigclock__date:empty, .bigclock__wx:empty, .bigclock__fc:empty { display: none; }
+
+/* The weather cards (weather.js; Settings > Big Clock / Screen Saver > Clock > Weather Card): under the time, "hours" (the city, the sky, the
+   temperature, then the next hours with their chance of rain) or "days" (the temperature, the sky and the air quality, then the next days).
+   A translucent card in the clock's own color: text and line icons only, no filter. --wxs sizes it (the clock's size, kept between small and large). */
+.bigclock__card { display: none; box-sizing: border-box; width: calc(500px * var(--wxs)); margin-top: calc(28px * var(--wxs));
+    padding: calc(22px * var(--wxs)) calc(26px * var(--wxs)) calc(20px * var(--wxs)); text-align: left; color: var(--bc-txt); text-shadow: 0 1px 2px var(--bc-edge);
+    border: 2px solid var(--bc-rim); border-radius: calc(32px * var(--wxs)); background: var(--bc-card); }
+.bigclock__card:not(:empty) { display: block; }
+.wxc__top { display: flex; align-items: center; justify-content: space-between; gap: calc(22px * var(--wxs)); }
+.wxc__who { flex: 1 1 auto; min-width: 0; }
+.wxc__place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(32px * var(--wxs)); font-weight: 700; line-height: 1.15; }
+.wxc__sky { font-size: calc(25px * var(--wxs)); font-weight: 500; line-height: 1.25; color: var(--bc-txt2); }
+.wxc__temp { display: flex; flex: none; align-items: center; gap: calc(10px * var(--wxs)); font-size: calc(68px * var(--wxs)); font-weight: 700; line-height: 1; }
+.wxc__big { flex: none; font-size: calc(76px * var(--wxs)); font-weight: 700; line-height: 1; }
+.wxc__top svg { flex: none; width: calc(54px * var(--wxs)); height: calc(54px * var(--wxs)); }
+.wxc__upd { margin-top: calc(6px * var(--wxs)); font-size: calc(21px * var(--wxs)); color: var(--bc-txt2); opacity: 0.85; }
+.wxc__row { display: flex; margin-top: calc(16px * var(--wxs)); padding-top: calc(16px * var(--wxs)); border-top: 1px solid var(--bc-rim); }
+.wxc__cell { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; gap: calc(6px * var(--wxs)); }
+.wxc__cell small { display: block; font-size: calc(23px * var(--wxs)); font-weight: 600; line-height: 1.1; color: var(--bc-txt2); white-space: nowrap; }
+.wxc__cell small::first-letter { text-transform: uppercase; }
+.wxc__cell svg { width: calc(40px * var(--wxs)); height: calc(40px * var(--wxs)); }
+.wxc__cell b { font-size: calc(32px * var(--wxs)); font-weight: 700; line-height: 1.1; }
+.wxc__cell span { font-size: calc(26px * var(--wxs)); font-weight: 500; line-height: 1.1; color: var(--bc-txt2); }
+.wxc__rain { display: inline-flex; align-items: center; gap: calc(3px * var(--wxs)); font-size: calc(22px * var(--wxs)); font-style: normal; font-weight: 600; color: var(--bc-txt2); }
+.wxc__cell .wxc__rain svg { width: calc(18px * var(--wxs)); height: calc(18px * var(--wxs)); }
+.wxc__aqi { margin-top: calc(2px * var(--wxs)); font-size: calc(22px * var(--wxs)); font-weight: 600; white-space: nowrap; color: var(--bc-txt2); }
+.wxc__aqi u { display: inline-block; width: calc(14px * var(--wxs)); height: calc(14px * var(--wxs)); margin-right: calc(8px * var(--wxs)); border-radius: 50%; vertical-align: middle; text-decoration: none; }
 
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
 .mode-grid .bigclock.is-home, .has-wdg .bigclock.is-home, .has-cc .bigclock.is-home, .has-sources .bigclock.is-home, .has-search .bigclock.is-home,

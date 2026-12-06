@@ -68,12 +68,13 @@
         bigClockDate: true,
         bigClockWeather: true,      //   the temperature, the sky and the city, when Weather is on with a city
         bigClockForecast: false,    //   the day's high and low, and the chance of rain
+        bigClockCard: "off",        //   a card of the weather: "off" | "hours" (hour by hour) | "days" (the next days, with the air quality)
         /* The clock of the screen saver (weather.js, screensaver.js): the same settings. Size and Align "auto" follow its Type: a tiny one
            at the top right over the videos and the artwork, as it always was; centered, medium or giant, for "Clock on black" and
            "Large clock over the artwork". */
         saverClockTheme: "glass", saverClockStyle: "digital", saverClockOrient: "horizontal", saverClockFace: "ticks", saverClockFont: "bold",
         saverClockDetail: "none", saverClockSize: "auto", saverClockAlign: "auto", saverClockOpacity: 100, saverClockTone: "auto",
-        saverClockDate: false, saverClockWeather: false, saverClockForecast: false,
+        saverClockDate: false, saverClockWeather: false, saverClockForecast: false, saverClockCard: "off",
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
         ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt

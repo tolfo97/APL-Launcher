@@ -92,7 +92,10 @@
             toggle(APL.t("Date"), pre + "Date", APL.t("The day of the week and the date under the time.")),
             toggle(APL.t("Weather"), pre + "Weather",
                 APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
-            toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather."))
+            toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather.")),
+            choice(APL.t("Weather Card"), pre + "Card", [["off", APL.t("Off")], ["hours", APL.t("Hourly")], ["days", APL.t("Next Days")]],
+                APL.t("A card under the time: hour by hour with the chance of rain, or the next days with their high and low and the air quality. Needs the weather on, with a city, in Appearance › Weather."),
+                function (v) { if (v !== "off" && !(sys.pref("weather") && W.place && W.place())) APL.toast(APL.t("Turn the weather on and pick a city first, in Appearance › Weather.")); })
         ];
     }
 

@@ -31,11 +31,11 @@ Este repositório é um fork pessoal do [APL Launcher](https://github.com/Knikt/
 - **Top Shelf com o Smart Hub da Samsung**: "Continuar assistindo" e os destaques de apps como HBO Max, Disney+ e Spotify, com imagens melhores (fundo e logotipo do TMDB quando o título confere, tamanho maior pedido ao servidor, imagem pequena nítida sobre uma cópia desfocada). Em *Ajustes*, o **Diagnóstico do Smart Hub** mostra o que cada app publica: títulos, imagens e links.
 - **Busca com filmes e séries** do TMDB, em alta quando está vazia. O OK num título abre o app de streaming que o tem.
 - **YouTube (TizenTube)**: o Top Shelf mostra os vídeos mais novos dos **seus canais**, com um editor de canais em *Ajustes*.
-- **Relógio grande** na tela inicial, com dígitos de vidro: digital, hora sobre minutos ou analógico; tamanho, alinhamento, opacidade, data, clima e previsão. A cor **Automática** escurece o vidro sobre imagens claras.
+- **Relógio grande** na tela inicial, com dígitos de vidro: orientação horizontal, vertical ou diagonal, dez temas (vidro, moldura, sublinhado, duas linhas, contorno e cinco analógicos), fonte, detalhe, tamanho, alinhamento, opacidade e cores, mais data, clima, previsão e um **cartão do clima** (hora a hora, ou os próximos dias com a qualidade do ar). A cor **Automática** escurece o vidro sobre imagens claras. A **tela de descanso** tem o mesmo relógio, personalizável.
 - **Chaves de API digitadas na própria TV** (TMDB, YouTube, Fanart.tv), com QR code para a página oficial de cada serviço.
 - **Aparência**: tema claro legível, tema automático que segue a cidade do clima, Tamanho do Texto e Logotipo Grande com bordas limpas.
 - **Brasil**: todos os fusos horários, HBO Max como provedor, Brasileirão e Libertadores.
-- **Atualização automática e instalador apontam para este repositório**, e o CI publica uma release a cada versão.
+- **Atualização automática e instalador apontam para este repositório**. O CI roda as verificações a cada envio e só publica uma release quando se pede, para a página de versões não virar uma enchente.
 - Correções do original trazidas uma a uma (o vidro do dock durante a rotação do Top Shelf; limpeza de imagens antigas em `/tmp`).
 
 Versão por versão: [CHANGELOG.md](CHANGELOG.md).
@@ -64,7 +64,7 @@ As chaves ficam na TV e em `launcher/js/keys.local.js`, que o Git ignora. Nunca 
 
 | Branch | Para quê |
 |---|---|
-| `main` | **Estável.** A TV baixa as atualizações daqui e o CI publica as releases a partir dela. Um commit por versão. |
+| `main` | **Estável.** A TV baixa as atualizações daqui. Um commit por versão; o CI só publica uma release quando se pede (abaixo). |
 | `local-testes` | Onde o trabalho é feito e testado, com o histórico detalhado. |
 | `add-brazilian-portuguese` | Histórica: onde nasceu a tradução para o português. |
 
@@ -73,7 +73,7 @@ As chaves ficam na TV e em `launcher/js/keys.local.js`, que o Git ignora. Nunca 
 1. Mude o código em `local-testes` e teste no PC (abaixo).
 2. Suba a versão na linha 2 de `launcher/config.xml` (`version="1.99.N"`). Toda mudança em `launcher/` pede isso, senão a TV não recebe.
 3. Rode `python3 tools/make-build.py` (refaz `launcher/js/build.js` e `launcher/version.json`) e `python3 tools/check.py`, que precisa passar.
-4. Envie para `local-testes`. A mesma árvore vira um commit novo na `main`, e o CI publica a release `v1.99.N` (Setup e pacotes `.wgt`).
+4. Envie para `local-testes`. A mesma árvore vira um commit novo na `main`, e a TV já recebe a versão. O CI só publica a release `v1.99.N` (Setup e pacotes `.wgt`) quando a mensagem desse commit tem o marcador `[release]`, quando se envia uma tag `v*` ou quando o workflow é rodado à mão. As outras versões ficam só na `main`. Não escreva esse marcador em outras mensagens.
 
 **Testar no PC:**
 
@@ -107,4 +107,4 @@ O código é distribuído sob a [Licença MIT](LICENSE), Copyright (c) 2026 Knik
 
 O APL Launcher é um projeto independente: não tem afiliação, apoio nem patrocínio de Apple, Samsung, LG, Google, Amazon ou dos serviços que mostra. As marcas e os logotipos pertencem aos seus donos e aparecem só para identificá-los.
 
-Dados e artes: filmes e séries do [TMDB](https://www.themoviedb.org) (*this product uses the TMDB API but is not endorsed or certified by TMDB*), onde assistir do [JustWatch](https://www.justwatch.com), artes do [Fanart.tv](https://fanart.tv), clima do [Open-Meteo](https://open-meteo.com) e vídeos da YouTube Data API. A lista completa de créditos (Vetro, TizenBrew e TizenTube, Homebrew Channel, ícones, fontes e outros) está no [README original](README.upstream.md#license-trademarks-and-credits).
+Dados e artes: filmes e séries do [TMDB](https://www.themoviedb.org) (*this product uses the TMDB API but is not endorsed or certified by TMDB*), onde assistir do [JustWatch](https://www.justwatch.com), artes do [Fanart.tv](https://fanart.tv), clima e qualidade do ar do [Open-Meteo](https://open-meteo.com) (a qualidade do ar usa dados do CAMS ENSEMBLE, do programa Copernicus) e vídeos da YouTube Data API. A lista completa de créditos (Vetro, TizenBrew e TizenTube, Homebrew Channel, ícones, fontes e outros) está no [README original](README.upstream.md#license-trademarks-and-credits).

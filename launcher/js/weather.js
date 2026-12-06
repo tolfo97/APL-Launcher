@@ -6,7 +6,9 @@
    Open-Meteo's geocoding, then its temperature and sky in the clock pill.
    Open-Meteo needs no key and no account; the answer is kept for half an
    hour, and asked again when the launcher comes back to the front. Nothing
-   is asked while the weather is off.
+   is asked while the weather is off. The one answer holds the hours and the
+   days ahead too, for the weather cards of the clocks; the air quality
+   (Open-Meteo's, from CAMS) is asked only while a card of the next days is on.
 
    APL.weather.pickCity()   the city picker (from Settings)
    APL.weather.refresh()    draw again, after a change in Settings
@@ -17,6 +19,7 @@
 
     var APL = global.APL, sys = APL.sys;
     var GEO = "https://geocoding-api.open-meteo.com/v1/search", API = "https://api.open-meteo.com/v1/forecast";
+    var AIR = "https://air-quality-api.open-meteo.com/v1/air-quality";
     var EVERY = 30 * 60000, STORE = "apl.weather";
     var IME_DONE = 65376, IME_CANCEL = 65385, BACK = 10009, ESC = 27, ENTER = 13;
     var pill = null, timer = null, started = false;
@@ -71,22 +74,59 @@
         });
     }
 
+    function num(a, i) { return a && typeof a[i] === "number" ? a[i] : null; }
+    /* The hours from this one on, in the city's own time (the answer's "2026-12-05T20:00" read as written, not through the screen's zone) */
+    function hoursOf(j) {
+        var h = j && j.hourly || {}, t = h.time || [], now = String(j && j.current && j.current.time || "").slice(0, 13), out = [], i = 0;
+        while (i < t.length && String(t[i]).slice(0, 13) < now) i++;
+        for (; i < t.length && out.length < 6; i++) {
+            out.push({ h: parseInt(String(t[i]).slice(11, 13), 10) || 0, temp: num(h.temperature_2m, i), code: num(h.weather_code, i),
+                       day: num(h.is_day, i) !== 0, rain: num(h.precipitation_probability, i) });
+        }
+        return out;
+    }
+    function daysOf(j) {
+        var d = j && j.daily || {}, t = d.time || [], out = [], i;
+        for (i = 0; i < t.length && i < 5; i++) {
+            out.push({ d: String(t[i]), code: num(d.weather_code, i), max: num(d.temperature_2m_max, i), min: num(d.temperature_2m_min, i),
+                       rain: num(d.precipitation_probability_max, i) });
+        }
+        return out;
+    }
+    /* A card of the next days shows the air quality: only then is it asked (US index, 0 to 500, from Open-Meteo's air quality API) */
+    function wantsAir() { return sys.pref("bigClockCard") === "days" || sys.pref("saverClockCard") === "days"; }
+    var airAt = 0;
+    function air(p, key) {
+        if (!global.fetch || Date.now() - airAt < 30000) return;          // not twice in half a minute (the card of Settings asks while the cursor passes)
+        airAt = Date.now();
+        getJson(AIR + "?latitude=" + p.lat + "&longitude=" + p.lon + "&current=us_aqi&timezone=auto").then(function (j) {
+            var v = j && j.current && j.current.us_aqi, w = read();
+            if (typeof v !== "number" || !w || w.key !== key) return;
+            w.aqi = Math.round(v);
+            save(w);
+            tickClocks();
+            if (pv) pv.tick();
+        }, function () {});
+    }
+
     function load(force) {
         var p = place();
         if (!sys.pref("weather") || !p) { paint(null); return; }
         var kept = read();
         if (kept && kept.key === keyOf(p)) paint(kept);
-        if (!force && kept && kept.key === keyOf(p) && Date.now() - kept.at < EVERY) return;
+        if (!force && kept && kept.key === keyOf(p) && kept.hours && Date.now() - kept.at < EVERY) return;
         if (!global.fetch) return;
         getJson(API + "?latitude=" + p.lat + "&longitude=" + p.lon + "&current=temperature_2m,weather_code,is_day" +
-                "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1" +
+                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day" +
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=5" +
                 "&temperature_unit=" + unit(p) + "&timezone=auto").then(function (j) {
             var c = j && j.current || {}, d = j && j.daily || {};
-            function first(a) { return a && typeof a[0] === "number" ? a[0] : null; }
             var w = { key: keyOf(p), at: Date.now(), temp: c.temperature_2m, code: c.weather_code, day: c.is_day !== 0,
-                      max: first(d.temperature_2m_max), min: first(d.temperature_2m_min), rain: first(d.precipitation_probability_max) };
+                      max: num(d.temperature_2m_max, 0), min: num(d.temperature_2m_min, 0), rain: num(d.precipitation_probability_max, 0),
+                      hours: hoursOf(j), days: daysOf(j), aqi: kept && kept.key === keyOf(p) ? kept.aqi : undefined };
             save(w);
             paint(w);
+            if (wantsAir()) air(p, w.key);
         }, function () {});
     }
 
@@ -237,7 +277,7 @@
     var BC_SIZE = { tiny: 0.3, small: 0.7, medium: 1, large: 1.3, huge: 1.6, giant: 2.3 };
     var BC_TONES = ["auto", "light", "dark", "cyan", "green", "yellow", "orange", "pink", "violet"];
     var BC_FACES = ["ticks", "dots", "numbers", "roman", "plain"];
-    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "Opacity", "Tone", "Date", "Weather", "Forecast"];
+    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "Opacity", "Tone", "Date", "Weather", "Forecast", "Card"];
     var BC_PREVIEW = 0.62;      // the clock in the card of Settings, against its real size
     /* The themes: a whole look in one choice. Each one sets these settings of a clock (after its prefix: "bigClock" + "Style"…). */
     var BC_THEMES = [
@@ -258,6 +298,81 @@
     function mk(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
     function pick(v, list, dflt) { return list.indexOf(v) === -1 ? dflt : v; }
     function pt(r, deg) { var a = deg * Math.PI / 180; return [(100 + r * Math.sin(a)).toFixed(1), (100 - r * Math.cos(a)).toFixed(1)]; }
+
+    /* ---------- the weather cards ----------
+       Under the time, a card of the weather: "hours" (the city and the sky, the temperature, then the next hours with their chance of
+       rain) or "days" (the temperature, the sky and the air quality, then the next days with their high and low). Text and the same
+       line icons as the rest: no picture to fetch, nothing that moves. */
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    /* the sky in words, from the WMO code (the names of Open-Meteo's table) */
+    function skyText(code, day) {
+        if (code === 0) return day ? APL.t("Sunny") : APL.t("Clear");
+        if (code === 1) return day ? APL.t("Mostly sunny") : APL.t("Mostly clear");
+        if (code === 2) return APL.t("Partly cloudy");
+        if (code === 45 || code === 48) return APL.t("Fog");
+        if (code >= 51 && code <= 57) return APL.t("Drizzle");
+        if (code === 61 || code === 63 || code === 66) return APL.t("Rain");
+        if (code === 65 || code === 67) return APL.t("Heavy rain");
+        if (code === 80 || code === 81) return APL.t("Showers");
+        if (code === 82) return APL.t("Heavy showers");
+        if (code === 71 || code === 73 || code === 77 || code === 85) return APL.t("Snow");
+        if (code === 75 || code === 86) return APL.t("Heavy snow");
+        if (code === 96 || code === 99) return APL.t("Thunderstorm with hail");
+        if (code >= 95) return APL.t("Thunderstorm");
+        return APL.t("Cloudy");
+    }
+    function timeText(d) {
+        var h = d.getHours(), m = two(d.getMinutes());
+        return sys.pref("clock24") ? two(h) + ":" + m : ((h % 12) || 12) + ":" + m + " " + (h < 12 ? "AM" : "PM");
+    }
+    function hourText(h) { return sys.pref("clock24") ? two(h) + "h" : ((h % 12) || 12) + " " + (h < 12 ? "AM" : "PM"); }
+    /* the weekday of a date of the answer ("2026-12-05"), written in the language of the launcher */
+    function dayText(iso) {
+        var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso);
+        if (!m) return "";
+        try { return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(APL.locale || undefined, { weekday: "short" }).replace(/\./g, ""); } catch (e) { return ""; }
+    }
+    /* the US air quality index in the colors of its bands: good, moderate, unhealthy for some, unhealthy, very unhealthy, hazardous */
+    function airColor(v) { return v <= 50 ? "#34c759" : v <= 100 ? "#ffd60a" : v <= 150 ? "#ff9f0a" : v <= 200 ? "#ff453a" : v <= 300 ? "#bf5af2" : "#a2384b"; }
+    function deg(v) { return typeof v === "number" ? Math.round(v) + "°" : "–"; }
+    function cell(label, code, day, main, sub) {
+        return '<div class="wxc__cell"><small>' + esc(label) + '</small>' + APL.icon(iconFor(code, day), 40, 1.8) + '<b>' + main + '</b>' + sub + '</div>';
+    }
+    function cardHtml(kind, ww) {
+        var w = ww.w, i, row = "", top;
+        if (kind === "hours") {
+            var hrs = w.hours || [];
+            for (i = 0; i < hrs.length && i < 4; i++) {
+                row += cell(i ? hourText(hrs[i].h) : APL.t("Now"), hrs[i].code, hrs[i].day, deg(hrs[i].temp),
+                            '<i class="wxc__rain">' + APL.icon("drop", 18, 2) + (typeof hrs[i].rain === "number" ? Math.round(hrs[i].rain) + "%" : "–") + '</i>');
+            }
+            top = '<div class="wxc__top"><div class="wxc__who"><div class="wxc__place">' + esc(ww.p.name) + '</div><div class="wxc__sky">' + esc(skyText(w.code, w.day)) + '</div></div>' +
+                  '<div class="wxc__temp">' + APL.icon(iconFor(w.code, w.day), 54, 1.8) + '<span>' + deg(w.temp) + '</span></div></div>' +
+                  '<div class="wxc__upd">' + esc(APL.t("Updated at {t}", { t: timeText(new Date(w.at || Date.now())) })) + '</div>';
+        } else {
+            var ds = w.days || [];
+            for (i = 0; i < ds.length && i < 5; i++) {
+                row += cell(i ? dayText(ds[i].d) : APL.t("Today"), ds[i].code, true, deg(ds[i].max), '<span>' + deg(ds[i].min) + '</span>');
+            }
+            top = '<div class="wxc__top"><div class="wxc__big">' + deg(w.temp) + '</div><div class="wxc__who"><div class="wxc__place">' + esc(ww.p.name) + '</div><div class="wxc__sky">' +
+                  esc(skyText(w.code, w.day)) + '</div>' +
+                  (typeof w.aqi === "number" ? '<div class="wxc__aqi"><u style="background:' + airColor(w.aqi) + '"></u>' + esc(APL.t("AQI {n}", { n: w.aqi })) + '</div>' : '') + '</div></div>';
+        }
+        return top + '<div class="wxc__row">' + row + '</div>';
+    }
+    /* what the card of Settings shows while there is no answer for the city yet (or none with the hours and the days) */
+    function sampleWeather() {
+        var d = new Date(), h = d.getHours(), i, hours = [], days = [], codes = [2, 3, 61, 0, 2, 3], rains = [0, 0, 40, 10, 0, 20], hh, x;
+        for (i = 0; i < 6; i++) {
+            hh = (h + i) % 24;
+            hours.push({ h: hh, temp: 27 - i, code: codes[i], day: hh >= 6 && hh < 18, rain: rains[i] });
+        }
+        for (i = 0; i < 5; i++) {
+            x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+            days.push({ d: x.getFullYear() + "-" + two(x.getMonth() + 1) + "-" + two(x.getDate()), code: codes[i], max: 31 - i, min: 20 + (i % 2), rain: rains[i] });
+        }
+        return { temp: 27, code: 2, day: true, max: 31, min: 20, rain: 10, at: d.getTime(), aqi: 30, hours: hours, days: days };
+    }
 
     /* The settings a theme gives a clock, as { "bigClockFont": "thin", … }, or null */
     function themeBundle(pre, id) {
@@ -317,13 +432,14 @@
         var c = { pre: pre, mode: mode, over: null, side: null, el: mk("div", "bigclock is-" + mode) };
         var box = mk("div", "bigclock__box"), main = mk("div", "bigclock__main"), time = mk("div", "bigclock__time"),
             deco = mk("div", "bigclock__deco"), date = mk("div", "bigclock__date"), wx = mk("div", "bigclock__wx"),
-            fc = mk("div", "bigclock__fc"), shown = {}, timer = null, dark = false, known = false, L = null;
+            fc = mk("div", "bigclock__fc"), card = mk("div", "bigclock__card"), shown = {}, timer = null, dark = false, known = false, L = null;
         deco.appendChild(mk("i", ""));
         deco.appendChild(mk("i", ""));
         main.appendChild(time);
         main.appendChild(deco);
         [main, date, wx, fc].forEach(function (n) { box.appendChild(n); });
         c.el.appendChild(box);
+        c.el.appendChild(card);
         (host || document.body).appendChild(c.el);
         if (mode !== "preview") clocks.push(c);
 
@@ -345,16 +461,17 @@
                 align: c.side || pick(align, ["left", "center", "right"], "right"),
                 tone: pick(val("Tone"), BC_TONES, "auto"),
                 op: typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1,
-                date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast")
+                date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast"), card: pick(val("Card"), ["off", "hours", "days"], "off")
             };
         }
 
-        /* what the weather widget has to say, or null: on, a city chosen, an answer that is that city's (a sample, in the card of Settings) */
+        /* what the weather has to say, or null: the weather on, a city chosen, an answer that is that city's (in the card of Settings, a
+           sample when there is none, or none with the hours and the days a card needs) */
         function weatherNow() {
-            if (!L.wx) return null;
+            if (!L.wx && L.card === "off") return null;
             var p = place(), w = read();
-            if (sys.pref("weather") && p && w && w.key === keyOf(p) && typeof w.temp === "number") return { p: p, w: w };
-            return mode === "preview" ? { p: { name: APL.t("Your City") }, w: { temp: 27, code: 2, day: true, max: 31, min: 20, rain: 10 } } : null;
+            if (sys.pref("weather") && p && w && w.key === keyOf(p) && typeof w.temp === "number" && (L.card === "off" || (w.hours && w.days))) return { p: p, w: w };
+            return mode === "preview" ? { p: { name: APL.t("Your City") }, w: sampleWeather() } : null;
         }
 
         function setHtml(node, name, html) {
@@ -378,21 +495,23 @@
             }
             if (shown.date !== ds) { shown.date = ds; date.textContent = ds; }
 
-            var ww = weatherNow(), x = "", f = "";
-            if (ww) {
+            var ww = weatherNow(), line = ww && L.wx, x = "", f = "";
+            if (line) {
                 x = APL.icon(iconFor(ww.w.code, ww.w.day), 34, 1.8) + "<span></span>";
                 if (L.fc && typeof ww.w.max === "number" && typeof ww.w.min === "number") {
                     f = APL.t("High {n}°", { n: Math.round(ww.w.max) }) + " · " + APL.t("Low {n}°", { n: Math.round(ww.w.min) }) +
                         (typeof ww.w.rain === "number" ? " · " + APL.t("Rain {n}%", { n: Math.round(ww.w.rain) }) : "");
                 }
             }
-            var label = ww ? Math.round(ww.w.temp) + "° · " + ww.p.name : "";
+            var label = line ? Math.round(ww.w.temp) + "° · " + ww.p.name : "";
             if (shown.wx !== x + label) {
                 shown.wx = x + label;
                 wx.innerHTML = x;
-                if (ww) wx.lastChild.textContent = label;
+                if (line) wx.lastChild.textContent = label;
             }
             if (shown.fc !== f) { shown.fc = f; fc.textContent = f; }
+            setHtml(card, "card", ww && L.card !== "off" ? cardHtml(L.card, ww) : "");
+            if (mode === "home") room();
         };
 
         /* Color > Automatic: light glass digits over a dark picture, dark ones over a bright one. The glass module keeps
@@ -403,7 +522,7 @@
            Only the Home Screen's clock: the screen saver's is over videos, with its own shade. */
         function bounds() {
             var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-            [time, date, wx, fc].forEach(function (n) {
+            [time, date, wx, fc, card].forEach(function (n) {
                 if (!n.offsetWidth || !n.offsetHeight) return;
                 var o = APL.glass.offset(n);
                 x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.h);
@@ -421,6 +540,18 @@
             c.el.classList.toggle("is-dark", d);
         };
 
+        /* The Home Screen's clock, with its card, never reaches the dock (on the right) or the title of the Top Shelf (on the left and
+           in the middle): when it is taller than the room it has, it is drawn smaller, from its own corner. */
+        function room() {
+            var k = 1, o = APL.glass && APL.glass.offset, dock = document.querySelector(".dock"), info = document.querySelector(".shelfinfo");
+            if (o && c.el.offsetHeight) {
+                var limit = L.align === "right" ? (dock ? o(dock).y : 783) - 30 : (info ? o(info).y : 568) - 24;
+                k = Math.max(0.45, Math.min(1, (limit - o(c.el).y) / c.el.offsetHeight));
+            }
+            c.el.style.transformOrigin = L.align === "right" ? "100% 0" : L.align === "left" ? "0 0" : "50% 0";
+            c.el.style.transform = k < 0.999 ? "scale(" + k.toFixed(3) + ")" : "";
+        }
+
         /* the next draw, on the next minute (and again when the screen comes back to the launcher) */
         function schedule() {
             global.clearTimeout(timer);
@@ -433,7 +564,7 @@
         /* in the card of Settings: smaller than life, to fit, on a dark card (a light one for the dark tone) */
         function fit() {
             var s = BC_PREVIEW, room = (host && host.clientWidth ? host.clientWidth : 560) - 90;
-            var w = box.offsetWidth * s, h = box.offsetHeight * s;
+            var w = c.el.offsetWidth * s, h = c.el.offsetHeight * s;
             if (w > room) s *= room / w;
             if (h > room) s *= room / h;
             c.el.style.transform = "translate(-50%, -50%) scale(" + s.toFixed(3) + ")";
@@ -458,7 +589,8 @@
                              " bc-font-" + L.font + " bc-det-" + det + " bc-tone-" + L.tone +
                              (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
             c.el.style.setProperty("--bcs", String(L.size));
-            box.style.opacity = String(L.op);
+            c.el.style.setProperty("--wxs", String(Math.max(0.7, Math.min(1.3, L.size))));      // the card: never tiny, never huge
+            box.style.opacity = card.style.opacity = String(L.op);
             shown = {};
             c.tick();
             if (mode === "home") {
@@ -468,10 +600,11 @@
             } else if (mode === "preview") {
                 fit();
             }
-            // the forecast of the day is new in the saved answer: ask for it now, not in half an hour
-            if (mode !== "preview" && L.fc && sys.pref("weather") && place()) {
+            // the forecast of the day, the hours and the days are new in the saved answer, and the air quality is asked for only now: ask for them now, not in half an hour
+            if ((L.fc || L.card !== "off") && sys.pref("weather") && place()) {
                 var kept = read();
-                if (kept && typeof kept.max !== "number") load(true);
+                if (mode !== "preview" && kept && (typeof kept.max !== "number" || (L.card !== "off" && !kept.hours))) load(true);
+                else if (kept && L.card === "days" && typeof kept.aqi !== "number") air(place(), kept.key);
             }
         };
         return c;
