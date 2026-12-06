@@ -55,6 +55,7 @@
         snow:       '<path d="M7 15h10.2a3.8 3.8 0 0 0 .3-7.6 5.6 5.6 0 0 0-10.8 1.2A3.2 3.2 0 0 0 7 15z"/><circle cx="8.5" cy="19" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="20.6" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="19" r="1" fill="currentColor" stroke="none"/>',
         storm:      '<path d="M7 15h10.2a3.8 3.8 0 0 0 .3-7.6 5.6 5.6 0 0 0-10.8 1.2A3.2 3.2 0 0 0 7 15z"/><path d="M12.8 15.5l-2.2 3.4h3l-2.2 3.4"/>',
         fog:        '<path d="M4 8.5h16M6.5 12.5h11M4 16.5h16"/>',
+        drop:       '<path d="M12 3.2s6 6.1 6 10.6a6 6 0 0 1-12 0c0-4.5 6-10.6 6-10.6z"/>',
         split:      '<rect x="2.5" y="5" width="19" height="14" rx="2.2"/><path d="M12 5v14"/>',
         folder:     '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
         mouse:      '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v6"/>',
