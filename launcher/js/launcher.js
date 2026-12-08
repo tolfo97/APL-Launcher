@@ -1534,9 +1534,11 @@
         url.className = "aplalert__qrurl";
         url.textContent = SUPPORT_PAGE.replace(/^https?:\/\//, "");
         qr.appendChild(url);
-        APL.alert({ title: APL.t("Support APL Launcher"),
-                    message: fromStart ? APL.t("APL Launcher is free and made by one person. If you like it and want it to keep going, you can buy me a coffee on Ko-fi: scan the code with your phone's camera. Thank you!")
-                                       : APL.t("Scan the code with your phone's camera. Thank you!"),
+        var own = APL.sys.original;             // under another name (a fork), the support goes to the author of the original
+        APL.alert({ title: own ? APL.t("Support APL Launcher") : APL.t("Support the Original Author"),
+                    message: !fromStart ? APL.t("Scan the code with your phone's camera. Thank you!")
+                           : own ? APL.t("APL Launcher is free and made by one person. If you like it and want it to keep going, you can buy me a coffee on Ko-fi: scan the code with your phone's camera. Thank you!")
+                                 : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it and want it to keep going, you can buy him a coffee on Ko-fi: scan the code with your phone's camera. Thank you!", { name: APL.sys.name }),
                     node: qr,
                     buttons: fromStart ? [{ label: APL.t("Close") },
                                           { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › Support brings it back")); } }]

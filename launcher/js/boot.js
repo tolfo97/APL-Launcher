@@ -19,7 +19,14 @@
 
     var LOADER = 1;
     var REPO = "tolfo97/APL-Launcher";   // this fork: the screen updates itself from here (the author's releases would replace our changes)
-    var BRANCH = "main";
+    /* Update channels: the branch each one follows. Stable is what has been approved; Test comes first, to be
+       tried on the screen before the approval (Settings › Support › Launcher Update). The choice is kept
+       in "apl.channel" because this file runs before the settings are read. */
+    var CHANNELS = { stable: "main", test: "teste" };
+    var CHANNEL = (function () {
+        try { var c = global.localStorage.getItem("apl.channel"); return CHANNELS.hasOwnProperty(c) ? c : "stable"; } catch (e) { return "stable"; }
+    })();
+    var BRANCH = CHANNELS[CHANNEL];
     var BUILD = global.APL_BUILD || { version: "0", scripts: [], images: [] };
     var RAW = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/launcher/";
 
@@ -47,6 +54,12 @@
     // Updates only on the screen (the PC preview always runs the local version)
     var onTv = !!global.tizen || !!global.APL_TEST_BUNDLE;
     var bundle = onTv ? readBundle() : null;
+    /* A download belongs to the repository and the channel it came from: one kept from another (the
+       launcher this one replaced, the other channel) is not run, and goes. */
+    if (bundle && (bundle.repo !== REPO || bundle.branch !== BRANCH)) {
+        try { global.localStorage.removeItem("apl.bundle"); } catch (e) {}
+        bundle = null;
+    }
     var useBundle = !!(bundle && !bundle.bad && bundle.files && (bundle.loader || 1) <= LOADER &&
                        cmp(bundle.version, BUILD.version) > 0);
 
@@ -59,7 +72,7 @@
         return RAW + p;
     };
     global.APL_UPDATE = {
-        LOADER: LOADER, REPO: REPO, BRANCH: BRANCH, RAW: RAW, cmp: cmp,
+        LOADER: LOADER, REPO: REPO, BRANCH: BRANCH, RAW: RAW, cmp: cmp, CHANNEL: CHANNEL, CHANNELS: CHANNELS,
         installed: BUILD.version,
         running: useBundle ? bundle.version : BUILD.version,
         fromBundle: useBundle

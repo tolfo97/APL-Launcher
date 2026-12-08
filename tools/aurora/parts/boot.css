@@ -1,0 +1,44 @@
+
+/* ===================== AURORA START-UP =====================
+   The start-up screen of Aurora (tools/aurora/export.py adds it to this file): the letter A drawn by two
+   ribbons of aurora that rise, the wave across them, the curtain of light behind, and the name. Only
+   transform and opacity move, each on a small element of its own, so the screen keeps animating even while
+   the scripts are still loading; nothing is blurred or filtered. */
+.boot__mark--aurora { gap: 30px; opacity: 1; }
+.boot__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.boot__logo { position: relative; width: 260px; height: 260px; }
+.boot__logo > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; will-change: transform, opacity; }
+.boot__halo {
+    position: absolute; left: -60%; top: -60%; width: 220%; height: 220%;
+    background: radial-gradient(closest-side, rgba(47, 217, 192, 0.30), rgba(106, 92, 255, 0.14) 55%, rgba(0, 0, 0, 0) 100%);
+    opacity: 0; transform: scale(0.7); will-change: transform, opacity;
+    animation: auroraHalo 1.1s ease-out 0.1s forwards, auroraBreath 3.6s ease-in-out 1.3s infinite;
+}
+.boot__rib--l { transform-origin: 50% 100%; animation: auroraGrow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s forwards; }
+.boot__rib--r { transform-origin: 50% 100%; animation: auroraGrow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.4s forwards; }
+.boot__rib--w { transform-origin: 50% 60%; animation: auroraWave 0.5s ease-out 0.8s forwards; }
+.boot__veil { animation: auroraVeil 1s ease-out 0.55s forwards; }
+.boot__star {
+    position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%;
+    background: #fff; opacity: 0; will-change: opacity;
+    animation: auroraStar 3s ease-in-out 1s infinite;
+}
+.boot__star--1 { left: 77%; top: 23%; }
+.boot__star--2 { left: 23%; top: 29%; width: 5px; height: 5px; margin: -2px 0 0 -2px; animation-delay: 1.9s; }
+.boot__word {
+    font-size: 54px; font-weight: 300; letter-spacing: 20px; margin-right: -20px; text-transform: uppercase;
+    opacity: 0; transform: translateY(8px); will-change: transform, opacity;
+    animation: auroraWord 0.6s ease-out 0.85s forwards;
+}
+@keyframes auroraHalo   { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@keyframes auroraBreath { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
+@keyframes auroraGrow   { from { opacity: 0; transform: translateY(26px) scaleY(0.72); } to { opacity: 1; transform: none; } }
+@keyframes auroraWave   { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
+@keyframes auroraVeil   { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+@keyframes auroraStar   { 0%, 100% { opacity: 0; } 45%, 55% { opacity: 0.9; } }
+@keyframes auroraWord   { from { opacity: 0; transform: translateY(8px); } to { opacity: 0.92; transform: none; } }
+/* Reduce Motion, and a start-up that drags on (launcher.js): the finished picture, nothing moving */
+.reduce-motion .boot__logo > svg, .boot--slow .boot__logo > svg { animation: none; opacity: 1; transform: none; }
+.reduce-motion .boot__halo, .boot--slow .boot__halo { animation: none; opacity: 1; transform: none; }
+.reduce-motion .boot__word, .boot--slow .boot__word { animation: none; opacity: 0.92; transform: none; }
+.reduce-motion .boot__star, .boot--slow .boot__star { animation: none; opacity: 0.8; }

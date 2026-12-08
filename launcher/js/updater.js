@@ -77,7 +77,7 @@
                 return getText(U.RAW + p).then(function (t) { files[p] = t; });
             })).then(function () {
                 save({ version: v.version, loader: v.loader || 1, scripts: v.scripts, styles: v.styles,
-                       body: v.body || null, files: files, at: Date.now() });
+                       body: v.body || null, files: files, at: Date.now(), repo: U.REPO, branch: U.BRANCH });
                 APL.toast(APL.t("Update {v} installed — {notes}", { v: v.version, notes: v.notes || APL.t("new launcher features") }));
                 restartWhenIdle();
             });
@@ -97,6 +97,28 @@
             if (open) { setTimeout(wait, 20000); return; }
             global.location.reload();
         }, 4000);
+    }
+
+    /* The update channel (boot.js): "stable" follows the approved versions, "test" the ones still being tried.
+       Only a loader that knows channels (U.CHANNELS) has them. Changing it forgets the downloaded version,
+       restarts, and the first check of the new channel runs a few seconds after the start. */
+    function channel() { return U.CHANNEL || "stable"; }
+    function hasChannels() { return !!U.CHANNELS && !APL.ccOverlay && !(APL.platform && !APL.platform.updates); }
+    function setChannel(c) {
+        if (!hasChannels() || !U.CHANNELS.hasOwnProperty(c) || c === channel()) return;
+        try {
+            global.localStorage.setItem("apl.channel", c);
+            global.localStorage.removeItem("apl.bundle");
+            global.localStorage.setItem("apl.checkNow", "1");
+        } catch (e) { APL.toast(APL.t("Update failed: {error}. Try again later.", { error: e.message })); return; }
+        APL.toast(c === "test" ? APL.t("Test channel: the launcher is restarting…") : APL.t("Stable channel: the launcher is restarting…"));
+        setTimeout(function () { global.location.reload(); }, 1400);
+    }
+    /* Right after a change of channel: look for the new version without waiting for the half minute */
+    if (hasChannels() && !sys.PREVIEW) {
+        var now = false;
+        try { now = global.localStorage.getItem("apl.checkNow") === "1"; global.localStorage.removeItem("apl.checkNow"); } catch (e) {}
+        if (now) setTimeout(function () { check(true); }, 6000);
     }
 
     /* Go back to the version installed by APL Launcher Setup */
@@ -148,5 +170,6 @@
     }
 
     APL.updater = { check: check, reset: reset, running: function () { return U.running; },
-                    installed: function () { return U.installed; }, fromBundle: function () { return U.fromBundle; } };
+                    installed: function () { return U.installed; }, fromBundle: function () { return U.fromBundle; },
+                    channel: channel, hasChannels: hasChannels, setChannel: setChannel };
 })(window);
