@@ -24,6 +24,7 @@ Este repositório é um fork pessoal do [APL Launcher](https://github.com/Knikt/
 - **Quer o APL Launcher para qualquer TV, com o suporte do autor?** Use o [projeto original](https://github.com/Knikt/APL-Launcher).
 - **Quer o que está aqui?** É a lista logo abaixo. O que este fork não mexeu (LG, Android TV, APL Overlay, debloat) continua sendo o código do original, sem testes novos.
 - As versões são **1.99.x**, sempre acima das do original (1.3.x): assim a atualização automática dele nunca troca esta compilação.
+- A **[Aurora](https://github.com/tolfo97/Aurora)** é a versão publicada daqui, com nome, versões (2.x.y), logo e abertura próprios e o crédito ao original: só recebe o que foi aprovado. Este repositório é o laboratório onde as novidades são feitas e testadas; o script que monta a Aurora está em [`tools/aurora/`](tools/aurora/README.md).
 
 ## O que este fork acrescenta
 
