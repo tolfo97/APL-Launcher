@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1640"/><stop offset="1" stop-color="#04050c"/></linearGradient>
+    <radialGradient id="halo" cx="50%" cy="48%" r="56%"><stop offset="0" stop-color="#2fd9c0" stop-opacity=".30"/><stop offset=".6" stop-color="#6a5cff" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rib" gradientUnits="userSpaceOnUse" x1="0" y1="414" x2="0" y2="92"><stop offset="0" stop-color="#3ee6a8"/><stop offset=".5" stop-color="#37c8f6"/><stop offset="1" stop-color="#a47dff"/></linearGradient>
+    <linearGradient id="veil" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="450" y2="0"><stop offset="0" stop-color="#3ee6a8" stop-opacity="0"/><stop offset=".45" stop-color="#37c8f6" stop-opacity=".66"/><stop offset="1" stop-color="#d27bff" stop-opacity=".0"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#halo)"/>
+  <!-- the curtain behind the letter -->
+  <path d="M60 352 C 160 262 252 372 452 186" fill="none" stroke="url(#veil)" stroke-width="46" stroke-linecap="round"/>
+  <g fill="none" stroke="url(#rib)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 102 C 228 196 178 294 124 406" stroke-width="36"/>
+    <path d="M256 102 C 284 196 334 294 388 406" stroke-width="36"/>
+    <path d="M178 316 C 224 288 292 344 334 308" stroke-width="22"/>
+  </g>
+  <g fill="#fff">
+    <circle cx="396" cy="118" r="8" opacity=".92"/>
+    <circle cx="116" cy="150" r="4.5" opacity=".7"/>
+  </g>
+</svg>

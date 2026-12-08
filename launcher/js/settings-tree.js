@@ -99,6 +99,34 @@
         ];
     }
 
+    /* Launcher Update › the update channel (boot.js, updater.js): only where the loader has channels. */
+    function channelRows() {
+        var u = APL.updater;
+        if (!u || !u.hasChannels || !u.hasChannels()) return [];
+        var test = u.channel() === "test";
+        return [
+            info(APL.t("Update Channel"), function () { return test ? APL.t("Test") : APL.t("Stable"); },
+                APL.t("Stable: the versions already approved. Test: new versions to try before they are approved; they may have faults.")),
+            action(test ? APL.t("Switch to the Stable Channel") : APL.t("Switch to the Test Channel"), function () {
+                APL.alert({
+                    title: test ? APL.t("Stable Channel") : APL.t("Test Channel"),
+                    message: test ? APL.t("The launcher goes back to the approved versions and restarts.")
+                                  : APL.t("The launcher restarts and gets the versions still being tried, before they are approved. They may have faults: the Stable channel is always there to go back."),
+                    focus: 0,
+                    buttons: [{ label: APL.t("Cancel") }, { label: APL.t("Switch"), run: function () { u.setChannel(test ? "stable" : "test"); } }]
+                });
+            }, APL.t("Changes where the launcher takes its updates from."), "update")
+        ];
+    }
+    /* About This Screen: the app, and, for a fork that has another name, the original it is based on. */
+    function aboutApp() {
+        if (sys.original) return [info("APL Launcher", function () { return APL.t("Version {v}", { v: sys.version }); }, APL.t("Created by Knikt (Gero Corp.)"))];
+        return [
+            info(sys.name, function () { return APL.t("Version {v}", { v: sys.version }); }, APL.t("A fork of APL Launcher, under the MIT license.")),
+            info("APL Launcher", function () { return "Knikt (Gero Corp.)"; }, APL.t("The original launcher this one is based on: github.com/Knikt/APL-Launcher"))
+        ];
+    }
+
     /* Tint: 15 is neutral, below it more green, above it more red. */
     function tintText(v) { return v === 15 ? "0/0" : v < 15 ? APL.t("G{n}", { n: 15 - v }) : APL.t("tint|R{n}", { n: v - 15 }); }
     function signed(v) { return v > 0 ? "+" + v : String(v); }
@@ -385,12 +413,14 @@
                     toggle(APL.t("Automatic updates"), "autoUpdate",
                         APL.t("The launcher checks GitHub every 6 hours and installs the new version on its own. Nothing to do on the PC.")),
                     action(APL.t("Check for Update"), function () { if (APL.updater) APL.updater.check(true); },
-                        APL.t("Checks right away for a new version."), "update"),
+                        APL.t("Checks right away for a new version."), "update")
+                ].concat(channelRows(), [
                     action(APL.t("Go Back to the Installed Version"), function () { if (APL.updater) APL.updater.reset(); },
                         APL.t("Forgets the downloaded updates and goes back to the version installed by APL Launcher Setup."), "reset")
-                ], APL.t("Automatic updates from GitHub.")),
-                action(APL.t("Support APL Launcher"), function () { APL.showSupport(); },
-                    APL.t("APL Launcher is free and made by one person. If you like it, you can buy me a coffee on Ko-fi: OK shows a code to scan with your phone."), "sparkle"),
+                ]), APL.t("Automatic updates from GitHub.")),
+                action(sys.original ? APL.t("Support APL Launcher") : APL.t("Support the Original Author"), function () { APL.showSupport(); },
+                    sys.original ? APL.t("APL Launcher is free and made by one person. If you like it, you can buy me a coffee on Ko-fi: OK shows a code to scan with your phone.")
+                                 : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it, you can buy him a coffee on Ko-fi: OK shows a code to scan with your phone.", { name: sys.name }), "sparkle"),
                 toggle(APL.t("Reminder at Start-Up"), "supportReminder",
                     APL.t("After each full start of the screen, the Ko-fi code shows once over the Home Screen. Back or OK closes it.")),
                 menu(APL.t("About This Screen"), "info", [
@@ -402,11 +432,11 @@
                     info(APL.t("Storage"), sys.storage),
                     info(APL.t("IP Address"), function () { return sys.network().ip; }),
                     info(APL.t("Link to Vetro"), function () { return sys.vetroLink(); },
-                        APL.t("How the launcher talks to Vetro. Through the bridge it reads the screen's settings; without it, orders still go out but the settings show Unavailable.")),
-                    info("APL Launcher", function () { return APL.t("Version {v}", { v: sys.version }); }, APL.t("Created by Knikt (Gero Corp.)")),
+                        APL.t("How the launcher talks to Vetro. Through the bridge it reads the screen's settings; without it, orders still go out but the settings show Unavailable."))
+                ].concat(aboutApp(), [
                     info(APL.t("Sources"), function () { return "TMDB, YouTube, App Store, Apple Music"; },
                         APL.t("Movies and shows: This product uses the TMDB API but is not endorsed or certified by TMDB."))
-                ], APL.t("Model, software and storage."))
+                ]), APL.t("Model, software and storage."))
             ], APL.t("Launcher updates, about.")),
 
             action(APL.t("Sources"), function () { APL.openSources(); },
