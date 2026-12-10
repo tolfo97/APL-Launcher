@@ -104,12 +104,13 @@ def build(tree, version, notes):
     # the start-up mark: the markup of the boot screen, and its CSS at the end of the stylesheet
     boot = os.path.join(tree, "launcher/index.html")
     html = read(boot)
-    m = re.search(r'[ \t]*<div class="boot__mark">.*?</div>\n', html, re.S)
-    if not m or html.count('class="boot__mark"') != 1:
+    m = re.search(r'[ \t]*<div class="boot__mark[^"]*">.*?<span class="boot__bar"><i></i></span>\s*</div>\n', html, re.S)
+    if not m or html.count('<div class="boot__mark') != 1:
         sys.exit("export: index.html: the start-up mark was not found once")
     write(boot, html[:m.start()] + read(os.path.join(PARTS, "boot.html")) + html[m.end():])
     css = os.path.join(tree, "launcher/css/launcher.css")
-    write(css, read(css).rstrip("\n") + "\n" + read(os.path.join(PARTS, "boot.css")))
+    base = read(css).split("/* ===================== AURORA START-UP")[0]   # the lab may already carry it
+    write(css, base.rstrip("\n") + "\n" + read(os.path.join(PARTS, "boot.css")))
 
     # the overlay: README, CHANGELOG, CATALOG, the icon, the logo, the Apps2Samsung entry
     for base, _, names in os.walk(OVERLAY):
