@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.30 · 09/12/2026
+
+- **Novo ícone e abertura animada.** A tela de início mostra o ícone novo subindo de um brilho suave, com um reflexo que passa uma vez e o nome embaixo. Usa só movimento e transparência (leve para a TV); com "reduzir movimento" ou uma abertura lenta aparece a imagem parada.
+
 ## 1.99.29 · 08/12/2026
 
 - **Canais de atualização** em *Ajustes › Suporte › Atualização do launcher*: **Estável** (a branch `main`) e **Teste** (a branch `teste`), com um aviso antes de trocar. A versão baixada agora vale só para o repositório e o canal de onde veio, então trocar de canal, ou de repositório, nunca roda o código do outro. É o carregador (`boot.js`) que lê o canal: numa TV que ainda tem o carregador antigo a linha nem aparece.

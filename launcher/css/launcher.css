@@ -1737,3 +1737,35 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
 .mode-grid .bigclock.is-home, .has-wdg .bigclock.is-home, .has-cc .bigclock.is-home, .has-sources .bigclock.is-home, .has-search .bigclock.is-home,
 .has-settings .bigclock.is-home, .has-profiles .bigclock.is-home, .mode-full .bigclock.is-home { opacity: 0; }
+
+/* ===================== AURORA START-UP =====================
+   The start-up screen of Aurora (tools/aurora/export.py adds it to this file): the icon rises out of a glow,
+   then the name. Only transform and opacity move, each on a small element of its own, so the screen keeps
+   animating while the scripts are still loading; nothing is blurred or filtered. */
+.boot__mark--aurora { gap: 20px; opacity: 1; }
+.boot__logo { position: relative; width: 256px; height: 256px; }
+.boot__icon { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; will-change: transform, opacity;
+    animation: auroraIcon 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s forwards; }
+.boot__halo {
+    position: absolute; left: -50%; top: -50%; width: 200%; height: 200%;
+    background: radial-gradient(closest-side, rgba(47, 160, 255, 0.30), rgba(120, 80, 255, 0.14) 55%, rgba(0, 0, 0, 0) 100%);
+    opacity: 0; transform: scale(0.7); will-change: transform, opacity;
+    animation: auroraHalo 1.1s ease-out 0.1s forwards, auroraBreath 3.6s ease-in-out 1.3s infinite;
+}
+.boot__shine { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 28%; overflow: hidden; pointer-events: none; }
+.boot__shine i { position: absolute; left: -60%; top: -20%; width: 40%; height: 140%; opacity: 0; will-change: transform, opacity;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.35), rgba(255,255,255,0)); transform: skewX(-20deg) translateX(0);
+    animation: auroraShine 1.1s ease-in-out 1s forwards; }
+@keyframes auroraShine { 0% { opacity: 0; transform: skewX(-20deg) translateX(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: skewX(-20deg) translateX(520%); } }
+.boot__word, .boot__sub { opacity: 0; transform: translateY(8px); will-change: transform, opacity; }
+.boot__word { font-size: 60px; font-weight: 600; letter-spacing: 0; margin-right: 0; animation: auroraWord 0.6s ease-out 0.7s forwards; }
+.boot__sub { font-size: 26px; letter-spacing: 14px; margin-right: -14px; color: rgba(190, 195, 225, 0.8); animation: auroraWord 0.6s ease-out 0.9s forwards; }
+@keyframes auroraIcon   { from { opacity: 0; transform: translateY(24px) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes auroraHalo   { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@keyframes auroraBreath { 0%, 100% { opacity: 1; } 50% { opacity: 0.62; } }
+@keyframes auroraWord   { from { opacity: 0; transform: translateY(8px); } to { opacity: 0.92; transform: none; } }
+.reduce-motion .boot__shine, .boot--slow .boot__shine { display: none; }
+/* Reduce Motion, and a start-up that drags on (launcher.js): the finished picture, nothing moving */
+.reduce-motion .boot__icon, .boot--slow .boot__icon { animation: none; opacity: 1; transform: none; }
+.reduce-motion .boot__halo, .boot--slow .boot__halo { animation: none; opacity: 1; transform: none; }
+.reduce-motion .boot__word, .reduce-motion .boot__sub, .boot--slow .boot__word, .boot--slow .boot__sub { animation: none; opacity: 0.92; transform: none; }
