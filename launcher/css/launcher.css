@@ -1630,6 +1630,16 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 @keyframes bcToneA { from { opacity: 0; } }
 @keyframes bcToneB { from { opacity: 0; } }
 .perf .bigclock__box, .reduce-motion .bigclock__box, .perf .bigclock__card, .reduce-motion .bigclock__card { animation: none !important; }
+/* Opacity 100%: a solid color, no glass (the digits' gradient and the text were still a little see-through) */
+.bigclock.bc-solid { --bc-a: #fff; --bc-b: #fff; --bc-line: #fff; --bc-txt: #fff; --bc-txt2: #fff; --bc-fill: transparent; }
+.bigclock.bc-solid.bc-tone-dark, .bigclock.bc-solid.bc-tone-auto.is-dark, .theme-light .bigclock.bc-solid.is-home.bc-tone-auto:not(.is-known) {
+    --bc-a: #181a20; --bc-b: #181a20; --bc-line: #181a20; --bc-txt: #181a20; --bc-txt2: #181a20; }
+.bigclock.bc-solid.bc-tone-cyan { --bc-a: #7cf5ea; --bc-b: #7cf5ea; --bc-line: #7cf5ea; --bc-txt: #7cf5ea; --bc-txt2: #7cf5ea; }
+.bigclock.bc-solid.bc-tone-green { --bc-a: #8df58a; --bc-b: #8df58a; --bc-line: #8df58a; --bc-txt: #8df58a; --bc-txt2: #8df58a; }
+.bigclock.bc-solid.bc-tone-yellow { --bc-a: #ffe46b; --bc-b: #ffe46b; --bc-line: #ffe46b; --bc-txt: #ffe46b; --bc-txt2: #ffe46b; }
+.bigclock.bc-solid.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #ffb15c; --bc-line: #ffb15c; --bc-txt: #ffb15c; --bc-txt2: #ffb15c; }
+.bigclock.bc-solid.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #ff8fc2; --bc-line: #ff8fc2; --bc-txt: #ff8fc2; --bc-txt2: #ff8fc2; }
+.bigclock.bc-solid.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #c4a1ff; --bc-line: #c4a1ff; --bc-txt: #c4a1ff; --bc-txt2: #c4a1ff; }
 .bigclock.is-home.bc-right { right: 64px; }
 .bigclock.is-home.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
 .bigclock.is-home.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */
