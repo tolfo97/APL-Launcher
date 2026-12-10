@@ -587,7 +587,7 @@
             var det = L.style === "analog" && L.detail !== "frame" ? "none" : L.detail;
             c.el.className = "bigclock is-" + mode + " bc-" + L.style + (L.style === "digital" ? " bc-" + L.orient : "") + " bc-" + L.align +
                              " bc-font-" + L.font + " bc-det-" + det + " bc-tone-" + L.tone +
-                             (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
+                             (L.op >= 1 ? " bc-solid" : "") + (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
             c.el.style.setProperty("--bcs", String(L.size));
             c.el.style.setProperty("--wxs", String(Math.max(0.7, Math.min(1.3, L.size))));      // the card: never tiny, never huge
             box.style.opacity = card.style.opacity = String(L.op);
