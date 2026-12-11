@@ -29,7 +29,6 @@
     var FOOTBALL = "https://api.football-data.org/v4";
     var CACHE_KEY = "apl.brasil.cache", AUTH_KEY = "apl.trakt.auth";
 
-    function esc(s) { return String(s == null ? "" : s); }
     function two(n) { return (n < 10 ? "0" : "") + n; }
 
     /* ---------- small cache, kept on the screen ----------
@@ -42,12 +41,13 @@
     function cacheGet(key, ttl) {
         var c = cacheAll()[key];
         if (!c || c.data === undefined) return null;
-        return { data: c.data, fresh: Date.now() - (c.t || 0) < ttl };
+        var age = Date.now() - (c.t || 0);
+        return { data: c.data, fresh: age < ttl, age: age };
     }
-    function cachePut(key, data) {
+    function cachePut(key, data, at) {
         try {
             var all = cacheAll(), keys = Object.keys(all);
-            all[key] = { t: Date.now(), data: data };
+            all[key] = { t: at || Date.now(), data: data };
             keys = Object.keys(all).sort(function (a, b) { return (all[a].t || 0) - (all[b].t || 0); });
             while (keys.length > 80) delete all[keys.shift()];
             global.localStorage.setItem(CACHE_KEY, JSON.stringify(all));
@@ -61,36 +61,82 @@
             global.localStorage.setItem(CACHE_KEY, JSON.stringify(all));
         } catch (e) {}
     }
-    function cached(key, ttl, load) {
+    /* An empty answer (null / []) is only kept briefly - a negative cache of at
+       most 5 minutes - never for the full TTL: OMDb's "not found" must not sit
+       for 7 days, an empty playlist list not for 30 minutes. An error is never
+       cached at all: the stale copy (if young enough) is served instead, so a
+       blink of the network cannot poison a good shelf with emptiness.
+       maxStale: past that age a stale copy is not served as if it were current
+       (Spotify Now Playing, headlines); force: re-read even when fresh, but
+       keep the stale copy as the fallback if the re-read fails. */
+    /* Disconnect / key removed or changed: the account's auth, its cached lists,
+       its Home cards (widgets.js) and its Top Shelf rows (liveshelf.js cache)
+       all go, so Home never shows the previous account. */
+    function purgeAccount(prefix, authKey, cardId) {
+        if (authKey) { try { global.localStorage.removeItem(authKey); } catch (e) {} }
+        if (prefix) cacheDrop(prefix);
+        if (APL.widgets && APL.widgets.clearCards && cardId) APL.widgets.clearCards([cardId]);
+        if (APL.clearLiveItems && cardId) APL.clearLiveItems(cardId.replace(/^apl\./, ""));
+        if (APL.live && APL.live.clearCache) APL.live.clearCache();
+        if (APL.onLiveSources) APL.onLiveSources();
+    }
+    function purgeForKey(id) {
+        if (id === "trakt" || id === "traktsecret") purgeAccount("trakt:", AUTH_KEY, "apl.trakt");
+        else if (id === "spotify") purgeAccount("spotify:", "apl.spotify.auth", "apl.spotify");
+        else if (id === "football") purgeAccount("football:", null, "apl.football");
+        else if (id === "anilist") purgeAccount("anilist:", null, "apl.anilist");
+        else if (id === "omdb") cacheDrop("omdb:");
+    }
+    function cached(key, ttl, load, maxStale, force) {
         var hit = cacheGet(key, ttl);
-        if (hit && hit.fresh) return Promise.resolve(hit.data);
-        return load().then(function (data) { return cachePut(key, data); }, function (e) {
-            if (hit) return hit.data;
+        if (hit && hit.fresh && !force) return Promise.resolve(hit.data);
+        return load().then(function (data) {
+            var empty = data == null || (Object.prototype.toString.call(data) === "[object Array]" && !data.length);
+            if (empty) {
+                var neg = Math.min(ttl, 5 * 60 * 1000);
+                return cachePut(key, data, Date.now() - (ttl - neg));
+            }
+            return cachePut(key, data);
+        }, function (e) {
+            if (hit && (!maxStale || hit.age < maxStale)) return hit.data;
             throw e;
         });
+    }
+    /* Only a refused credential ends a connection: 400/401 or invalid_grant.
+       Offline, a timeout or a 5xx keeps the auth - the next try may work. */
+    function authRefused(e) {
+        return !!e && (e.status === 400 || e.status === 401 || e.code === "invalid_grant");
     }
 
     /* ---------- fetch with a timeout, always ----------
        8 s, like liveshelf.js: a service that never answers must
        not leave a shelf or a panel waiting for ever. */
+    function httpError(r, body) {
+        var e = new Error("HTTP " + r.status);
+        e.status = r.status;
+        if (body && (body.error || body.error_description)) e.code = body.error || "";
+        return e;
+    }
     function fetchJson(url, opts) {
         opts = opts || {};
-        function bad(r) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
         var init = { method: opts.method || "GET", headers: opts.headers || {} };
         if (opts.body !== undefined) {
             init.body = JSON.stringify(opts.body);
             init.headers["Content-Type"] = "application/json";
         }
-        if (typeof global.AbortController === "undefined") {
-            return global.fetch(url, init).then(function (r) { if (!r.ok) bad(r); return r.json(); });
+        function read(r) {
+            if (r.ok) return r.json();
+            return r.json().then(function (b) { throw httpError(r, b); },
+                                 function () { throw httpError(r, null); });
         }
+        if (typeof global.AbortController === "undefined") return global.fetch(url, init).then(read);
         var c = new global.AbortController();
         var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, opts.timeout || 8000);
         init.signal = c.signal;
-        return global.fetch(url, init).then(function (r) {
-            clearTimeout(t);
-            if (!r.ok) bad(r);
-            return r.json();
+        /* The timeout covers the body too: it is only cleared once json()
+           has settled, so a body that stalls halfway still aborts. */
+        return global.fetch(url, init).then(read).then(function (d) {
+            clearTimeout(t); return d;
         }, function (e) { clearTimeout(t); throw e; });
     }
 
@@ -136,7 +182,13 @@
                                        priority: p.display_priority == null ? 99 : p.display_priority });
                         });
                     });
-                    out.sort(function (a, b) { return a.priority - b.priority; });
+                    /* Streaming first, then rent/buy, priority inside each kind -
+                       and only then the cut, so rent/buy can never push a
+                       streaming service out of the list. */
+                    var rank = { stream: 0, rent: 1, buy: 2 };
+                    out.sort(function (a, b) {
+                        return (rank[a.kind] - rank[b.kind]) || (a.priority - b.priority);
+                    });
                     return { region: region, link: r.link || "", providers: out.slice(0, 8) };
                 });
         }).catch(function () { return null; });
@@ -165,23 +217,33 @@
         return h;
     }
     /* The access token lasts months; when it is about to end, the refresh token (kept only on
-       the screen, like the token itself) trades for a new pair. A failed refresh disconnects
-       quietly: the panel then asks to connect again, the shelves just stop showing. */
+       the screen, like the token itself) trades for a new pair. One refresh at a time
+       (single-flight: concurrent shelves share the same POST). Only a refused refresh
+       (400/401/invalid_grant) disconnects; offline or a 5xx keeps the auth for the next try. */
+    var traktRefresh = null;
     function traktToken() {
         var a = traktAuth();
         if (!traktConfigured() || !a || !a.access) return Promise.resolve(null);
         if (!a.expires || a.expires - Date.now() > 24 * 3600 * 1000) return Promise.resolve(a);
         if (!a.refresh) { traktSaveAuth(null); return Promise.resolve(null); }
-        return fetchJson(TRAKT + "/oauth/token", {
+        if (traktRefresh) return traktRefresh;
+        traktRefresh = fetchJson(TRAKT + "/oauth/token", {
             method: "POST", headers: traktHeaders(null),
             body: { refresh_token: a.refresh, client_id: KEYS.trakt, client_secret: KEYS.traktsecret,
                     redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" }
         }).then(function (d) {
+            traktRefresh = null;
+            if (!d || !d.access_token) return null;   // no token in the answer: keep the old auth
             var next = { access: d.access_token, refresh: d.refresh_token || a.refresh,
                          expires: Date.now() + (d.expires_in || 0) * 1000, username: a.username || "" };
             traktSaveAuth(next);
             return next;
-        }).catch(function () { traktSaveAuth(null); cacheDrop("trakt:"); return null; });
+        }).catch(function (e) {
+            traktRefresh = null;
+            if (authRefused(e)) { traktSaveAuth(null); cacheDrop("trakt:"); }
+            return null;
+        });
+        return traktRefresh;
     }
     function traktGet(path) {
         return traktToken().then(function (a) {
@@ -209,8 +271,8 @@
         if (!traktConnected()) return Promise.resolve([]);
         return cached("trakt:continue", 15 * 60 * 1000, function () {
             return Promise.all([
-                traktGet("/sync/playback/movies?limit=20").catch(function () { return []; }),
-                traktGet("/sync/playback/episodes?limit=20").catch(function () { return []; })
+                traktGet("/sync/playback/movies?limit=20"),
+                traktGet("/sync/playback/episodes?limit=20")
             ]).then(function (res) {
                 var out = [];
                 (res[0] || []).forEach(function (x) {
@@ -220,6 +282,7 @@
                 (res[1] || []).forEach(function (x) {
                     var ep = x.episode || {};
                     var t = traktTitle("tv", x.show, { progress: (x.progress || 0) / 100, at: x.paused_at || "",
+                        isEpisode: true, epIds: ep.ids || null,
                         sub: ep.season != null && ep.number != null ? "S" + ep.season + " E" + ep.number : "" });
                     if (t) out.push(t);
                 });
@@ -232,8 +295,8 @@
         if (!traktConnected()) return Promise.resolve([]);
         return cached("trakt:watchlist", 15 * 60 * 1000, function () {
             return Promise.all([
-                traktGet("/sync/watchlist/movies/added/desc?limit=20").catch(function () { return []; }),
-                traktGet("/sync/watchlist/shows/added/desc?limit=20").catch(function () { return []; })
+                traktGet("/sync/watchlist/movies/added/desc?limit=20"),
+                traktGet("/sync/watchlist/shows/added/desc?limit=20")
             ]).then(function (res) {
                 var out = [];
                 (res[0] || []).forEach(function (x) {
@@ -253,8 +316,8 @@
         if (!traktConnected()) return Promise.resolve([]);
         return cached("trakt:recommendations", 6 * 3600 * 1000, function () {
             return Promise.all([
-                traktGet("/recommendations/movies?limit=10").catch(function () { return []; }),
-                traktGet("/recommendations/shows?limit=10").catch(function () { return []; })
+                traktGet("/recommendations/movies?limit=10"),
+                traktGet("/recommendations/shows?limit=10")
             ]).then(function (res) {
                 var out = [];
                 (res[0] || []).forEach(function (m) { var t = traktTitle("movie", m); if (t) out.push(t); });
@@ -267,6 +330,7 @@
         var ids = {};
         if (t.id) ids.tmdb = t.id;
         if (t.traktId) ids.trakt = t.traktId;
+        if (!ids.tmdb && !ids.trakt) throw new Error("trakt: no ids");
         var body = {};
         body[t.kind === "tv" ? "shows" : "movies"] = [{ ids: ids }];
         return body;
@@ -278,8 +342,21 @@
         });
     }
     function traktMarkWatched(t) {
-        var body = traktBody(t), list = body[t.kind === "tv" ? "shows" : "movies"];
-        list[0].watched_at = new Date().toISOString();
+        var body;
+        if (t.isEpisode) {
+            /* An episode from Continue Watching marks that episode only, never
+               the whole series. Without the episode's ids there is no safe
+               mark, so it fails instead of claiming success. */
+            var ep = t.epIds || {}, ids = {};
+            if (ep.trakt) ids.trakt = ep.trakt;
+            if (ep.tmdb) ids.tmdb = ep.tmdb;
+            if (ep.imdb) ids.imdb = ep.imdb;
+            if (!ids.trakt && !ids.tmdb && !ids.imdb) return Promise.reject(new Error("trakt: no episode ids"));
+            body = { episodes: [{ ids: ids, watched_at: new Date().toISOString() }] };
+        } else {
+            body = traktBody(t);
+            body[t.kind === "tv" ? "shows" : "movies"][0].watched_at = new Date().toISOString();
+        }
         return traktPost("/sync/history", body).then(function () {
             cacheDrop("trakt:");
             return true;
@@ -342,11 +419,14 @@
     /* One bundle, cached 20 minutes: teams + table + matches around today. The free plan allows
        10 calls a minute and delayed scores; three calls every 20 minutes is far inside it, and
        a stale bundle is served when the network fails. */
+    var footballFlight = null;
     function footballData(force) {
         if (!footballConfigured()) return Promise.resolve(null);
+        if (footballFlight) return footballFlight;   // one bundle in flight, however many clicks
         var key = "football:bsa";
-        if (force) cacheDrop(key);
-        return cached(key, 20 * 60 * 1000, function () {
+        /* force re-reads but keeps the stale bundle as fallback (cached's force):
+           Refresh offline still shows the last table, never an empty panel. */
+        footballFlight = cached(key, 20 * 60 * 1000, function () {
             var now = new Date(), from = new Date(now.getTime() - 14 * 24 * 3600 * 1000),
                 to = new Date(now.getTime() + 30 * 24 * 3600 * 1000);
             return Promise.all([
@@ -378,7 +458,11 @@
                 });
                 return { teams: teams, table: table, matches: matches };
             });
-        }).catch(function () { return null; });
+        }, 0, !!force).then(function (data) {
+            footballFlight = null;
+            return data;
+        }, function () { footballFlight = null; return null; });
+        return footballFlight;
     }
     function chosenTeam(data) {
         var id = sys.pref("footballTeam");
@@ -445,6 +529,14 @@
 
     /* ---------- panels (Trakt / Brasileirão), tvOS 27 glass ---------- */
     var root = null, titleEl, noteEl, listEl, fieldEl, nav = null, isOpen = false, rows = [], backStack = [], pollTimer = null;
+    /* Panel generation: every screen that starts async work takes the next
+       generation; a continuation only draws (or saves an auth) if it is still
+       the current one and the panel is open. Cancel/Back/close bump it, so a
+       fetch that lands late can neither reopen the panel nor connect an
+       account the user already cancelled. */
+    var panelGen = 0, spotifyTimer = null;
+    function nextGen() { return ++panelGen; }
+    function alive(gen) { return isOpen && gen === panelGen; }
     function el(tag, cls, text) {
         var e = document.createElement(tag);
         if (cls) e.className = cls;
@@ -487,6 +579,8 @@
         fieldEl.style.display = "none"; fieldEl.blur();
         var oldQr = root.querySelector(".brasil__qr");
         if (oldQr) oldQr.parentNode.removeChild(oldQr);
+        var oldUrl = root.querySelector(".brasil__qrurl");
+        if (oldUrl) oldUrl.parentNode.removeChild(oldUrl);
         titleEl.textContent = title;
         noteEl.textContent = note || "";
         noteEl.style.display = note ? "" : "none";
@@ -519,18 +613,37 @@
         if (focused && focused.scrollIntoView) focused.scrollIntoView({ block: "nearest" });
     }
     function closePanel() {
-        if (!isOpen) return;
+        panelGen++;
         clearTimeout(pollTimer); pollTimer = null;
+        clearTimeout(spotifyTimer); spotifyTimer = null;
+        if (!isOpen) return;
         isOpen = false; backStack = [];
         root.classList.remove("is-open");
         APL.popNav(nav);
     }
-    function loading(title) { showPanel(title, APL.t("Loading…"), [{ label: APL.t("Back"), run: closePanel }]); }
+    /* Back while loading goes back to the list it came from, not out of the
+       panel altogether (the back stack says where that is). */
+    function loading(title, back) {
+        showPanel(title, APL.t("Loading…"), [{ label: APL.t("Back"), run: function () {
+            if (back) { back(); return; }
+            var b = backStack.pop();
+            if (b) b(); else closePanel();
+        } }]);
+    }
+    /* The QR goes in the panel box, before the field (both are box children).
+       If it cannot be drawn (too long, no canvas), the address itself is shown
+       as text instead: showQr never throws into the login flow. */
     function showQr(url) {
-        if (!APL.qr || !root) return;
-        var qr = APL.qr.canvas(url, 180);
-        qr.className = "brasil__qr";
-        noteEl.parentNode.insertBefore(qr, fieldEl);
+        if (!root) return;
+        try {
+            if (!APL.qr) throw new Error("no qr");
+            var qr = APL.qr.canvas(url, 180);
+            qr.className = "brasil__qr";
+            noteEl.parentNode.insertBefore(qr, fieldEl);
+        } catch (e) {
+            var line = el("p", "wpick__note brasil__note brasil__qrurl", url);
+            noteEl.parentNode.insertBefore(line, fieldEl);
+        }
     }
     /* A panel with a text field (Spotify code, AniList search): the screen's keyboard
        types in it, OK on the field or on Save sends the value. */
@@ -553,9 +666,11 @@
     }
 
     function openTitle(t, back) {
+        var gen = nextGen();
         backStack.push(back);
         loading(t.title);
         Promise.all([withArt(t), watchProviders(t), traktWatchlist(), omdbRatings(t)]).then(function (res) {
+            if (!alive(gen)) return;
             var full = res[0], watch = res[1], inList = res[2].some(function (x) {
                 return x.kind === t.kind && ((x.id && x.id === t.id) || (x.traktId && x.traktId === t.traktId));
             });
@@ -572,16 +687,18 @@
                 { label: inList ? APL.t("Remove from Watchlist") : APL.t("Add to Watchlist"), run: function () {
                     APL.toast(APL.t("Saving to Trakt…"));
                     traktToggleWatchlist(t, !inList).then(function () {
+                        if (!alive(gen)) return;
                         APL.toast(inList ? APL.t("Removed from your Watchlist") : APL.t("Added to your Watchlist"), true);
                         backStack.pop(); openTitle(t, back);
-                    }).catch(function () { APL.toast(APL.t("Trakt did not answer. Try again.")); });
+                    }).catch(function () { if (alive(gen)) APL.toast(APL.t("Trakt did not answer. Try again.")); });
                 } },
                 { label: APL.t("Mark as Watched"), run: function () {
                     APL.toast(APL.t("Saving to Trakt…"));
                     traktMarkWatched(t).then(function () {
+                        if (!alive(gen)) return;
                         APL.toast(APL.t("Marked as watched on Trakt"), true);
                         backStack.pop(); back();
-                    }).catch(function () { APL.toast(APL.t("Trakt did not answer. Try again.")); });
+                    }).catch(function () { if (alive(gen)) APL.toast(APL.t("Trakt did not answer. Try again.")); });
                 } },
                 { label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } }
             ]);
@@ -594,11 +711,13 @@
         });
     }
     function openTraktList(kind) {
+        var gen = nextGen();
         var titles = { continue: APL.t("Continue Watching"), watchlist: APL.t("Watchlist"), recommendations: APL.t("Recommendations") };
         backStack.push(openTrakt);
         loading(titles[kind]);
         var load = kind === "continue" ? traktContinue : kind === "watchlist" ? traktWatchlist : traktRecommendations;
         load().then(function (list) {
+            if (!alive(gen)) return;
             var items = titleItems(list, function () { openTraktList(kind); });
             if (!items.length) items.push({ label: APL.t("Nothing here yet."), run: function () {} });
             items.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
@@ -611,43 +730,56 @@
                 [{ label: APL.t("Back"), run: openTrakt }]);
             return;
         }
-        loading("Trakt");
+        var gen = nextGen();
+        loading("Trakt", openTrakt);
         fetchJson(TRAKT + "/oauth/device/code", { method: "POST", headers: traktHeaders(null), body: { client_id: KEYS.trakt } })
             .then(function (d) {
+                if (!alive(gen)) return;
                 var deadline = Date.now() + (d.expires_in || 600) * 1000, interval = Math.max(2, d.interval || 5) * 1000;
                 showPanel("Trakt",
                     APL.t("On your phone or computer, open {url} and type this code:", { url: d.verification_url || "trakt.tv/activate" }) +
                     "\n" + d.user_code + "\n" + APL.t("Waiting for you to approve…"),
                     [{ label: APL.t("Cancel"), run: function () { clearTimeout(pollTimer); pollTimer = null; openTrakt(); } }]);
                 showQr(d.verification_url || "https://trakt.tv/activate");
-                (function poll() {
-                    if (!isOpen || Date.now() > deadline) {
-                        if (isOpen) showPanel("Trakt", APL.t("The code expired. Try connecting again."),
+                (function poll(delay) {
+                    if (!alive(gen)) return;
+                    if (Date.now() > deadline) {
+                        showPanel("Trakt", APL.t("The code expired. Try connecting again."),
                             [{ label: APL.t("Back"), run: openTrakt }]);
                         return;
                     }
                     pollTimer = setTimeout(function () {
+                        if (!alive(gen)) return;
                         fetchJson(TRAKT + "/oauth/device/token", { method: "POST", headers: traktHeaders(null),
                             body: { code: d.device_code, client_id: KEYS.trakt, client_secret: KEYS.traktsecret } })
                             .then(function (tok) {
+                                if (!alive(gen)) return;   // cancelled meanwhile: no auth is saved
+                                if (!tok || !tok.access_token) throw new Error("trakt no token");
                                 traktSaveAuth({ access: tok.access_token, refresh: tok.refresh_token,
                                                 expires: Date.now() + (tok.expires_in || 0) * 1000, username: "" });
                                 cacheDrop("trakt:");
                                 APL.toast(APL.t("Connected to Trakt"), true);
                                 openTrakt();
                             }).catch(function (e) {
-                                if (e && (e.status === 400 || e.status === 429)) { poll(); return; }   // still waiting / slow down
+                                if (!alive(gen)) return;
+                                /* 400: still waiting. 429: slow down (longer backoff).
+                                   Offline / timeout / 5xx: keep polling until the deadline. */
+                                if (e && e.status === 400) { poll(interval); return; }
+                                if (e && e.status === 429) { poll(interval * 2 + 5000); return; }
+                                if (!e || !e.status || e.status >= 500) { poll(interval); return; }
                                 showPanel("Trakt", APL.t("Trakt refused the connection. Check the Client ID and Secret and try again."),
                                     [{ label: APL.t("Back"), run: openTrakt }]);
                             });
-                    }, interval);
+                    }, delay == null ? interval : delay);
                 })();
             }).catch(function () {
+                if (!alive(gen)) return;
                 showPanel("Trakt", APL.t("Trakt did not answer. Check the network and the Client ID, then try again."),
                     [{ label: APL.t("Back"), run: openTrakt }]);
             });
     }
     function openTrakt() {
+        nextGen();
         backStack = [];
         if (!traktConfigured()) {
             showPanel("Trakt", APL.t("Continue Watching, your Watchlist and recommendations from Trakt. First type your Trakt Client ID and Client Secret in Settings › Apps › Online Services › API Keys."),
@@ -666,7 +798,7 @@
              { label: APL.t("Recommendations"), run: function () { openTraktList("recommendations"); } },
              { label: APL.t("Refresh"), run: function () { cacheDrop("trakt:"); APL.toast(APL.t("Refreshing Trakt…")); openTrakt(); } },
              { label: APL.t("Disconnect Trakt"), run: function () {
-                 traktSaveAuth(null); cacheDrop("trakt:");
+                 purgeAccount("trakt:", AUTH_KEY, "apl.trakt");
                  APL.toast(APL.t("Disconnected from Trakt"), true);
                  openTrakt();
              } },
@@ -689,18 +821,26 @@
         items.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
         showPanel(APL.t("Choose Your Team"), APL.t("The next match, the last results and the table follow this team."), items);
     }
-    function openFootball() {
+    /* ready: a bundle already fetched (Refresh/Try Again) is drawn as-is, so a
+       refresh is 3 calls in all, never 3 + a second read. */
+    function openFootball(ready) {
+        var gen = nextGen();
         backStack = [];
         if (!footballConfigured()) {
             showPanel(APL.t("Brasileirão"), APL.t("Next match, last results and the Série A table. First type your free football-data.org token in Settings › Apps › Online Services › API Keys. On the free plan, scores are delayed."),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
-        loading(APL.t("Brasileirão"));
-        footballData().then(function (data) {
+        function refresh() {
+            var g = panelGen;
+            footballData(true).then(function (data) { if (alive(g)) openFootball(data || null); });
+        }
+        if (ready === undefined) loading(APL.t("Brasileirão"));
+        (ready !== undefined ? Promise.resolve(ready) : footballData()).then(function (data) {
+            if (!alive(gen)) return;
             if (!data) {
                 showPanel(APL.t("Brasileirão"), APL.t("football-data.org did not answer. Check the network and the token, then try again."),
-                    [{ label: APL.t("Try Again"), run: function () { footballData(true).then(openFootball); } },
+                    [{ label: APL.t("Try Again"), run: refresh },
                      { label: APL.t("Back"), run: closePanel }]);
                 return;
             }
@@ -720,7 +860,7 @@
             items.push({ label: APL.t("Choose Your Team"), sub: p.team ? p.team.name : APL.t("No Team (the league)"),
                 run: function () { openFootballTeams(data); } });
             items.push({ label: APL.t("Refresh"), sub: APL.t("Free plan: delayed scores, updated at most every 20 minutes."),
-                run: function () { footballData(true).then(openFootball); } });
+                run: refresh });
             items.push({ label: APL.t("Back"), run: closePanel });
             showPanel(APL.t("Brasileirão"), APL.t("Série A, from football-data.org. On the free plan, scores are delayed."), items);
         });
@@ -745,7 +885,10 @@
             init.headers["Content-Type"] = "application/json";
         }
         function done(r) {
-            if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+            if (!r.ok) {
+                return r.json().then(function (b) { throw httpError(r, b); },
+                                     function () { throw httpError(r, null); });
+            }
             if (r.status === 204) return null;
             return opts.text ? r.text() : r.json().catch(function () { return null; });
         }
@@ -753,12 +896,31 @@
         var c = new global.AbortController();
         var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, opts.timeout || 8000);
         init.signal = c.signal;
-        return global.fetch(url, init).then(function (r) { clearTimeout(t); return done(r); },
-            function (e) { clearTimeout(t); throw e; });
+        /* Timeout until the body is read, not only until the headers land. */
+        return global.fetch(url, init).then(done).then(function (d) {
+            clearTimeout(t); return d;
+        }, function (e) { clearTimeout(t); throw e; });
     }
+    var ENTITIES = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+        aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú",
+        agrave: "à", acirc: "â", ecirc: "ê", ocirc: "ô", atilde: "ã", otilde: "õ",
+        ccedil: "ç", uuml: "ü", ndash: "–", mdash: "—", hellip: "…",
+        lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", laquo: "«", raquo: "»" };
+    function decodeEntities(s) {
+        return String(s || "").replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, function (m, body) {
+            if (body.charAt(0) === "#") {
+                var n = body.charAt(1) === "x" || body.charAt(1) === "X"
+                    ? parseInt(body.substr(2), 16) : parseInt(body.substr(1), 10);
+                return isNaN(n) ? m : String.fromCharCode(n);
+            }
+            var v = ENTITIES[body.toLowerCase()];
+            return v === undefined ? m : v;
+        });
+    }
+    /* Decode first, then strip tags: a summary that arrives as &lt;p&gt;text
+       shows as text, and the panel renders with textContent either way. */
     function stripHtml(s) {
-        return String(s || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
-            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+        return decodeEntities(s).replace(/<[^>]*>/g, " ")
             .replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
     }
 
@@ -899,11 +1061,12 @@
             "&redirect_uri=" + encodeURIComponent(SPOTIFY_REDIRECT) +
             "&code_challenge_method=S256&code_challenge=" + b64url(sha256(spotifyVerifier));
     }
-    function spotifyExchange(code) {
+    function spotifyExchange(code, stillWanted) {
         return fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
             grant_type: "authorization_code", code: code, redirect_uri: SPOTIFY_REDIRECT,
             client_id: KEYS.spotify, code_verifier: spotifyVerifier
         } }).then(function (d) {
+            if (stillWanted && !stillWanted()) return false;   // cancelled meanwhile: nothing is saved
             if (!d || !d.access_token) throw new Error("spotify no token");
             spotifySaveAuth({ access: d.access_token, refresh: d.refresh_token || "",
                               expires: Date.now() + (d.expires_in || 3600) * 1000 });
@@ -911,19 +1074,28 @@
             return true;
         });
     }
+    var spotifyRefresh = null;
     function spotifyToken() {
         var a = spotifyAuth();
         if (!spotifyConfigured() || !a || !a.access) return Promise.resolve(null);
         if (!a.expires || a.expires - Date.now() > 60 * 1000) return Promise.resolve(a);
         if (!a.refresh) { spotifySaveAuth(null); return Promise.resolve(null); }
-        return fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
+        if (spotifyRefresh) return spotifyRefresh;   // single-flight
+        spotifyRefresh = fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
             grant_type: "refresh_token", refresh_token: a.refresh, client_id: KEYS.spotify
         } }).then(function (d) {
+            spotifyRefresh = null;
+            if (!d || !d.access_token) return null;   // invalid answer: keep the old auth
             var next = { access: d.access_token, refresh: d.refresh_token || a.refresh,
                          expires: Date.now() + (d.expires_in || 3600) * 1000 };
             spotifySaveAuth(next);
             return next;
-        }).catch(function () { spotifySaveAuth(null); cacheDrop("spotify:"); return null; });
+        }).catch(function (e) {
+            spotifyRefresh = null;
+            if (authRefused(e)) { spotifySaveAuth(null); cacheDrop("spotify:"); }
+            return null;
+        });
+        return spotifyRefresh;
     }
     function spotifyCall(path, method, body) {
         return spotifyToken().then(function (a) {
@@ -946,7 +1118,7 @@
                          progress: it.duration_ms ? (d.progress_ms || 0) / it.duration_ms : null,
                          device: (d.device && d.device.name) || "" };
             });
-        }).catch(function () { return null; });
+        }, 3600 * 1000).catch(function () { return null; });   // stale Now Playing: at most 1 h old
     }
     function spotifyPlaylists() {
         if (!spotifyConnected()) return Promise.resolve([]);
@@ -1002,18 +1174,29 @@
         else if (e && e.status === 404) APL.toast(APL.t("No Spotify device is playing. Open Spotify somewhere first."));
         else APL.toast(APL.t("Spotify did not answer. Try again."));
     }
+    /* After a control, the panel reopens with the new state - unless it was
+       closed meanwhile (the timer is cleared on close and guarded by gen). */
+    function reopenSpotify(gen) {
+        if (!alive(gen)) return;
+        clearTimeout(spotifyTimer);
+        spotifyTimer = setTimeout(function () { if (alive(gen)) openSpotify(); }, 600);
+    }
     function openSpotifyPlaylists() {
+        var gen = nextGen();
         backStack.push(openSpotify);
         loading("Spotify");
         spotifyPlaylists().then(function (list) {
+            if (!alive(gen)) return;
             var items = list.map(function (p) {
                 return { label: p.name, image: p.image,
                     sub: p.tracks != null ? APL.t("{count} songs", { count: p.tracks }) : "",
                     run: function () {
                         spotifyControl("play", p.uri).then(function () {
+                            if (!alive(gen)) return;
                             APL.toast(APL.t("Playing {name} on Spotify", { name: p.name }), true);
-                            setTimeout(openSpotify, 800);
-                        }).catch(spotifyControlError);
+                            clearTimeout(spotifyTimer);
+                            spotifyTimer = setTimeout(function () { if (alive(gen)) openSpotify(); }, 800);
+                        }).catch(function (e) { if (alive(gen)) spotifyControlError(e); });
                     } };
             });
             if (!items.length) items.push({ label: APL.t("Nothing here yet."), run: function () {} });
@@ -1022,6 +1205,7 @@
         });
     }
     function openSpotify() {
+        var gen = nextGen();
         backStack = [];
         if (!spotifyConfigured()) {
             showPanel("Spotify", APL.t("Now Playing, controls and your playlists. First type your Spotify Client ID in Settings › Apps › Online Services › API Keys. Create the app free at developer.spotify.com/dashboard and add the redirect URI {uri} to it.", { uri: SPOTIFY_REDIRECT }),
@@ -1040,11 +1224,14 @@
                             var m = String(value || "").match(/code=([A-Za-z0-9_\-]+)/);
                             var code = m ? m[1] : String(value || "").replace(/^\s+|\s+$/g, "");
                             if (!code) { openSpotify(); return; }
-                            loading("Spotify");
-                            spotifyExchange(code).then(function () {
+                            var g = nextGen();
+                            loading("Spotify", openSpotify);
+                            spotifyExchange(code, function () { return alive(g); }).then(function (saved) {
+                                if (!saved || !alive(g)) return;
                                 APL.toast(APL.t("Connected to Spotify"), true);
                                 openSpotify();
                             }).catch(function () {
+                                if (!alive(g)) return;
                                 showPanel("Spotify", APL.t("Spotify refused the code. Codes expire in minutes and work once: connect again for a fresh one, and check the redirect URI in your Spotify app."),
                                     [{ label: APL.t("Try Again"), run: openSpotify },
                                      { label: APL.t("Back"), run: closePanel }]);
@@ -1057,6 +1244,7 @@
         }
         loading("Spotify");
         spotifyNow().then(function (now) {
+            if (!alive(gen)) return;
             var note = now ? (now.playing ? APL.t("Now Playing") : APL.t("Paused")) + ": " + now.title +
                 (now.artist ? " — " + now.artist : "") + (now.device ? "\n" + now.device : "")
                 : APL.t("Nothing is playing right now. Open Spotify on a device and play something.");
@@ -1066,19 +1254,19 @@
                     sub: now.title + (now.artist ? " — " + now.artist : ""), progress: now.progress,
                     run: function () {
                         spotifyControl(now.playing ? "pause" : "play")
-                            .then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                            .then(function () { reopenSpotify(gen); }).catch(function (e) { if (alive(gen)) spotifyControlError(e); });
                     } });
                 items.push({ label: APL.t("Next Song"), run: function () {
-                    spotifyControl("next").then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                    spotifyControl("next").then(function () { reopenSpotify(gen); }).catch(function (e) { if (alive(gen)) spotifyControlError(e); });
                 } });
                 items.push({ label: APL.t("Previous Song"), run: function () {
-                    spotifyControl("previous").then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                    spotifyControl("previous").then(function () { reopenSpotify(gen); }).catch(function (e) { if (alive(gen)) spotifyControlError(e); });
                 } });
             }
             items.push({ label: APL.t("Your Playlists"), run: openSpotifyPlaylists });
             items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("spotify:"); openSpotify(); } });
             items.push({ label: APL.t("Disconnect Spotify"), run: function () {
-                spotifySaveAuth(null); cacheDrop("spotify:");
+                purgeAccount("spotify:", SPOTIFY_AUTH, "apl.spotify");
                 APL.toast(APL.t("Disconnected from Spotify"), true);
                 openSpotify();
             } });
@@ -1094,7 +1282,9 @@
        grant with the PIN redirect, pasted once into API Keys),
        "Watching" shows their list with progress. The token is
        a JWT that lasts about a year; it stays only on the TV. */
-    function anilistEnabled() { return !!(sys.pref("anilistOn") || KEYS.anilist); }
+    /* The toggle is the switch, token or not: off means no AniList network at
+       all. Saving a token turns the toggle on (liveshelf.js kSave). */
+    function anilistEnabled() { return !!sys.pref("anilistOn"); }
     function anilistQuery(query, variables, auth) {
         var headers = {};
         if (auth && KEYS.anilist) headers.Authorization = "Bearer " + KEYS.anilist;
@@ -1132,7 +1322,7 @@
         }).catch(function () { return []; });
     }
     function anilistWatching() {
-        if (!KEYS.anilist) return Promise.resolve([]);
+        if (!anilistEnabled() || !KEYS.anilist) return Promise.resolve([]);
         return cached("anilist:watching", 30 * 60 * 1000, function () {
             return anilistQuery("query { Viewer { id } }", null, true).then(function (d) {
                 var uid = d && d.Viewer && d.Viewer.id;
@@ -1187,10 +1377,12 @@
         });
     }
     function openAnilistList(kind) {
+        var gen = nextGen();
         backStack.push(openAnilist);
         loading("AniList");
         var load = kind === "watching" ? anilistWatching : anilistTrending;
         load().then(function (list) {
+            if (!alive(gen)) return;
             var items = anilistItems(list);
             if (!items.length) items.push({ label: APL.t("Nothing here yet."), run: function () {} });
             items.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
@@ -1198,10 +1390,16 @@
         });
     }
     function openAnilist() {
+        nextGen();
         backStack = [];
+        if (!anilistEnabled()) {
+            showPanel("AniList", APL.t("AniList is off. Turn on AniList Anime in Settings › Apps › Online Services to see what is trending and your Watching list."),
+                [{ label: APL.t("Back"), run: closePanel }]);
+            return;
+        }
         var note = KEYS.anilist
             ? APL.t("Your Watching list, with progress, and what is trending. Your token stays only on this TV.")
-            : APL.t("What is trending, with cover and score — no account needed. For your Watching list, paste your AniList token in Settings › Apps › Online Services › API Keys (create a client at anilist.co/settings/developer with the PIN redirect, then approve and copy the token).");
+            : APL.t("What is trending, with cover and score — no account needed. For your Watching list, paste your AniList token in Settings › Apps › Online Services › API Keys: create a client at anilist.co/settings/developer with the PIN redirect (https://anilist.co/api/v2/oauth/pin), open https://anilist.co/api/v2/oauth/authorize?client_id=YOUR_CLIENT_ID&response_type=token, approve, and copy the token it shows.");
         var items = [];
         if (KEYS.anilist) items.push({ label: APL.t("Watching"), run: function () { openAnilistList("watching"); } });
         items.push({ label: APL.t("Trending on AniList"), run: function () { openAnilistList("trending"); } });
@@ -1209,9 +1407,11 @@
             showFieldPanel("AniList", APL.t("Type the anime name."), function (value) {
                 var q = String(value || "").replace(/^\s+|\s+$/g, "");
                 if (!q) { openAnilist(); return; }
+                var gen = nextGen();
                 backStack.push(openAnilist);
                 loading("AniList");
                 anilistSearch(q).then(function (list) {
+                    if (!alive(gen)) return;
                     var rows = anilistItems(list);
                     if (!rows.length) rows.push({ label: APL.t("Nothing here yet."), run: function () {} });
                     rows.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
@@ -1245,22 +1445,24 @@
             }
             var title = tag("title");
             if (!title) return;
-            var img = b.match(/<media:content[^>]+url="([^"]+)"/) || b.match(/<enclosure[^>]+url="([^"]+)"/) ||
-                      b.match(/<img[^>]+src="([^"]+)"/);
+            var img = b.match(/<(?:media:content|media:thumbnail|enclosure)[^>]+url=["']([^"']+)["']/) ||
+                      b.match(/<img[^>]+src=["']([^"']+)["']/);
             items.push({ title: title, summary: tag("description").slice(0, 300),
                          when: tag("pubDate"), source: source,
-                         image: img ? img[1].replace(/&amp;/g, "&") : "" });
+                         image: img ? decodeEntities(img[1]) : "" });
         });
         return items.slice(0, 15);
     }
     function newsFeed(feed) {
+        /* Stale headlines at most 6 h old: older than that, offline shows none
+           rather than yesterday's news as if it were today's. */
         return cached("news:" + feed.id, 30 * 60 * 1000, function () {
             return fetchRaw(feed.url, { text: true }).then(function (xml) {
                 var items = parseRss(xml, feed.name);
                 if (!items.length) throw new Error("empty feed");
                 return items;
             });
-        });
+        }, 6 * 3600 * 1000);
     }
     function newsAll() {
         if (!newsEnabled()) return Promise.resolve([]);
@@ -1275,7 +1477,9 @@
     function newsWhen(s) {
         var d = new Date(s);
         if (isNaN(d.getTime())) return "";
-        return two(d.getHours()) + ":" + two(d.getMinutes());
+        var time = two(d.getHours()) + ":" + two(d.getMinutes()), now = new Date();
+        var today = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+        return today ? time : two(d.getDate()) + "/" + two(d.getMonth() + 1) + " " + time;
     }
     function newsShelf() {
         if (!newsEnabled()) return Promise.resolve(null);
@@ -1303,6 +1507,7 @@
             [{ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } }]);
     }
     function openNews() {
+        var gen = nextGen();
         backStack = [];
         if (!newsEnabled()) {
             showPanel(APL.t("Headlines"), APL.t("g1 and ge headlines on the Home Screen. Turn them on in Settings › Apps › Online Services › g1 and ge Headlines."),
@@ -1311,6 +1516,7 @@
         }
         loading(APL.t("Headlines"));
         newsAll().then(function (list) {
+            if (!alive(gen)) return;
             if (!list.length) {
                 showPanel(APL.t("Headlines"), APL.t("The g1/ge feeds did not answer from this TV (the network, or the feed refusing a direct read). Nothing else changes; try again later."),
                     [{ label: APL.t("Try Again"), run: function () { cacheDrop("news:"); openNews(); } },
@@ -1353,6 +1559,12 @@
         anilistShelf: anilistShelf,
         anilistCards: anilistCards,
         openAnilist: openAnilist,
+        purgeForKey: purgeForKey,
+        cardsOff: function (id) {
+            if (id === "apl.anilist") return !anilistEnabled();
+            if (id === "apl.news") return !newsEnabled();
+            return false;
+        },
         newsEnabled: newsEnabled,
         newsShelf: newsShelf,
         newsCards: newsCards,

@@ -110,7 +110,7 @@
         APL.alert({ title: APL.t("APL Overlay is not installed"), message: message, buttons: [{ label: APL.t("OK") }] });
     }
 
-    /* Settings › Remote and Devices › Set Up the Remote Buttons: the Vetro rules APL Launcher Setup makes,
+    /* Settings › AirPlay and Devices › Set Up the Remote Buttons: the Vetro rules APL Launcher Setup makes,
        from the screen itself. Installed from a phone with Apps2Samsung, there is no Setup, and Vetro's own
        Remapper does not list APL Overlay (an app without an icon). Home and ⏯ go to the overlay (Home to the
        launcher without it); Samsung TV Plus and Prime Video too, as Setup does, when AquaPlay and TizenBrew
@@ -174,7 +174,7 @@
             });
         });
     }
-    /* Settings › Remote and Devices › Give Home Back to Samsung (asked on Reddit): what Restore in APL Launcher
+    /* Settings › AirPlay and Devices › Give Home Back to Samsung (asked on Reddit): what Restore in APL Launcher
        Setup does first, from the screen. The Vetro rules that open APL Launcher or APL Overlay go (Home, ⏯, Multi
        View…; the other rules stay), Start on APL Launcher goes off and Return to the Launcher too, so the screen
        starts and goes home the Samsung way again. The launcher stays installed, in Samsung's Apps, and Set Up the
@@ -213,7 +213,7 @@
                 APL.toast(APL.t("Giving Home back to Samsung…"), true);
                 giveHomeBack().then(function (r) {
                     APL.alert({ title: APL.t("Home Is Samsung's Again"),
-                                message: APL.t("{n} Vetro rule(s) removed. To come back, open APL Launcher from Samsung's Apps, then Settings › Remote and Devices › Set Up the Remote Buttons.", { n: r.removed }),
+                                message: APL.t("{n} Vetro rule(s) removed. To come back, open APL Launcher from Samsung's Apps, then Settings › AirPlay and Devices › Set Up the Remote Buttons.", { n: r.removed }),
                                 buttons: [{ label: APL.t("OK") }] });
                 }, function (e) {
                     APL.alert({ title: APL.t("Remote Buttons"), message: (e && e.message) || APL.t("Vetro is not responding"), buttons: [{ label: APL.t("OK") }] });

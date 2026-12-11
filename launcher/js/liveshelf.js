@@ -94,9 +94,11 @@
         var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
         while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
         if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
-            var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], jw = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/), sk = savedKeys();
+            var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], sk = savedKeys();
             if (yt) out.youtube = yt[0];
-            if (jw) out.tmdb = jw[0];
+            /* A bare JWT (eyJ…) is not guessed: TMDB's read token and AniList's
+               token have the same shape, and guessing wrong saves a broken key.
+               It is taken only from its named field / a named line above. */
             else if (hx.length > 1) { out.tmdb = hx[0]; out.fanart = hx[1]; }
             else if (hx.length === 1) { if (sk.tmdb && !sk.fanart) out.fanart = hx[0]; else out.tmdb = hx[0]; }
         }
@@ -1401,21 +1403,29 @@
             var sk = savedKeys();
             Object.keys(keys).forEach(function (n) { sk[n] = keys[n]; });
             if (!kStore(sk)) return;
+            /* A changed account key purges the old account (auth, cache, cards);
+               an AniList token also turns its toggle on, so it is not saved dead. */
+            Object.keys(keys).forEach(function (n) { if (APL.brasil && APL.brasil.purgeForKey) APL.brasil.purgeForKey(n); });
+            if (keys.anilist && APL.sys && APL.sys.setPref) APL.sys.setPref("anilistOn", true);
             clearCache();
             kClose();
             kReload(APL.t("Keys saved. Restarting the launcher…"));
         });
     }
     function kRemoveOne() {
-        var sk = savedKeys();
-        delete sk[kCur.id];
+        var sk = savedKeys(), removed = kCur.id;
+        delete sk[removed];
         if (!kStore(sk)) return;
+        if (APL.brasil && APL.brasil.purgeForKey) APL.brasil.purgeForKey(removed);
         clearCache();
         kClose();
         kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
     }
     function kClear() {
         try { global.localStorage.removeItem(KEY_STORE); } catch (e) {}
+        ["trakt", "spotify", "football", "anilist", "omdb"].forEach(function (n) {
+            if (APL.brasil && APL.brasil.purgeForKey) APL.brasil.purgeForKey(n);
+        });
         clearCache();
         kClose();
         kReload(APL.t("Pasted keys removed. Restarting the launcher…"));
@@ -1570,6 +1580,7 @@
         noteOf: noteOf,
         metaOf: metaOf,
         hasSource: function (app) { return !!sourceFor(app); },
+        clearCache: clearCache,
         keys: function () { var o = {}; KEY_NAMES.forEach(function (n) { o[n] = !!KEYS[n]; }); return o; },
         providers: PROVIDERS,
         region: function () { return REGION; }                           // the screen's country (autoart.js too)

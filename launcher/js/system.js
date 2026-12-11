@@ -155,7 +155,10 @@
        Control Center has been seen (apl.ccSeen), when the copy last put itself
        back (apl.copyRestored*). Those say nothing about a setting and are written
        on every window change. */
-    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored)/;
+    /* Account tokens and the Brazil APIs' cache are not settings either: they stay
+       in local storage only, never in the IndexedDB copy (a restore must not bring
+       back a disconnected account or another account's lists). */
+    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored|trakt\.auth$|spotify\.auth$|brasil\.cache$|.*\.auth$)/;
     var COPY_MAX = 262144;                     // 256 KB per value: a restore stays quick
     var COPY_REV = "apl.rev";                  // when the settings were last written, in both stores
     var copyDb = null, copyPending = {}, copySeen = {}, copyTimer = null, copyHold = false, copySweepTimer = 0;

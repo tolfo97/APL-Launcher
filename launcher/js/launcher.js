@@ -1284,12 +1284,13 @@
             dom.shelfInfo.appendChild(row);
         }
         row.innerHTML = "";
+        dom.shelfInfo.classList.remove("has-providers");
         var id = item && (item.tmdbId || item.id), kind = item && (item.tmdbKind || item.type);
         if (!APL.brasil || !id || (kind !== "movie" && kind !== "tv")) return;
         var want = item.title;
         /* OMDb ratings (IMDb / Rotten Tomatoes / Metascore) next to where to watch,
            only with the user's OMDb key; cached 7 days per title in apis-brasil.js. */
-        if (APL.brasil.omdbConfigured) APL.brasil.omdbRatings({ id: id, kind: kind }).then(function (r) {
+        if (APL.brasil.omdbConfigured()) APL.brasil.omdbRatings({ id: id, kind: kind }).then(function (r) {
             var line = APL.brasil.ratingsLine(r);
             if (!line || shelfInfo._want !== want) return;
             var span = document.createElement("span");
@@ -1301,6 +1302,7 @@
             if (!w || shelfInfo._want !== want) return;
             var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 4);
             if (!stream.length) return;
+            dom.shelfInfo.classList.add("has-providers");   // narrower block: never over the centre hint
             Array.prototype.slice.call(row.children).forEach(function (ch) {
                 if (ch.className !== "shelfinfo__ratings") row.removeChild(ch);
             });
@@ -1595,7 +1597,7 @@
         });
     }
 
-    /* Settings › Support › Support APL Launcher: the Ko-fi page as a code to scan with a phone. */
+    /* Settings › System › Support APL Launcher: the Ko-fi page as a code to scan with a phone. */
     var SUPPORT_PAGE = "https://ko-fi.com/knikt";
     function showSupport(fromStart) {
         var qr = document.createElement("div"), url = document.createElement("div");
@@ -1611,12 +1613,12 @@
                                  : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it and want it to keep going, you can buy him a coffee on Ko-fi: scan the code with your phone's camera. Thank you!", { name: APL.sys.name }),
                     node: qr,
                     buttons: fromStart ? [{ label: APL.t("Close") },
-                                          { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › Support brings it back")); } }]
+                                          { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › System brings it back")); } }]
                                        : [{ label: APL.t("OK") }] });
     }
     APL.showSupport = showSupport;
 
-    /* Once per full start of the screen (Settings › Support › Reminder at Start-Up): the Ko-fi code over the
+    /* Once per full start of the screen (Settings › System › Reminder at Start-Up): the Ko-fi code over the
        Home Screen. The mark in /tmp, like bootCleanup's, goes when the screen restarts, so a reload of the
        page (an update, a crash) shows nothing. Only with the launcher in front and nothing open over it,
        or it waits: never over an app, a panel or the screen saver. Vetro answers up to 90 s after a start. */
@@ -2141,7 +2143,7 @@
         if (hidden.indexOf(app.id) === -1) hidden.push(app.id);
         APL.sys.setPref("hiddenApps", hidden);
         render();
-        toast(APL.t("“{name}” is hidden — Settings › Apps to show it again", { name: app.name }));
+        toast(APL.t("“{name}” is hidden — Settings › General › Home Screen to show it again", { name: app.name }));
     }
 
     function confirmDelete(app) {
@@ -2455,6 +2457,17 @@
     APL.toast = function (m, info) { toast(m, info); };
     APL.allApps = function () { return allApps; };
     APL.reloadApps = function () { render(); };
+    /* An account was disconnected / its key removed (apis-brasil.js purge): its
+       Top Shelf titles leave the apps and the wall, so Home shows the tile's
+       own artwork again, not the previous account's list. */
+    APL.clearLiveItems = function (liveId) {
+        apps.forEach(function (app) {
+            if (app.live === liveId) { app._liveItems = null; app._liveN = 0; delete lastPicks[app.id]; }
+        });
+        if (liveShown && liveShown.app && liveShown.app.live === liveId) liveShown = null;
+        var app = apps[nav.index];
+        if (app && app.live === liveId && mode !== "grid") { shelfInfo(null); setBackdrop(app); }
+    };
     APL.openSources = function () {
         if (APL.ccOverlay && APL.platform.toLauncher) { APL.platform.toLauncher("sources"); return; }    // over the apps (webos.js)
         if (APL.sources) APL.sources.open();

@@ -50,6 +50,8 @@
 
     /* ---------- values shown on the right ---------- */
     function onOff(v) { return v ? APL.t("On") : APL.t("Off"); }
+    /* A wallpaper address inside url("…"): quotes escaped, as in launcher.js. */
+    function escUrl(u) { return String(u || "").replace(/"/g, "%22").replace(/'/g, "%27"); }
 
     function escHtml(s) {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -146,8 +148,14 @@
             st.value = Math.max(d.min, Math.min(d.max, st.value + steps * (d.step || 1)));
             setValue(slot, nativeText(item, st.value));
             clearTimeout(st.timer);
+            var gen = st.gen || 0, value = st.value;
             st.timer = setTimeout(function () {
-                sys.native.set(item.id, st.value).catch(function (e) {
+                st.timer = null;
+                /* Closed (or closed and reopened) since the key press: the cancelled
+                   value must not be written, nor come back on the next open. */
+                if (!isOpen || (st.gen || 0) !== gen) return;
+                sys.native.set(item.id, value).catch(function (e) {
+                    if (!isOpen || (st.gen || 0) !== gen) return;
                     APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
                     st.value = undefined;
                     fillValue(row);
@@ -159,13 +167,19 @@
         st.steps = (st.steps || 0) + direction;
         if (st.reading) return;
         st.reading = true;
+        var gen = st.gen || 0;
         sys.native.get(item.id).then(function (v) {
+            if (!isOpen || (st.gen || 0) !== gen) return;   // closed while reading: steps are cancelled
             var steps = st.steps;
             st.reading = false;
             st.steps = 0;
             st.value = v;
             step(steps);
-        }, function (e) { st.reading = false; st.steps = 0; APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+        }, function (e) {
+            if ((st.gen || 0) !== gen) return;
+            st.reading = false; st.steps = 0;
+            if (isOpen) APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
+        });
     }
 
     function accessory(item) {
@@ -763,7 +777,7 @@
         var art = el("div", "gpick__art"), kind = gp.kind;
         if (kind === "wallpaper") {
             var w = gpWallpaper(value);
-            if (w && w.url) art.style.backgroundImage = "url(" + w.url + ")";
+            if (w && w.url) art.style.backgroundImage = 'url("' + escUrl(w.url) + '")';
             else if (w && w.css) art.style.background = w.css;
         } else if (kind === "theme") {
             art.style.background = value === "light" ? "linear-gradient(160deg,#f5f5f7,#cfd6e4)"
@@ -838,7 +852,7 @@
         label.textContent = tile._label || "";
         if (gp.kind === "wallpaper") {
             var w = gpWallpaper(tile._value);
-            if (w && w.url) gpPreview.style.backgroundImage = "url(" + w.url + ")";
+            if (w && w.url) gpPreview.style.backgroundImage = 'url("' + escUrl(w.url) + '")';
             else if (w && w.css) gpPreview.style.background = w.css;
         } else if (gp.kind === "theme") {
             gpPreview.style.background = tile._value === "light" ? "linear-gradient(160deg,#f5f5f7,#cfd6e4)"
@@ -894,8 +908,9 @@
         if (!gp) return;
         if (gp.stack.length) { gpShow(gp.stack.pop()); return; }
         gpCloseAll();
-        var row = nav && nav.current();
-        if (row && isOpen) { refreshRow(row); describe(row); }
+        /* The picker may have changed a sibling row too (Wallpaper also sets
+           App Background): refresh every row, not only the focused one. */
+        if (isOpen) { refreshAll(); var row = nav && nav.current(); if (row) describe(row); }
     }
     function gpCloseAll() {
         if (!gp) return;
@@ -936,8 +951,14 @@
         if (gp) gpCloseAll();
         if (!root) return;
         // A slider write pending when Settings closes must not fire later
-        // for a row that is gone: clear every slider timer.
-        Object.keys(sliderState).forEach(function (id) { clearTimeout(sliderState[id].timer); sliderState[id].timer = null; });
+        // for a row that is gone, and its cancelled value must not come back
+        // on the next open: clear timer, value and accumulated steps, and
+        // bump the generation so a late read/write continuation is dropped.
+        Object.keys(sliderState).forEach(function (id) {
+            var st = sliderState[id];
+            clearTimeout(st.timer); st.timer = null;
+            st.value = undefined; st.steps = 0; st.reading = false; st.gen = (st.gen || 0) + 1;
+        });
         root.classList.remove("is-open");
         document.body.classList.remove("has-settings");
         APL.popNav(nav);

@@ -173,7 +173,7 @@
                     });
                     cap.appendChild(row);
                 });
-                if (APL.brasil && APL.brasil.omdbConfigured) APL.brasil.omdbRatings(t).then(function (r) {
+                if (APL.brasil && APL.brasil.omdbConfigured()) APL.brasil.omdbRatings(t).then(function (r) {
                     var line = APL.brasil.ratingsLine(r);
                     if (!line || seq !== titleSeq || !isOpen) return;
                     var span = el("span", "search__ratings", line);

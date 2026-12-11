@@ -522,21 +522,38 @@
     }
 
     /* null if reading failed: what is on screen then stays. */
+    /* Now Playing moves fast: its cards are re-read after seconds, not held for
+       the 10 minutes the other readers keep. */
+    var CACHE_TTL = { "apl.spotify": 20 * 1000 };
     function readCards(id) {
         var c = cache[id];
-        if (c && Date.now() - c.at < CACHE_MS) return Promise.resolve(c.cards);
+        if (c && Date.now() - c.at < (CACHE_TTL[id] || CACHE_MS)) return Promise.resolve(c.cards);
         if (pending[id]) return pending[id];
         pending[id] = readerOf(id)().then(function (cards) {
-            cache[id] = { cards: cards, at: Date.now() };
             delete pending[id];
-            remember(id, cards);
+            /* An empty answer (offline, nothing playing) is not cached and does
+               not erase the last known cards: the next focus tries again. */
+            if (cards && cards.length) {
+                cache[id] = { cards: cards, at: Date.now() };
+                remember(id, cards);
+            }
             return cards;
         }, function () { delete pending[id]; return null; });
         return pending[id];
     }
+    /* Disconnect / key removed / toggle off (apis-brasil.js purge): the account's
+       cards go from memory and from the kept copy, so Home never shows them again. */
+    function clearCards(ids) {
+        (ids || []).forEach(function (id) {
+            delete cache[id]; delete pending[id]; delete known[id];
+        });
+        try { global.localStorage.setItem(KNOWN_KEY, JSON.stringify(known)); } catch (e) {}
+    }
 
     function cardsFor(id) {
         if (!readerOf(id) || sys.PREVIEW) return Promise.resolve([]);
+        /* AniList/news toggled off: no cards and no network, token or not. */
+        if (APL.brasil && APL.brasil.cardsOff && APL.brasil.cardsOff(id)) { clearCards([id]); return Promise.resolve([]); }
         var read = readCards(id), last = lastKnown(id);
         return last ? Promise.resolve(last) : read.then(function (cards) { return cards || []; });
     }
@@ -833,6 +850,7 @@
     APL.widgets = {
         show: show, cardsFor: cardsFor, cardEl: cardEl, focusCards: focusCards, leaveCards: leaveCards, resume: resume,
         hasCards: function (id) { return !!readerOf(id); },
+        clearCards: clearCards,
         isShowing: function () { return !!root && root.classList.contains("is-on"); }
     };
 })(window);

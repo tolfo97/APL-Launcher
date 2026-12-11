@@ -141,8 +141,13 @@
 
     Nav.prototype.current = function () { return this.tiles[this.index] || null; };
 
-    Nav.prototype.focus = function (i) {
+    Nav.prototype.focus = function (i, keepVector) {
         if (i < 0 || i >= this.tiles.length) return;
+        /* A programmatic focus (a screen opening, a list rebuilt, a click) has no
+           travel direction: zero the vector, so the sheen/parallax of the tile it
+           lands on does not drift as if the remote had just come from one side.
+           move() and an edge transition pass keepVector / hold it instead. */
+        if (!keepVector && !this._vectorHold) setVector(null);
         var prev = this.tiles[this.index];
         if (prev) prev.classList.remove("is-focused");
         this.index = i;
@@ -195,21 +200,32 @@
         if (dir === "down") return [0, 1];
         return [0, 0];
     }
+    var lastFx = 0, lastFy = 0;
+    function setVector(dir) {
+        var v = focusVector(dir);
+        if (v[0] === lastFx && v[1] === lastFy) return;   // written only when it changes
+        lastFx = v[0]; lastFy = v[1];
+        if (document.body && document.body.style) {
+            document.body.style.setProperty("--fx", v[0]);
+            document.body.style.setProperty("--fy", v[1]);
+        }
+    }
 
     Nav.prototype.move = function (dir) {
         var n = this.neighbour(dir);
         if (n !== -1) {
-            var v = focusVector(dir);
-            if (document.body && document.body.style) {
-                document.body.style.setProperty("--fx", v[0]);
-                document.body.style.setProperty("--fy", v[1]);
-            }
-            this.focus(n);
+            setVector(dir);
+            this.focus(n, true);
             if (global.APL.sound) global.APL.sound.tick();
         }
         else {
+            /* At the edge the focus may still travel (onEdge changes row/screen):
+               the vector is the direction pressed, held over that focus. */
+            setVector(dir);
+            this._vectorHold = true;
             if (global.APL.sound) global.APL.sound.edge();
             this.onEdge(dir);
+            this._vectorHold = false;
         }
     };
 
@@ -308,7 +324,6 @@
 
     global.APL = global.APL || {};
     global.APL.Nav = Nav;
-    global.APL.focusVector = focusVector;
     global.APL.KEY = KEY;
     global.APL.pushNav = pushNav;
     global.APL.popNav = popNav;
