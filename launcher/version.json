@@ -1,8 +1,8 @@
 {
- "version": "1.99.35",
+ "version": "1.99.36",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Medium fixes (JS): TMDB fan-out limited, Plex token no longer cached, async installer keys, cache keyed by region/language, Smart Hub SQL/shell hardened.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

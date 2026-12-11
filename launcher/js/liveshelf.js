@@ -30,15 +30,26 @@
     /* Apps2Samsung writes the API keys into res/wgt/js/keys.local.js: this launcher's own keys file in the
        full (hybrid) package. The launcher-only package (Tizen 6) carries a second copy at that path
        (tools/make-package.sh), read here when js/keys.local.js has no key. Only the three keys, never run. */
+    /* The installer's keys, read without blocking the start-up: the old synchronous read froze the screen
+       while the file was fetched, and it stopped at the first key it found, so a file with only the TMDB
+       key never gave the other two. Only the keys still missing are filled in (typed keys win), and the
+       read happens once, at start-up, before the first shelf is asked for. */
     (function altKeys() {
         var K = global.APL_KEYS = global.APL_KEYS || {};
-        if (K.tmdb || K.youtube || K.fanart || !global.tizen || !global.XMLHttpRequest) return;
+        if ((K.tmdb && K.youtube && K.fanart) || !global.tizen || !global.XMLHttpRequest) return;
+        function fill(text) {
+            var m, re = /\b(tmdb|youtube|fanart)\s*:\s*"([A-Za-z0-9_-]+)"/g;
+            while ((m = re.exec(String(text || "")))) {
+                if (!K[m[1]]) { K[m[1]] = m[2]; if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = m[2]; }
+            }
+        }
         try {
-            var x = new global.XMLHttpRequest(), m, re = /\b(tmdb|youtube|fanart)\s*:\s*"([A-Za-z0-9_-]+)"/g;
-            x.open("GET", "res/wgt/js/keys.local.js", false);
+            var x = new global.XMLHttpRequest();
+            x.open("GET", "res/wgt/js/keys.local.js", true);
+            x.timeout = 5000;
+            x.onload = function () { if (x.status >= 200 && x.status < 300) fill(x.responseText); };
+            x.onerror = x.ontimeout = function () {};
             x.send(null);
-            var text = String(x.responseText || "");
-            while ((m = re.exec(text))) { if (!K[m[1]]) K[m[1]] = m[2]; }
         } catch (e) {}
     })();
     /* Every service that needs a key. To add one: a line here and the key is typed, saved and read like the others;
@@ -75,7 +86,7 @@
     }
     var KEYS = global.APL_KEYS;
     var TTL = 6 * 3600 * 1000;
-    var CACHE_VERSION = 11;             // 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
+    var CACHE_VERSION = 12;             // 12: the key carries the region and the language, and no kept address carries a token; 9: What's Popular (Nuvio, trending) in the screen's language too (#56); 8: in the screen's own language (APL.contentLocale, #56); 7: films and series carry their overview (#56: kept 6 h, it never showed after 1.3.6); 3: movies and series carry their title and their rating; 4: Smart Hub items their deep link; 5: "tv" / "movie", translated when shown; 6: all audiences only on LG
     var MIN_VOTES = 20;                 // below that, a rating doesn't mean anything yet
 
     /* The screen's country, for trending videos, charts, prices and what each service streams there.
@@ -133,14 +144,18 @@
             cacheFor(cc);
         }).catch(later);
     }
-    /* What is kept (6 h) was fetched for one country: another one empties it. Before 1.0.14 that was France
-       on every screen, whose trending videos then stayed on a screen in India for hours (#21). */
+    /* What is kept (6 h) was fetched for one country and one language: another one empties it. Before 1.0.14 that was France
+       on every screen, whose trending videos then stayed on a screen in India for hours (#21). A fetch already
+       on its way for the old country or language is dropped too, so it cannot fill the new cache. */
     function cacheFor(cc) {
-        var was = "";
+        var was = "", wasLoc = "", loc = liveLocale();
         try { was = global.localStorage.getItem("apl.liveRegion") || ""; } catch (e) {}
-        if (was === cc) return;
+        try { wasLoc = global.localStorage.getItem("apl.liveLocale") || ""; } catch (e) {}
+        if (was === cc && wasLoc === loc) return;
         clearCache();
+        if (typeof inflight === "object" && inflight) { for (var k in inflight) if (inflight.hasOwnProperty(k)) delete inflight[k]; }
         try { global.localStorage.setItem("apl.liveRegion", cc); } catch (e) {}
+        try { global.localStorage.setItem("apl.liveLocale", loc); } catch (e) {}
     }
     function clearCache() {
         try {
@@ -162,15 +177,48 @@
         jiohotstar: 2336, sonyliv: 237
     };
 
+    /* The language the shelf was fetched in (contentLocale, else the interface's): a shelf kept in French
+       must not serve a screen that has since switched to Portuguese. */
+    function liveLocale() { return APL.contentLocale || APL.locale || ""; }
+    /* The cache key carries the region and the language, so a list fetched for one country or language
+       never serves another: the source id alone ("trending", "tmdb-8") said nothing about either. */
+    function cacheKey(k) { return REGION + "|" + liveLocale() + "|" + k; }
+    /* A token in an address (Plex's X-Plex-Token, from the Smart Hub tiles) is the app's credential: it
+       must never be written to the screen's storage, neither in the lists nor in the kept pictures. */
+    function hasToken(u) { return /[?&](?:X-Plex-Token|token|access_token)=/i.test(String(u || "")); }
+    function stripToken(u) {
+        u = String(u || "");
+        if (!hasToken(u)) return u;
+        return u.replace(/([?&])(?:X-Plex-Token|token|access_token)=[^&]*/gi, "$1").replace(/([?&])&+/g, "$1").replace(/[?&]$/, "");
+    }
     function cacheGet(k, anyAge, ttl) {
         try {
-            var c = JSON.parse(global.localStorage.getItem("apl.live." + k) || "null");
+            var c = JSON.parse(global.localStorage.getItem("apl.live." + cacheKey(k)) || "null");
             if (c && c.v === CACHE_VERSION && (anyAge || Date.now() - c.t < (ttl || TTL)) && c.items && c.items.length) return c.items;
         } catch (e) {}
         return null;
     }
     function cachePut(k, items) {
-        try { global.localStorage.setItem("apl.live." + k, JSON.stringify({ v: CACHE_VERSION, t: Date.now(), items: items })); } catch (e) {}
+        try {
+            var clean = (items || []).map(function (it) {
+                if (!it || typeof it !== "object") return it;
+                var c = {}, f;
+                for (f in it) if (it.hasOwnProperty(f)) c[f] = it[f];
+                ["bg", "bgSmall", "card", "logo", "_raw", "link"].forEach(function (f) { if (typeof c[f] === "string") c[f] = stripToken(c[f]); });
+                return c;
+            });
+            global.localStorage.setItem("apl.live." + cacheKey(k), JSON.stringify({ v: CACHE_VERSION, t: Date.now(), items: clean }));
+        } catch (e) {}
+    }
+    /* True when any address of any item carries a token: such a list is not kept at all (below, itemsFor) —
+       stripping the token would keep the address but break the picture, as Plex only serves its artwork
+       with the token. The tiles are read again from the screen's own database, which is local and cheap. */
+    function itemsHaveToken(items) {
+        var fields = ["bg", "bgSmall", "card", "logo", "_raw", "link"];
+        for (var i = 0; i < (items || []).length; i++)
+            for (var j = 0; j < fields.length; j++)
+                if (typeof items[i][fields[j]] === "string" && hasToken(items[i][fields[j]])) return true;
+        return false;
     }
 
     /* ---------- the pictures themselves, kept on the screen ---------- */
@@ -236,8 +284,9 @@
        network is not up yet at a start, a timeout) is asked for again the next
        time the title comes round, rather than that host being written off. */
     function artKeep(url) {
-        /* Already drawn from a kept copy: do not fetch it again. */
-        if (!url || !/^https?:/i.test(url) || artUrls["!" + url] || artUrls[url]) return;
+        /* Already drawn from a kept copy: do not fetch it again. An address with a token (Plex) is never
+           kept: the token would be stored as the picture's key in the screen's storage. */
+        if (!url || !/^https?:/i.test(url) || hasToken(url) || artUrls["!" + url] || artUrls[url]) return;
         artUrls["!" + url] = true;
         artOpenDb(function (db) {
             if (!db) return;
@@ -269,7 +318,7 @@
         return rec.u;
     }
     function artRemember(appId, url, index) {
-        if (!appId || !url || !/^https?:/i.test(url)) return;   // a data: picture is not an address to keep
+        if (!appId || !url || !/^https?:/i.test(url) || hasToken(url)) return;   // a data: picture is not an address to keep; a tokened one is never written down
         try { global.localStorage.setItem("apl.art.first." + appId, JSON.stringify({ u: url, t: Date.now(), i: index || 0 })); } catch (e) {}
     }
     /* Which title of the shelf that picture is: the wall opens on it rather than on
@@ -292,10 +341,20 @@
        (Tizen 6/7 do); without it the fetch runs as before, with no
        timeout — AbortSignal.timeout() is not used, it needs a newer
        Chromium than the screens have. */
+    /* TMDB answers 429 when too many calls arrive at once: a refusal is remembered for 5 minutes per host,
+       so the calls that follow do not keep hammering it (and do not burn the key's quota). */
+    var RATE_LIMIT_MS = 5 * 60 * 1000, rateLimitedUntil = {};
+    function rateHost(url) { var m = /^https?:\/\/([^\/]+)/.exec(String(url || "")); return m ? m[1].toLowerCase() : ""; }
     function getJson(url) {
+        var host = rateHost(url);
+        if (host && rateLimitedUntil[host] && Date.now() < rateLimitedUntil[host]) return Promise.reject(new Error("HTTP 429 (cached)"));
+        function bad(r) {
+            if (r.status === 429 && host) rateLimitedUntil[host] = Date.now() + RATE_LIMIT_MS;
+            throw new Error("HTTP " + r.status);
+        }
         if (typeof global.AbortController === "undefined") {
             return global.fetch(url).then(function (r) {
-                if (!r.ok) throw new Error("HTTP " + r.status);
+                if (!r.ok) bad(r);
                 return r.json();
             });
         }
@@ -303,9 +362,24 @@
         var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, 8000);
         return global.fetch(url, { signal: c.signal }).then(function (r) {
             clearTimeout(t);
-            if (!r.ok) throw new Error("HTTP " + r.status);
+            if (!r.ok) bad(r);
             return r.json();
         }, function (e) { clearTimeout(t); throw e; });
+    }
+    /* No more than n requests at once: a shelf used to ask TMDB for every title's rating, logo and age
+       rating in one go, which is what earned the 429s. The results keep their order. */
+    function mapLimit(list, n, fn) {
+        var out = [], i = 0;
+        function next() {
+            if (i >= list.length) return Promise.resolve(out);
+            var batch = list.slice(i, i + n), at = i;
+            i += n;
+            return Promise.all(batch.map(function (r, j) { return fn(r, at + j); })).then(function (res) {
+                res.forEach(function (v, j) { out[at + j] = v; });
+                return next();
+            });
+        }
+        return next();
     }
     /* A title's ids never change: one request each, however many ask. Its rating and its fanart.tv picture
        each asked TMDB for the same ids, so every series on the Top Shelf was looked up twice. */
@@ -376,7 +450,7 @@
 
     /* Background of each result (Fanart.tv if it has one, else TMDB), its title and its rating. */
     function decorate(list) {
-        return Promise.all(list.map(function (r) {
+        return mapLimit(list, 4, function (r) {
             return Promise.all([fanart(r), noteFor(r)]).then(function (both) {
                 var fa = both[0] || {};
                 return {
@@ -391,7 +465,7 @@
                     type: r._kind === "tv" ? "tv" : "movie"                // translated when shown (metaOf): kept 6 h, the language may change
                 };
             });
-        }));
+        });
     }
 
     function top(results, n) {
@@ -440,8 +514,10 @@
     /* The most popular ones, or on LG the most popular for all audiences (more are looked at: few are) */
     function pick(results, n) {
         if (!ALL_AGES) return Promise.resolve(top(results, n));
-        var many = top(results, 30);
-        return Promise.all(many.map(ageOk)).then(function (ok) {
+        /* Only the 8 most popular are checked (before: 30 at once): an age rating is one TMDB call per
+           title, and a shelf that needs more than the first 8 to fill up is rare enough to show fewer. */
+        var many = top(results, 8);
+        return mapLimit(many, 3, ageOk).then(function (ok) {
             return many.filter(function (r, i) { return ok[i]; }).slice(0, n || 8);
         });
     }
@@ -772,8 +848,13 @@
     var HUB_JOIN = " from tiles t join sections s on s._id = t.section_id join accelerators a on a._id = s.accelerator_id";
     var hubPackages = null, hubAt = 0;
     function hubPackage(app) { var m = /^([A-Za-z0-9]{10})[.]/.exec(app.id || ""); return m ? m[1] : null; }
+    /* A value inside a SQL string: a quote in it ends the string, so ' becomes ''. */
+    function sqlStr(s) { return "'" + String(s == null ? "" : s).replace(/'/g, "''") + "'"; }
     function hubSql(sql) {
         // Vetro doubles backslashes: none in these commands. Its answer is cut after a few KB.
+        // The command runs inside double quotes in a shell: a " , $ , ` or \ in the SQL would break out
+        // of them, so such a query is refused rather than run. The queries below never contain them.
+        if (/["`$\\]/.test(sql)) return Promise.reject(new Error("bad SQL"));
         return APL.sys.exec("sqlite3 -readonly -json " + HUB_DB + " \"" + sql + "\" 2>/dev/null").then(function (r) {
             // Vetro not up yet (right after a full start): the bridge answers { ok: false } with no exit_code
             // rather than failing. That's not "no rows": it fails, so the list is read again in 15 s. A command
@@ -788,9 +869,12 @@
         return hubSql("select a.app_pkg_name pkg, count(*) n" + HUB_JOIN + " where t.image_url like 'http%' group by a.app_pkg_name");
     }
     function hubTiles(pkg, limit) {
+        /* The package name comes from the database itself, but it is still checked against the same
+           shape hubPackage reads it with (10 letters or digits): anything else asks for no tiles. */
+        if (!/^[A-Za-z0-9]{10}$/.test(pkg || "")) return Promise.resolve([]);
         return hubSql("select s.title section, t.title, t.subtitle sub, t.image_url url, coalesce(t.action_play_url, t.action_click_url) link" + HUB_JOIN +
-                      " where a.app_pkg_name = '" + pkg + "' and t.image_url like 'http%'" +
-                      " order by s.position, s._id, t.position, t._id limit " + limit);
+                      " where a.app_pkg_name = " + sqlStr(pkg) + " and t.image_url like 'http%'" +
+                      " order by s.position, s._id, t.position, t._id limit " + Math.max(0, limit | 0));
     }
     /* Which apps have tiles: read once, then every 10 minutes. */
     var hubRetry = null;
@@ -1009,7 +1093,7 @@
         if (!inflight[src.id]) {
             inflight[src.id] = src.load().then(function (items) {
                 delete inflight[src.id];
-                if (items && items.length) cachePut(src.id, items);
+                if (items && items.length && !itemsHaveToken(items)) cachePut(src.id, items);
                 return items && items.length ? items : null;
             }, function () { delete inflight[src.id]; return null; });
         }
@@ -1337,7 +1421,7 @@
             });
             rows.push(dRow(APL.t("Back")));
             dNav.setTiles(rows); dNav.focus(0);
-        });
+        }, function () { dNav.setTiles([dRow(APL.t("Back"))]); dNav.focus(0); });
     }
     function dClose() { if (!dOpen) return; dOpen = false; dRoot.classList.remove("is-open"); APL.popNav(dNav); }
     function openHubDiag() {
@@ -1379,7 +1463,7 @@
         if (h && list.map(function (x) { return x.toLowerCase(); }).indexOf(h.toLowerCase()) === -1) { list.push(h); APL.sys.setPref("ytChannels", list); }
         cDrop(); cShow();
     }
-    function cDrop() { try { global.localStorage.removeItem("apl.live.youtube-mine"); } catch (e) {} }
+    function cDrop() { try { global.localStorage.removeItem("apl.live." + cacheKey("youtube-mine")); } catch (e) {} }
     function cClose() { if (!cOpen) return; cOpen = false; cField.blur(); cRoot.classList.remove("is-open"); APL.popNav(cNav); if (APL.onLiveSources) APL.onLiveSources(); }
     function openChannels() {
         if (cOpen) return;
