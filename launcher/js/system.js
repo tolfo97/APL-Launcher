@@ -41,7 +41,7 @@
         sleepTimer: 0,              // minutes, 0 = off
         sleepAt: 0,                 // timestamp of the scheduled sleep
         screensaverDelay: 5,        // minutes, 0 = never
-        screensaverStyle: "aerial", // "aerial" (Apple videos) | "art" (app artwork) | "dark"
+        screensaverStyle: "aerial", // "aerial" (Apple videos) | "shuffle" | "photos" | "art" (app artwork) | "clock" | "dark"
         screensaverClockMove: 0,    // minutes between two corners of the screen saver's clock, 0 = it stays put
         uiSounds: true,             // small navigation clicks, like on Apple TV
         hiddenApps: [],
@@ -101,6 +101,16 @@
         homeAppSaved: null,         // { home, autostart } before "Start on APL Launcher", put back when it is turned off
         idleClose: true,            // an app left in the background for 10 min is closed (overlay/IdleApps.cs)
         pauseKey: "controlcenter",  // ⏯ in an app: "controlcenter" | "playpause", the app's own (overlay/Program.cs)
+        watchRegion: "BR",          // where to watch (TMDB watch/providers, apis-brasil.js): Brazil by default
+        footballTeam: "",           // Brasileirão team chosen in Settings (football-data.org id), "" = the league
+        footballTeamName: "",
+        anilistOn: false,           // AniList trending on Home (opt-in: public API, no key; token adds Watching)
+        newsOn: false,              // g1/ge headlines on Home (opt-in: public RSS, no key)
+        saverShuffleAerial: true,   // Shuffle screen saver (1.99.46): which sources mix
+        saverShuffleArt: true,
+        saverShufflePhotos: true,
+        saverPhotoUrl: "",          // Photos: one image address, or a JSON list of image addresses (no account)
+        saverPhotoSecs: 14,         // seconds per still (artwork, photos, Shuffle stills)
         language: "pt"              // "auto" (screen language) | "en" | "fr" | "ms" | "pl" | "tr" | "pt": read at start-up by i18n.js
     };
     /* OLED panels, told by the model the screen reports: the S8x / S9x TVs from 2022 on, whatever the
@@ -115,7 +125,8 @@
     /* Screen settings (shared) and the settings of each profile in the household:
        Home Screen layout, hidden apps, preferences, recent apps. */
     var PROFILE_KEYS = { hiddenApps: 1, appOrder: 1, clock24: 1, showHint: 1, reduceMotion: 1, dnd: 1,
-                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
+                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1,
+                         saverShuffleAerial: 1, saverShuffleArt: 1, saverShufflePhotos: 1, saverPhotoUrl: 1, saverPhotoSecs: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
                          appearance: 1, folders: 1, aerialHidden: 1, smartHubTileSet: 1 };
     DEFAULTS.recentApps = [];
     var COLORS = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];
@@ -150,7 +161,10 @@
        Control Center has been seen (apl.ccSeen), when the copy last put itself
        back (apl.copyRestored*). Those say nothing about a setting and are written
        on every window change. */
-    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored)/;
+    /* Account tokens and the Brazil APIs' cache are not settings either: they stay
+       in local storage only, never in the IndexedDB copy (a restore must not bring
+       back a disconnected account or another account's lists). */
+    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored|trakt\.auth$|spotify\.auth$|brasil\.cache$|.*\.auth$)/;
     var COPY_MAX = 262144;                     // 256 KB per value: a restore stays quick
     var COPY_REV = "apl.rev";                  // when the settings were last written, in both stores
     var copyDb = null, copyPending = {}, copySeen = {}, copyTimer = null, copyHold = false, copySweepTimer = 0;
@@ -592,7 +606,7 @@
     var TOKEN_KEY = "apl.remoteToken";
     function wsRemoteKey(key) {
         return new Promise(function (resolve, reject) {
-            var name = global.btoa("APL Launcher");
+            var name = global.btoa("Aurora");
             var token = "";
             try { token = global.localStorage.getItem(TOKEN_KEY) || ""; } catch (e) {}
             var urls = [
@@ -1101,9 +1115,20 @@
         // written, so OK only showed "…" on every screen (an S90F). The timeout covers the read back too.
         if (d.home) return withTimeout(homeAppSet(value).then(function (r) { return homeAppCheck(value, r); }), 20000);
         var write = d.vconf ? "vconftool set -f -t int " + d.vconf + " " + value + " 2>&1" : AVOC + d.set.replace("V", value) + " 2>&1";
-        return tvExec(write).then(function () { return nativeGet(id); }).then(function (back) {
-            if (back !== value) throw new Error(APL.t("The screen refused this setting for now"));
-            return back;
+        /* Keep the write's own answer and give the screen a moment before reading
+           back (Game Mode waits 1 s): a D-Bus error used to be discarded, so a
+           refusal and our own bad command looked identical (Auto Volume, TV test). */
+        return tvExec(write).then(function (w) {
+            return new Promise(function (resolve) { setTimeout(resolve, id === "autoVolume" ? 700 : 120); })
+                .then(function () { return nativeGet(id); })
+                .then(function (back) {
+                    if (back === value) return back;
+                    var said = String((w && w.output) || "").replace(/\s+/g, " ").trim().slice(0, 90);
+                    if (id === "autoVolume") {
+                        throw new Error(APL.t("The screen kept Auto Volume on {kept}. On recent Samsung TVs this is on/off only in Expert Settings, and a soundbar or Bluetooth output can lock it. Change it in the Samsung settings if it stays.", { kept: back }) + (said ? " " + said : ""));
+                    }
+                    throw new Error(APL.t("The screen refused this setting for now") + (said ? " " + said : ""));
+                });
         });
     }
     function withTimeout(p, ms) {

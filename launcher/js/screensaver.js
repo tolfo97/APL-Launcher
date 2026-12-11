@@ -1,16 +1,32 @@
 /* ============================================================
    screensaver.js — Apple TV–style screen saver.
 
-   "aerial" type (the default): Apple's real Aerial videos
+   Types (Settings › Screen Savers › Type):
+   "aerial" (the default): Apple's real Aerial videos
    (js/aerials.js), streamed live, with a crossfade between two
    videos and the place name at the bottom left — just like on Apple TV.
    By day, daytime videos are preferred; at night, night ones.
    If the videos don't start (no network…), it falls back to the "art"
    type: the apps' artwork slowly scrolling by, and it tries again the
    next time.
-   "dark" type: a clock on a black background.
-   The clock is the glass clock of weather.js with its own settings (Settings › Screen Saver › Clock); without it, the
-   time as plain text. On request, the clock moves from corner to corner (OLED screens).
+   "art": the apps' artwork. "clock": the Widgets over the artwork.
+   "dark": a clock on a black background.
+   "photos" (1.99.46): Memories-style photos — the launcher's own
+   wallpapers and, if the viewer pasted one in Settings, a photo
+   album address (one image, or a JSON list of image addresses).
+   No account and no new service: Google Photos / Immich stay out.
+   "shuffle" (1.99.46, like tvOS 27.2): mixes the sources above —
+   an Aerial segment, app artwork, photos — shuffled, never the
+   same item twice in a row, each source switchable in Settings.
+   Nobody's chosen type changes: Shuffle and Photos are new options.
+
+   One picture or video at a time, crossfade by opacity only, the
+   next still preloaded and nothing else: this is the worst place
+   to spend the screen's CPU. Every timer is cleared on exit, and
+   a generation counter makes late loads harmless.
+   The clock is the glass clock of weather.js with its own settings
+   (Settings › Screen Savers › Clock); without it, the time as plain
+   text. On request, the clock moves from corner to corner (OLED).
    Any key exits the screen saver without triggering an action.
    ============================================================ */
 (function (global) {
@@ -22,10 +38,69 @@
        time once online, and that jump looked like 56 years without a key (the screen saver at boot). */
     function now() { return global.performance && performance.now ? performance.now() : Date.now(); }
     var active = false, lastInput = now(), slideTimer = null, watchdog = null, labelTimers = [];
+    var capTimer = null, loadTimer = null, gen = 0;
     var idx = 0, cur = 0, vcur = 0, tries = 0, history = [];
-    var MAX_TRIES = 3;
+    var mode = "aerial", lastId = "", lastKind = "", bagKinds = [], bagItems = [], fails = 0;
+    var albumItems = [], aerialOk = true, aerialDone = null;
+    var MAX_TRIES = 3, MAX_PHOTOS = 60, AERIAL_SEGMENT = 45000;
 
     function el(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
+
+    /* ---------- pure helpers (harness-tested) ---------- */
+    function shuffled(list, rnd) {
+        var a = list.slice(), i, j, t;
+        rnd = rnd || Math.random;
+        for (i = a.length - 1; i > 0; i--) { j = Math.floor(rnd() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+        return a;
+    }
+    /* A bag of source kinds for Shuffle: each enabled source twice, shuffled,
+       no two neighbours alike when that can be helped, and the first one is
+       not the kind that just played. One source alone is just itself. */
+    function buildBag(sources, avoidFirst, rnd) {
+        if (!sources.length) return [];
+        if (sources.length === 1) return [sources[0]];
+        /* Two shuffled rounds of the sources: neighbours always differ
+           inside a round, and the second round starts with another kind. */
+        var first = shuffled(sources, rnd), second = shuffled(sources, rnd), i;
+        if (avoidFirst && first[0] === avoidFirst) { var t = first[0]; first[0] = first[1]; first[1] = t; }
+        if (second[0] === first[first.length - 1]) {
+            for (i = 1; i < second.length; i++) if (second[i] !== first[first.length - 1]) {
+                var u = second[0]; second[0] = second[i]; second[i] = u; break;
+            }
+        }
+        return first.concat(second);
+    }
+    /* One item of a list, never the one that just showed when there is a choice. */
+    function pickFrom(list, avoidId, rnd) {
+        if (!list.length) return null;
+        var pool = list.length > 1 ? list.filter(function (it) { return it.id !== avoidId; }) : list;
+        if (!pool.length) pool = list;
+        return pool[Math.floor((rnd || Math.random)() * pool.length)];
+    }
+    function validUrl(u) { return typeof u === "string" && /^https?:\/\/[^\s'"<>]+$/i.test(u.trim()); }
+    function isImageUrl(u) { return validUrl(u) && /\.(jpe?g|png|webp|gif|avif)(\?[^\s]*)?$/i.test(u.trim()); }
+    /* The viewer's album: a JSON array of addresses or of {url, title}, or
+       {photos: […]} / {items: […]}. Anything else is ignored, duplicates go,
+       and the list is capped — a screen saver never holds hundreds of photos. */
+    function parsePhotos(data) {
+        var list = null;
+        if (Object.prototype.toString.call(data) === "[object Array]") list = data;
+        else if (data && Object.prototype.toString.call(data.photos) === "[object Array]") list = data.photos;
+        else if (data && Object.prototype.toString.call(data.items) === "[object Array]") list = data.items;
+        if (!list) return [];
+        var out = [], seen = {};
+        list.forEach(function (it) {
+            if (out.length >= MAX_PHOTOS) return;
+            var url = typeof it === "string" ? it : (it && (it.url || it.src || it.href));
+            if (!validUrl(url)) return;
+            url = url.trim();
+            if (seen[url]) return;
+            seen[url] = true;
+            out.push({ id: "photo:" + url, kind: "photos", url: url,
+                       name: (it && typeof it.title === "string" && it.title) || (it && typeof it.name === "string" && it.name) || "" });
+        });
+        return out;
+    }
 
     function buildDom() {
         root = el("div", "saver");
@@ -61,6 +136,11 @@
         labelTimers.push(setTimeout(function () { labelEl.classList.remove("is-shown"); }, 9000));
     }
 
+    function slideSecs() {
+        var s = Number(sys.pref("saverPhotoSecs"));
+        return isFinite(s) && s >= 5 && s <= 60 ? s : 14;
+    }
+
     /* ---------- Aerial videos ---------- */
     function pickAerial() {
         var off = sys.pref("aerialHidden") || [];
@@ -77,37 +157,58 @@
         return a;
     }
 
-    /* A video that doesn't come: the next one. After several failures, the artwork. */
+    /* A video that doesn't come: the next one. After several failures, the
+       artwork — or, in Shuffle, the other sources for the rest of the run. */
     function aerialFailed() {
         clearTimeout(watchdog);
+        clearTimeout(capTimer);
         if (!active) return;
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
+        if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
         startArt();
     }
 
     function nextAerial() {
         var a = pickAerial();
-        if (!a) { startArt(); return; }
-        var next = vids[1 - vcur], prev = vids[vcur];
+        if (!a) {
+            if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
+            startArt(); return;
+        }
+        var next = vids[1 - vcur], prev = vids[vcur], g = gen;
         clearTimeout(watchdog);
+        clearTimeout(capTimer);
         // No picture after 15 s (slow network, format refused): try another video.
         watchdog = setTimeout(aerialFailed, 15000);
         next.onplaying = function () {
+            if (!active || g !== gen) return;
             clearTimeout(watchdog);
             tries = 0;
+            root.classList.add("is-video");
             next.classList.add("is-on");
             prev.classList.remove("is-on");
             setTimeout(function () { try { prev.pause(); prev.removeAttribute("src"); prev.load(); } catch (e) {} }, 2600);
             vcur = 1 - vcur;
+            lastId = "aerial:" + a[3];
             showLabel(APL.t(a[0]));
+            /* In Shuffle a video is one segment of the mix, not the whole show. */
+            if (aerialDone) capTimer = setTimeout(function () {
+                if (!active || g !== gen || !aerialDone) return;
+                var done = aerialDone; aerialDone = null; done(true);
+            }, AERIAL_SEGMENT);
         };
-        next.onended = function () { if (active) nextAerial(); };
+        next.onended = function () {
+            if (!active || g !== gen) return;
+            clearTimeout(capTimer);
+            if (aerialDone) { var done = aerialDone; aerialDone = null; done(true); return; }
+            nextAerial();
+        };
         // The 4K in HEVC, otherwise the same video in 1080p. The screen decodes only one 4K at a time: during
         // the crossfade, the old one stops on its last frame while the new one plays.
         var sources = [a[3], a[4]].filter(Boolean);
         if (!sources.length) { aerialFailed(); return; }
         next.onerror = function () {
+            if (g !== gen) return;
             sources.shift();
             if (!sources.length || !active) { aerialFailed(); return; }
             next.src = http(sources[0]);
@@ -123,41 +224,188 @@
 
     function stopVideos() {
         clearTimeout(watchdog);
+        clearTimeout(capTimer);
         (vids || []).forEach(function (v) {
             v.onplaying = v.onended = v.onerror = null;
             v.classList.remove("is-on");
             try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
         });
     }
-
-    /* ---------- app artwork ---------- */
-    function slides() {
-        var list = ((APL.allApps && APL.allApps()) || []).filter(function (a) { return a.bg; });
-        return list.length ? list : [{ name: "APL Launcher", bg: null }];
-    }
-
-    function nextArt() {
-        clock();
-        var list = slides(), s = list[idx % list.length]; idx++;
-        var nextLayer = layers[1 - cur];
-        nextLayer.style.backgroundImage = s.bg ? "url('" + String(s.bg).replace(/'/g, "%27").replace(/"/g, "%22") + "')" : "none";
-        nextLayer.classList.remove("is-on", "is-pan-a", "is-pan-b");
-        void nextLayer.offsetWidth;
-        nextLayer.classList.add("is-on", idx % 2 ? "is-pan-a" : "is-pan-b");
-        layers[cur].classList.remove("is-on");
-        cur = 1 - cur;
-        showLabel(s.name);
-    }
-
-    function startArt() {
-        clearInterval(slideTimer);
+    /* The still under the video takes over: fade the video out, then stop it. */
+    function hideVideos() {
+        clearTimeout(capTimer);
         root.classList.remove("is-video");
-        nextArt();
-        slideTimer = setInterval(nextArt, 14000);
+        (vids || []).forEach(function (v) {
+            v.onplaying = v.onended = v.onerror = null;
+            v.classList.remove("is-on");
+        });
+        var g = gen;
+        setTimeout(function () {
+            if (g !== gen || root.classList.contains("is-video")) return;
+            (vids || []).forEach(function (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} });
+        }, 2600);
+    }
+
+    /* ---------- stills: app artwork and photos ---------- */
+    function artItems() {
+        return ((APL.allApps && APL.allApps()) || []).filter(function (a) { return a.bg; })
+            .map(function (a) { return { id: "art:" + a.bg, kind: "art", url: a.bg, name: a.name || "" }; });
+    }
+    /* Photos without an account: the launcher's own wallpapers first, then the
+       viewer's album when one is pasted in Settings (loadAlbum). */
+    function photoItems() {
+        var walls = ((APL.wallpapers && APL.wallpapers.list()) || []).filter(function (w) { return w.url; })
+            .map(function (w) { return { id: "photo:" + w.url, kind: "photos", url: w.url, name: w.name || "" }; });
+        var seen = {}, out = [];
+        walls.concat(albumItems).forEach(function (it) { if (!seen[it.id]) { seen[it.id] = true; out.push(it); } });
+        return out;
+    }
+    function stillItems(kind) { return kind === "photos" ? photoItems() : artItems(); }
+
+    /* The album address: one image, or a JSON list. Read once per run, kept
+       on the screen for a day, and a failure just leaves the wallpapers. */
+    function loadAlbum() {
+        albumItems = [];
+        var url = String(sys.pref("saverPhotoUrl") || "").trim();
+        if (!validUrl(url)) return;
+        if (isImageUrl(url)) { albumItems = parsePhotos([url]); return; }
+        var cached = null;
+        try { cached = JSON.parse(global.localStorage.getItem("apl.saverPhotos") || "null"); } catch (e) {}
+        if (cached && cached.url === url && Date.now() - (cached.at || 0) < 86400000) {
+            albumItems = parsePhotos(cached.items || []);
+            return;
+        }
+        if (cached && cached.url === url) albumItems = parsePhotos(cached.items || []);   // stale while re-reading
+        var g = gen, xhr;
+        try { xhr = new XMLHttpRequest(); } catch (e) { return; }
+        xhr.open("GET", url, true);
+        xhr.timeout = 8000;
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4 || g !== gen) return;
+            if (xhr.status < 200 || xhr.status >= 300) return;
+            var items;
+            try { items = parsePhotos(JSON.parse(xhr.responseText)); } catch (e) { return; }
+            if (!items.length) return;
+            albumItems = items;
+            try {
+                global.localStorage.setItem("apl.saverPhotos", JSON.stringify({
+                    url: url, at: Date.now(),
+                    items: items.map(function (it) { return { url: it.url, title: it.name }; })
+                }));
+            } catch (e) {}
+        };
+        try { xhr.send(); } catch (e) {}
+    }
+
+    /* Show one still, crossfading over whatever is there. The picture is
+       loaded first (8 s at most): a broken address is skipped, never a
+       black screen held for the whole slide. done(false) = skipped. */
+    function showStill(item, done) {
+        clock();
+        if (!item || !item.url) { done(false); return; }
+        var g = gen, img = new Image(), settled = false;
+        function settle(ok) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(loadTimer);
+            img.onload = img.onerror = null;
+            if (!active || g !== gen) return;
+            if (!ok) { done(false); return; }
+            var nextLayer = layers[1 - cur];
+            nextLayer.style.backgroundImage = "url('" + String(item.url).replace(/'/g, "%27").replace(/"/g, "%22") + "')";
+            nextLayer.classList.remove("is-on", "is-pan-a", "is-pan-b");
+            void nextLayer.offsetWidth;
+            idx++;
+            nextLayer.classList.add("is-on");
+            if (!root.classList.contains("no-motion")) nextLayer.classList.add(idx % 2 ? "is-pan-a" : "is-pan-b");
+            layers[cur].classList.remove("is-on");
+            cur = 1 - cur;
+            hideVideos();
+            lastId = item.id;
+            showLabel(item.kind === "photos" && !item.name ? APL.t("Memories") : item.name);
+            done(true);
+        }
+        img.onload = function () { settle(true); };
+        img.onerror = function () { settle(false); };
+        loadTimer = setTimeout(function () { settle(false); }, 8000);
+        img.src = item.url;
+    }
+    /* Warm only the next still, so its crossfade is ready and nothing more
+       is held in memory than the picture on screen and the one after it. */
+    function preloadNext(item) {
+        if (!item || !item.url) return;
+        var img = new Image();
+        img.src = item.url;
+    }
+
+    function startArt() { startStills("art"); }
+    function startStills(kind) {
+        clearTimeout(slideTimer);
+        hideVideos();
+        bagItems = [];
+        fails = 0;
+        nextStill(kind);
+    }
+    function nextStill(kind) {
+        if (!active) return;
+        if (!bagItems.length) {
+            bagItems = shuffled(stillItems(kind));
+            if (bagItems.length > 1 && bagItems[0].id === lastId) bagItems.push(bagItems.shift());
+        }
+        var item = bagItems.shift();
+        if (!item) {                       // nothing to show: the clock on black, retrying quietly
+            showLabel("");
+            slideTimer = setTimeout(function () { nextStill(kind); }, slideSecs() * 1000);
+            return;
+        }
+        preloadNext(bagItems[0]);
+        showStill(item, function (ok) {
+            if (!active) return;
+            if (!ok) {
+                if (++fails < 8) { nextStill(kind); return; }
+                fails = 0;
+                if (kind === "photos") { startStills("art"); return; }
+                slideTimer = setTimeout(function () { nextStill(kind); }, slideSecs() * 1000);
+                return;
+            }
+            fails = 0;
+            slideTimer = setTimeout(function () { nextStill(kind); }, slideSecs() * 1000);
+        });
+    }
+
+    /* ---------- Shuffle (tvOS 27.2) ---------- */
+    function shuffleSources() {
+        var out = [];
+        if (sys.pref("saverShuffleAerial") !== false && aerialOk && !sys.PREVIEW_NO_VIDEO && (global.APL_AERIALS || []).length) out.push("aerial");
+        if (sys.pref("saverShuffleArt") !== false && artItems().length) out.push("art");
+        if (sys.pref("saverShufflePhotos") !== false && photoItems().length) out.push("photos");
+        return out;
+    }
+    function nextShuffle() {
+        if (!active) return;
+        var sources = shuffleSources();
+        if (!sources.length) { startStills("art"); return; }
+        bagKinds = bagKinds.filter(function (k) { return sources.indexOf(k) !== -1; });
+        if (!bagKinds.length) bagKinds = buildBag(sources, lastKind);
+        var kind = bagKinds.shift();
+        lastKind = kind;
+        if (kind === "aerial") {
+            tries = 0;
+            aerialDone = function () { if (active) nextShuffle(); };
+            nextAerial();
+            return;
+        }
+        var item = pickFrom(stillItems(kind), lastId);
+        showStill(item, function (ok) {
+            if (!active) return;
+            if (!ok && ++fails < 8) { nextShuffle(); return; }
+            fails = 0;
+            slideTimer = setTimeout(nextShuffle, slideSecs() * 1000);
+        });
     }
 
     /* ---------- moving clock ----------
-       Settings › Screen Saver › Move the Clock, for OLED screens: every 1 to 5 minutes the clock goes to
+       Settings › Screen Savers › Move the Clock, for OLED screens: every 1 to 5 minutes the clock goes to
        the next corner, clockwise, a few pixels off each time, so it never lands twice on the same spot.
        Each corner is measured from its own two edges, so a wider time (9:59, then 10:00) grows inward. */
     var moveTimer = null, corner = 0, EDGE_X = 90, EDGE_Y = 60, JITTER = 28;
@@ -206,6 +454,35 @@
         root.classList.remove("is-moving");
     }
 
+    /* ---------- the photo album address (Settings › Screen Savers › Photos) ---------- */
+    function editPhotoUrl() {
+        var box = el("div", "pprompt");
+        box.innerHTML = '<div class="pprompt__box"><h2 class="pprompt__title"></h2>' +
+            '<input class="pprompt__input" type="text" maxlength="500" spellcheck="false" autocapitalize="off" autocomplete="off">' +
+            '<p class="pprompt__hint"></p></div>';
+        box.querySelector(".pprompt__title").textContent = APL.t("Photo Album Address");
+        box.querySelector(".pprompt__hint").textContent = APL.t("One image address, or a JSON list of image addresses. Empty clears it. OK to confirm · Back to cancel");
+        document.body.appendChild(box);
+        var input = box.querySelector("input"), done = false;
+        input.value = String(sys.pref("saverPhotoUrl") || "");
+        function finish(ok) {
+            if (done) return;
+            done = true;
+            var v = input.value.trim();
+            if (box.parentNode) box.parentNode.removeChild(box);
+            if (!ok) return;
+            if (v && !validUrl(v)) { if (APL.toast) APL.toast(APL.t("That address doesn't look right. Nothing was saved.")); return; }
+            sys.setPref("saverPhotoUrl", v);
+            try { global.localStorage.removeItem("apl.saverPhotos"); } catch (e) {}
+            if (APL.toast) APL.toast(v ? APL.t("Photo album saved. It shows in Photos and in Shuffle.") : APL.t("Photo album cleared."));
+        }
+        input.addEventListener("keydown", function (e) {
+            if (e.keyCode === 13) { e.preventDefault(); e.stopPropagation(); finish(true); }
+            else if (e.keyCode === 27 || e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); finish(false); }
+        });
+        setTimeout(function () { input.focus(); try { input.select(); } catch (e) {} }, 50);
+    }
+
     /* ---------- start / stop ---------- */
     function start() {
         if (active) return;
@@ -215,19 +492,28 @@
         var ae = document.activeElement;
         if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.blur) ae.blur();
         active = true;
+        gen++;
+        bagKinds = []; bagItems = []; lastId = ""; lastKind = ""; fails = 0; aerialOk = true; aerialDone = null;
         root.classList.toggle("no-motion", !!sys.pref("reduceMotion"));
         root.classList.add("is-active");
         clock();
-        var style = sys.pref("screensaverStyle");
-        root.classList.toggle("is-dark", style === "dark");
-        root.classList.toggle("is-clock", style === "clock");
+        mode = sys.pref("screensaverStyle") || "aerial";
+        root.classList.toggle("is-dark", mode === "dark");
+        root.classList.toggle("is-clock", mode === "clock");
+        root.classList.toggle("is-photos", mode === "photos" || mode === "shuffle");
         if (glassClock) glassClock.apply();                     // its Automatic size and side follow the type
         startMoving();
-        if (style === "dark") return;
-        if (style === "aerial" && !sys.PREVIEW_NO_VIDEO) {
+        if (mode === "dark") return;
+        if (mode === "aerial" && !sys.PREVIEW_NO_VIDEO) {
             root.classList.add("is-video");
             tries = 0;
             nextAerial();
+        } else if (mode === "shuffle") {
+            loadAlbum();
+            nextShuffle();
+        } else if (mode === "photos") {
+            loadAlbum();
+            startStills("photos");
         } else {
             startArt();
         }
@@ -236,13 +522,16 @@
     function stop() {
         if (!active) return;
         active = false;
+        gen++;
+        aerialDone = null;
         labelTimers.forEach(function (t) { clearTimeout(t); });
         labelTimers = [];
-        clearInterval(slideTimer);
+        clearTimeout(slideTimer);
+        clearTimeout(loadTimer);
         stopMoving();
         stopVideos();
-        layers.forEach(function (l) { l.classList.remove("is-on"); });
-        root.classList.remove("is-active", "is-video");
+        layers.forEach(function (l) { l.classList.remove("is-on", "is-pan-a", "is-pan-b"); });
+        root.classList.remove("is-active", "is-video", "is-dark", "is-clock", "is-photos");
         lastInput = now();
     }
 
@@ -276,5 +565,7 @@
        before the launcher's hotkey above, so it has to say the viewer is
        there, or the saver comes up over it. */
     APL.screensaver = { start: start, stop: stop, isActive: function () { return active; },
-        touch: function () { lastInput = now(); } };
+        touch: function () { lastInput = now(); }, editPhotoUrl: editPhotoUrl,
+        _test: { shuffled: shuffled, buildBag: buildBag, pickFrom: pickFrom,
+                 parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl } };
 })(window);

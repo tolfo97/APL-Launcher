@@ -92,7 +92,10 @@
         return first.length >= 4 && got.indexOf(first) === 0 ? 40 : 0;
     }
     function appStore(name) {
-        var url = "https://itunes.apple.com/search?entity=software&country=fr&limit=10&term=" + encodeURIComponent(name);
+        /* The store of the screen's country first (Brazilian apps are not in the
+           French store), then the French store the original used. */
+        var cc = ((APL.live && APL.live.region && APL.live.region()) || "BR").toLowerCase();
+        var url = "https://itunes.apple.com/search?entity=software&country=" + cc + "&limit=10&term=" + encodeURIComponent(name);
         return getJson(url).catch(function () { return jsonp(url); }).then(function (j) {
             var want = norm(name), best = null, top = 0;
             (j && j.results || []).forEach(function (r) {

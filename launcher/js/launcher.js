@@ -1262,12 +1262,76 @@
         }
         dom.shelfMeta.textContent = item.meta !== undefined ? item.meta
             : (item.type ? APL.live.metaOf(item) : (item.sub || ""));
-        /* A short description under the title, in full screen only (#56): TMDB's overview of the film or series */
+        shelfInfo._want = item.title || "";
+        shelfProviders(item);
+        /* A short description under the title (#56; on the Top Shelf too since 1.99.44):
+           the overview the shelf data already carries, no request of its own */
         if (dom.shelfDesc) {
             dom.shelfDesc.textContent = item.overview || "";
             dom.shelfInfo.classList.toggle("has-desc", !!item.overview);
         }
         openHint();
+    }
+
+    /* Where to watch in Brazil (TMDB watch/providers, data by JustWatch): the services' logos
+       under the meta line of a film or series on the wall. Fetched once per title (cached a day
+       in apis-brasil.js), shown only if that title is still on the wall when they land. */
+    function shelfProviders(item) {
+        var row = dom.shelfProviders;
+        if (!row) {
+            row = dom.shelfProviders = document.createElement("div");
+            row.className = "shelfinfo__providers";
+            dom.shelfInfo.appendChild(row);
+        }
+        row.innerHTML = "";
+        dom.shelfInfo.classList.remove("has-providers");
+        var id = item && (item.tmdbId || item.id), kind = item && (item.tmdbKind || item.type);
+        if (!APL.brasil || !id || (kind !== "movie" && kind !== "tv")) return;
+        var want = item.title;
+        /* OMDb ratings (IMDb / Rotten Tomatoes / Metascore) next to where to watch,
+           only with the user's OMDb key; cached 7 days per title in apis-brasil.js. */
+        if (APL.brasil.omdbConfigured()) APL.brasil.omdbRatings({ id: id, kind: kind }).then(function (r) {
+            var line = APL.brasil.ratingsLine(r);
+            if (!line || shelfInfo._want !== want) return;
+            var span = document.createElement("span");
+            span.className = "shelfinfo__ratings";
+            span.textContent = line;
+            row.appendChild(span);
+        });
+        /* Portuguese subtitles on OpenSubtitles (1.99.47): a small badge next to the
+           ratings, only with the user's key and only when a subtitle exists. */
+        if (APL.brasil.subsConfigured()) APL.brasil.subtitles({ id: id, kind: kind }).then(function (s) {
+            var line = APL.brasil.subtitlesLine(s);
+            if (!line || shelfInfo._want !== want) return;
+            var span = document.createElement("span");
+            span.className = "shelfinfo__subs";
+            span.textContent = line;
+            row.appendChild(span);
+        });
+        APL.brasil.watchProviders({ id: id, kind: kind }).then(function (w) {
+            if (!w || shelfInfo._want !== want) return;
+            var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 4);
+            if (!stream.length) return;
+            dom.shelfInfo.classList.add("has-providers");   // narrower block: never over the centre hint
+            Array.prototype.slice.call(row.children).forEach(function (ch) {
+                if (ch.className !== "shelfinfo__ratings" && ch.className !== "shelfinfo__subs") row.removeChild(ch);
+            });
+            var label = document.createElement("span");
+            label.className = "shelfinfo__providers-label";
+            label.textContent = APL.t("Where to watch ({region})", { region: w.region });
+            row.appendChild(label);
+            stream.forEach(function (p) {
+                var img = document.createElement("img");
+                img.className = "shelfinfo__provider";
+                img.src = p.logo; img.alt = p.name; img.title = p.name;
+                img.onerror = function () { img.style.display = "none"; };
+                row.appendChild(img);
+            });
+            var credit = document.createElement("span");
+            credit.className = "shelfinfo__providers-credit";
+            credit.textContent = APL.t("Data by JustWatch, via TMDB");
+            row.appendChild(credit);
+        });
     }
 
     /* The pane for the title that comes next is baked while this one is on
@@ -1543,7 +1607,7 @@
         });
     }
 
-    /* Settings › Support › Support APL Launcher: the Ko-fi page as a code to scan with a phone. */
+    /* Settings › System › Support APL Launcher: the Ko-fi page as a code to scan with a phone. */
     var SUPPORT_PAGE = "https://ko-fi.com/knikt";
     function showSupport(fromStart) {
         var qr = document.createElement("div"), url = document.createElement("div");
@@ -1553,18 +1617,17 @@
         url.textContent = SUPPORT_PAGE.replace(/^https?:\/\//, "");
         qr.appendChild(url);
         var own = APL.sys.original;             // under another name (a fork), the support goes to the author of the original
-        APL.alert({ title: own ? APL.t("Support APL Launcher") : APL.t("Support the Original Author"),
+        APL.alert({ title: APL.t("Support the Original Author"),
                     message: !fromStart ? APL.t("Scan the code with your phone's camera. Thank you!")
-                           : own ? APL.t("APL Launcher is free and made by one person. If you like it and want it to keep going, you can buy me a coffee on Ko-fi: scan the code with your phone's camera. Thank you!")
-                                 : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it and want it to keep going, you can buy him a coffee on Ko-fi: scan the code with your phone's camera. Thank you!", { name: APL.sys.name }),
+                           : APL.t("Aurora is a fan-made version: Gustavo modified the original launcher to his taste. The master behind the original project is Knikt, who made it free. If you like it, please support him on Ko-fi: scan the code with your phone's camera. Thank you!"),
                     node: qr,
                     buttons: fromStart ? [{ label: APL.t("Close") },
-                                          { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › Support brings it back")); } }]
+                                          { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › System brings it back")); } }]
                                        : [{ label: APL.t("OK") }] });
     }
     APL.showSupport = showSupport;
 
-    /* Once per full start of the screen (Settings › Support › Reminder at Start-Up): the Ko-fi code over the
+    /* Once per full start of the screen (Settings › System › Reminder at Start-Up): the Ko-fi code over the
        Home Screen. The mark in /tmp, like bootCleanup's, goes when the screen restarts, so a reload of the
        page (an update, a crash) shows nothing. Only with the launcher in front and nothing open over it,
        or it waits: never over an app, a panel or the screen saver. Vetro answers up to 90 s after a start. */
@@ -1721,6 +1784,37 @@
               tileHtml: '<div class="vtile vtile--ha-mark">' + HA_MARK + '</div>',
               when: function () { return !!(APL.ha && APL.ha.available()); },
               run: function () { APL.ha.open(); } },
+            // Trakt (apis-brasil.js): only with the user's own Client ID + Secret typed on the TV.
+            // OK connects the account (device code) or opens Continue Watching / Watchlist.
+            { id: "apl.trakt", name: "Trakt", virtual: true, accent: "#ed1c24", eyebrow: "TRAKT", live: "trakt",
+              tileHtml: '<div class="vtile vtile--trakt">T</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--trakt">T</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.traktConfigured()); },
+              run: function () { APL.brasil.openTrakt(); } },
+            // Brasileirão (apis-brasil.js): only with the user's free football-data.org token.
+            { id: "apl.football", name: APL.t("Brasileirão"), virtual: true, accent: "#009c3b", eyebrow: "SÉRIE A", live: "football",
+              tileHtml: '<div class="vtile vtile--football">⚽</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--football">⚽</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.footballConfigured()); },
+              run: function () { APL.brasil.openFootball(); } },
+            // Spotify (apis-brasil.js): only with the user's own Client ID typed on the TV.
+            { id: "apl.spotify", name: "Spotify", virtual: true, accent: "#1db954", eyebrow: "SPOTIFY", live: "spotify",
+              tileHtml: '<div class="vtile vtile--spotify">♫</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--spotify">♫</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.spotifyConfigured()); },
+              run: function () { APL.brasil.openSpotify(); } },
+            // AniList: opt-in toggle or the user's token; trending needs no account.
+            { id: "apl.anilist", name: "AniList", virtual: true, accent: "#02a9ff", eyebrow: "ANIME", live: "anilist",
+              tileHtml: '<div class="vtile vtile--anilist">A</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--anilist">A</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.anilistEnabled()); },
+              run: function () { APL.brasil.openAnilist(); } },
+            // g1/ge headlines: opt-in toggle in Settings, public RSS, no key.
+            { id: "apl.news", name: APL.t("Headlines"), virtual: true, accent: "#c4170c", eyebrow: "G1 · GE", live: "news",
+              tileHtml: '<div class="vtile vtile--news">g1</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--news">g1</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.newsEnabled()); },
+              run: function () { APL.brasil.openNews(); } },
             // Apple's Settings icon (images/apps/settings-*, made by tools/art)
             { id: "apl.settings", name: APL.t("Settings"), virtual: true, accent: "#8e8e93", eyebrow: "SYSTÈME",
               tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),
@@ -2058,7 +2152,7 @@
         if (hidden.indexOf(app.id) === -1) hidden.push(app.id);
         APL.sys.setPref("hiddenApps", hidden);
         render();
-        toast(APL.t("“{name}” is hidden — Settings › Apps to show it again", { name: app.name }));
+        toast(APL.t("“{name}” is hidden — Settings › General › Home Screen to show it again", { name: app.name }));
     }
 
     function confirmDelete(app) {
@@ -2372,6 +2466,17 @@
     APL.toast = function (m, info) { toast(m, info); };
     APL.allApps = function () { return allApps; };
     APL.reloadApps = function () { render(); };
+    /* An account was disconnected / its key removed (apis-brasil.js purge): its
+       Top Shelf titles leave the apps and the wall, so Home shows the tile's
+       own artwork again, not the previous account's list. */
+    APL.clearLiveItems = function (liveId) {
+        apps.forEach(function (app) {
+            if (app.live === liveId) { app._liveItems = null; app._liveN = 0; delete lastPicks[app.id]; }
+        });
+        if (liveShown && liveShown.app && liveShown.app.live === liveId) liveShown = null;
+        var app = apps[nav.index];
+        if (app && app.live === liveId && mode !== "grid") { shelfInfo(null); setBackdrop(app); }
+    };
     APL.openSources = function () {
         if (APL.ccOverlay && APL.platform.toLauncher) { APL.platform.toLauncher("sources"); return; }    // over the apps (webos.js)
         if (APL.sources) APL.sources.open();

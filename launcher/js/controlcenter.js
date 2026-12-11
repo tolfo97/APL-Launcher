@@ -30,7 +30,8 @@
     var isOpen = false;
 
     var TIMERS = [0, 15, 30, 60, 90, 120];
-    var ALL = APL.t("All Settings"), CNX = ALL + " › " + APL.t("Network");
+    /* A path inside Samsung's own settings (samsung() below), not this launcher's Network menu. */
+    var CNX = APL.t("Connection");
 
     function el(tag, cls, html) {
         var e = document.createElement(tag);

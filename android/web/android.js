@@ -349,7 +349,7 @@
 
     /* ---------- the API keys ----------
        The published .apk has none (tools/make-android.py --release): they are kept by the app (Bridge.keys,
-       KeysReceiver.kt), typed in Settings › Appearance › Top Shelf › Online Services or sent by APL Launcher
+       KeysReceiver.kt), typed in Settings › Apps › Online Services or sent by APL Launcher
        Setup over adb. liveshelf.js and autoart.js read the same window.APL_KEYS object: filled in place here,
        before launcher.js starts. A key kept by the app wins over the one in the package (your own build). */
     var KEY_NAMES = ["tmdb", "youtube", "fanart"];
@@ -647,7 +647,7 @@
 
     /* ---------- Android TV's Watch Next row: each app's own cards (WatchNext.kt, widgets.js) ----------
        Nuvio's Continue Watching, the next episode…, read once per focus change at most (20 s), and again for
-       the cards themselves. What You're Watching (Settings › Appearance › Top Shelf) turns it off. */
+       the cards themselves. What You're Watching (Settings › General › Home Screen › Top Shelf) turns it off. */
     var wn = null, wnAt = 0;
     function watchNext() {
         if (!B.watchNext || !sys.pref("hubShelf") || !B.watchNextAllowed()) return {};
@@ -865,23 +865,37 @@
     }
 
     var baseTree = APL.settingsTree;
+    /* The tree is the tvOS 27 one (settings-tree.js): General (Appearance, Home
+       Screen with the Top Shelf inside), Video and Audio (Picture, Sound),
+       AirPlay and Devices, Apps (Online Services inside), Network, Accessibility,
+       Screen Savers, System (Launcher Update and About inside). Every lookup
+       below follows those paths; strip() already took Samsung's own rows out. */
     APL.settingsTree = function () {
         var root = baseTree();
         var top = strip(root.children);
-        top = without(top, hasInputs() ? ["Gaming"] : ["Gaming", "Sources"]);
+        var general = find(top, "General"), videoAudio = find(top, "Video and Audio"),
+            devices = find(top, "AirPlay and Devices"), apps = find(top, "Apps"),
+            network = find(top, "Network"), system = find(top, "System");
 
-        var appearance = find(top, "Appearance"), shelf = appearance && find(appearance.children, "Top Shelf");
+        var appearance = general && find(general.children, "Appearance");
+        var home = general && find(general.children, "Home Screen");
+        var shelf = home && find(home.children, "Top Shelf");
         // Samsung's home rows there; on Android 11+, the apps' Watch Next row instead (WatchNext.kt)
         var watching = shelf && find(shelf.children, "What You're Watching");
         if (watching && B.watchNextSupported && B.watchNextSupported()) watching.desc = T("Continue Watching from the apps that fill Android TV's Play Next row (Nuvio, YouTube, Plex…), as cards over the Top Shelf. Android asks once to let APL Launcher read it.");
         else if (shelf) shelf.children = without(shelf.children, ["What You're Watching"]);
-        var online = shelf && find(shelf.children, "Online Services");
+        var online = apps && find(apps.children, "Online Services");
         if (online && B.setKey) {
             online.desc = T("The keys are kept on this device. Type them here, or APL Launcher Setup sends them from the PC.");
-            online.children = keyRows();
+            /* keyRows() replace the provider/key rows; the Brazil panels and
+               toggles (Trakt, Spotify, AniList, headlines…) stay: they work
+               on Android too. Samsung's Smart Hub diagnostics do not. */
+            var keep = online.children.filter(function (it) {
+                return it.type !== "info" && it.label !== T("API Keys") && it.label !== T("Smart Hub Diagnostics");
+            });
+            online.children = keyRows().concat(keep);
         }
 
-        var home = find(top, "Home Screen");
         if (home) {
             var show = find(home.children, "Show on Home Screen");
             if (show && show.children[0] && show.children[0].id === "apl.samsunghome") {
@@ -895,34 +909,34 @@
             }
         }
 
-        var remote = find(top, "Remote and Devices");
-        if (remote) {
-            remote.children = without(remote.children, ["Alexa (Echo Dot)", "Bluetooth"]);
-            remote.children.push(info.module ? opener(T("Turn On the Remote Buttons"), "accessibility", T("In Accessibility, choose APL Launcher Home Button and turn it on. Then Home opens APL Launcher, holding Home or ⏯ opens the Control Center over any app, and Sleep and the Sleep Timer work."), "remote")
+        if (devices) {
+            devices.children = without(devices.children, ["Alexa (Echo Dot)", "Bluetooth"]);
+            devices.children.push(info.module ? opener(T("Turn On the Remote Buttons"), "accessibility", T("In Accessibility, choose APL Launcher Home Button and turn it on. Then Home opens APL Launcher, holding Home or ⏯ opens the Control Center over any app, and Sleep and the Sleep Timer work."), "remote")
                                              : action(T("Get APL Launcher Home Button"), function () { moduleHelp(); }, T("Home, holding Home and ⏯ over every app need a small second app, APL Launcher Home Button. It is separate because Google Play Protect blocks any app installed outside the Play Store that uses Accessibility."), "remote"));
-            remote.children.push(opener(T("Remotes and Accessories"), "bluetooth", T("Bluetooth headphones, speakers, game controllers and remotes, in Android."), "bluetooth"));
+            devices.children.push(opener(T("Remotes and Accessories"), "bluetooth", T("Bluetooth headphones, speakers, game controllers and remotes, in Android."), "bluetooth"));
         }
 
-        var picture = find(top, "Picture");
+        /* Picture and Sound live inside Video and Audio: their rows become
+           Android's own screens, in place - never a second Picture menu. */
+        var picture = videoAudio && find(videoAudio.children, "Picture");
         var pictureRows = [infoRow(T("Screen Resolution"), sys.display), infoRow("HDR", function () { return sys.hdr(); }),
                            opener(T("Picture Settings"), "display", T("The device's picture settings, in Android."), "display")];
         if (picture) picture.children = pictureRows;
-        else after(top, "Users and Accounts", [menu(T("Picture"), "display", pictureRows, T("Picture Mode, colors and fine-tuning."))]);
+        else if (videoAudio) videoAudio.children.unshift(menu(T("Picture"), "display", pictureRows, T("Picture Mode, colors and fine-tuning.")));
 
-        var sound = find(top, "Sound");
+        var sound = videoAudio && find(videoAudio.children, "Sound");
         if (sound) {
-            sound.children = without(sound.children, ["Digital Output Audio Format", "Sound Output", "Expert Settings"]);
+            sound.children = without(sound.children, ["Digital Output Audio Format", "Sound Output", "Sound Expert Settings"]);
             sound.children.push(opener(T("Sound Settings"), "sound", T("Sound output, surround and the device's sound settings, in Android."), "speaker"));
             sound.children.push(opener(T("Remotes and Accessories"), "bluetooth", T("Bluetooth headphones, speakers, game controllers and remotes, in Android."), "bluetooth"));
         }
+        if (videoAudio) videoAudio.children = without(videoAudio.children, ["Gaming", "HDMI"]);
 
-        var cnx = find(top, "Connection");
-        if (cnx) {
-            cnx.children = without(cnx.children, ["AirPlay", "HDMI"]);
-            cnx.children.push(opener(T("Network Settings"), "wifi", T("Wi-Fi and Ethernet, in Android."), "wifi"));
+        if (network) {
+            network.children = without(network.children, ["AirPlay", "HDMI"]);
+            network.children.push(opener(T("Network Settings"), "wifi", T("Wi-Fi and Ethernet, in Android."), "wifi"));
         }
 
-        var apps = find(top, "Apps");
         if (apps) {
             // Android 14 and later let an app close nothing but its own processes: that's for root there
             if (info.canClose) {
@@ -934,18 +948,20 @@
             apps.children.push(opener(T("Manage Apps"), "apps", T("Storage, permissions, force stop, in Android."), "apps"));
         }
 
-        var general = find(top, "General & Privacy");
         if (general) {
+            /* Samsung Services kept only its Restore row after strip(): it goes,
+               with Power and Energy Saving (System's, and empty on Android). */
             general.children = without(general.children, ["Samsung Services", "Power and Energy Saving"]);
             general.children.push(opener(T("Android Settings"), "settings", T("Android's own settings: Wi-Fi, picture, sound, date, language, accounts, apps, reset."), "gear"));
         }
 
-        var support = find(top, "Support");
-        if (support) {
-            var upd = find(support.children, "Launcher Update"), ver = upd && find(upd.children, "Version");
-            support.children = without(support.children, ["Launcher Update"]);
-            if (ver) { ver.desc = T("Updates come with a new APK, from the GitHub releases."); support.children.unshift(ver); }
-            var about = find(support.children, "About This Screen");
+        if (system) {
+            if (!hasInputs()) system.children = without(system.children, ["Sources", "Gaming"]);
+            system.children = without(system.children, ["Power and Energy Saving"]);
+            var upd = find(system.children, "Launcher Update"), ver = upd && find(upd.children, "Version");
+            system.children = without(system.children, ["Launcher Update"]);
+            if (ver) { ver.desc = T("Updates come with a new APK, from the GitHub releases."); system.children.unshift(ver); }
+            var about = find(system.children, "About This Screen");
             if (about) {
                 about.label = T("About This Device");
                 about.children = without(about.children, ["Link to Vetro"]);
