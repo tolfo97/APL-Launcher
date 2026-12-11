@@ -1,8 +1,8 @@
 {
- "version": "1.99.36",
+ "version": "1.99.37",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Medium fixes (JS): TMDB fan-out limited, Plex token no longer cached, async installer keys, cache keyed by region/language, Smart Hub SQL/shell hardened.",
+ "notes": "Build/CI and CSS: check.py now verifies the loader, CHANGELOG, body and build.js; CI runs check.py; installer LG links documented as the original's; light-theme clock tones darkened.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

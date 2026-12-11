@@ -1614,6 +1614,8 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     --bc-txt: rgba(255, 255, 255, 0.94); --bc-txt2: rgba(255, 255, 255, 0.78); --bc-edge: rgba(0, 0, 0, 0.30); --bc-fill: rgba(255, 255, 255, 0.10);
     --bc-rim: rgba(255, 255, 255, 0.45); --bc-card: rgba(10, 14, 22, 0.40); }
 .bigclock.is-home { position: fixed; top: 120px; z-index: 8; }
+/* "light" (weather.js, BC_TONES) has no .bc-tone-light rule on purpose: the defaults above already are the
+   light tone (white digits), so it falls through to them. Only the tones that differ from the default get a rule. */
 .bigclock.bc-tone-dark, .bigclock.bc-tone-auto.is-dark, .theme-light .bigclock.is-home.bc-tone-auto:not(.is-known) {
     --bc-a: rgba(24, 26, 32, 0.92); --bc-b: rgba(24, 26, 32, 0.68); --bc-line: rgba(24, 26, 32, 0.80);
     --bc-txt: rgba(24, 26, 32, 0.90); --bc-txt2: rgba(24, 26, 32, 0.70); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(24, 26, 32, 0.07);
@@ -1624,6 +1626,14 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #db984f; --bc-line: #ffb15c; --bc-txt: #ffcc95; --bc-txt2: rgba(255, 204, 149, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 177, 92, 0.12); --bc-rim: rgba(255, 177, 92, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
 .bigclock.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #db7ba7; --bc-line: #ff8fc2; --bc-txt: #ffb6d7; --bc-txt2: rgba(255, 182, 215, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 143, 194, 0.12); --bc-rim: rgba(255, 143, 194, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
 .bigclock.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #a98adb; --bc-line: #c4a1ff; --bc-txt: #d9c2ff; --bc-txt2: rgba(217, 194, 255, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(196, 161, 255, 0.12); --bc-rim: rgba(196, 161, 255, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
+/* Light theme, Home Screen only: the bright tones above are unreadable on a light wall, so each one is darkened
+   (the card turns light, as in the dark tone). The screen saver keeps the bright tones: it sits over dark video. */
+.theme-light .bigclock.is-home.bc-tone-cyan { --bc-a: #0e7d75; --bc-b: #0c6b64; --bc-line: #0e7d75; --bc-txt: #0e7d75; --bc-txt2: rgba(14, 125, 117, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(14, 125, 117, 0.07); --bc-rim: rgba(14, 125, 117, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.theme-light .bigclock.is-home.bc-tone-green { --bc-a: #1e7a24; --bc-b: #19691f; --bc-line: #1e7a24; --bc-txt: #1e7a24; --bc-txt2: rgba(30, 122, 36, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(30, 122, 36, 0.07); --bc-rim: rgba(30, 122, 36, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.theme-light .bigclock.is-home.bc-tone-yellow { --bc-a: #8a6d00; --bc-b: #755e00; --bc-line: #8a6d00; --bc-txt: #8a6d00; --bc-txt2: rgba(138, 109, 0, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(138, 109, 0, 0.07); --bc-rim: rgba(138, 109, 0, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.theme-light .bigclock.is-home.bc-tone-orange { --bc-a: #a34a08; --bc-b: #8c3f07; --bc-line: #a34a08; --bc-txt: #a34a08; --bc-txt2: rgba(163, 74, 8, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(163, 74, 8, 0.07); --bc-rim: rgba(163, 74, 8, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.theme-light .bigclock.is-home.bc-tone-pink { --bc-a: #c2185b; --bc-b: #a91550; --bc-line: #c2185b; --bc-txt: #c2185b; --bc-txt2: rgba(194, 24, 91, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(194, 24, 91, 0.07); --bc-rim: rgba(194, 24, 91, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
+.theme-light .bigclock.is-home.bc-tone-violet { --bc-a: #5e35b1; --bc-b: #512da8; --bc-line: #5e35b1; --bc-txt: #5e35b1; --bc-txt2: rgba(94, 53, 177, 0.78); --bc-edge: rgba(255, 255, 255, 0.40); --bc-fill: rgba(94, 53, 177, 0.07); --bc-rim: rgba(94, 53, 177, 0.45); --bc-card: rgba(255, 255, 255, 0.46); }
 /* The color changed with the picture (weather.js, auto): the clock comes back in the new color instead of flipping */
 .bigclock.bc-tone-auto.is-known .bigclock__box, .bigclock.bc-tone-auto.is-known .bigclock__card { animation: bcTone 320ms ease both; }
 @keyframes bcTone { from { opacity: 0; } }
@@ -1641,6 +1651,13 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock.bc-solid.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #ffb15c; --bc-line: #ffb15c; --bc-txt: #ffb15c; --bc-txt2: #ffcc95; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #ffb15c; --bc-card: #0a0e16; }
 .bigclock.bc-solid.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #ff8fc2; --bc-line: #ff8fc2; --bc-txt: #ff8fc2; --bc-txt2: #ffb6d7; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #ff8fc2; --bc-card: #0a0e16; }
 .bigclock.bc-solid.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #c4a1ff; --bc-line: #c4a1ff; --bc-txt: #c4a1ff; --bc-txt2: #d9c2ff; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #c4a1ff; --bc-card: #0a0e16; }
+/* Light theme, Home Screen only, at 100% opacity: the same darkening, with the card and the analog face on white. */
+.theme-light .bigclock.bc-solid.is-home.bc-tone-cyan { --bc-a: #0e7d75; --bc-b: #0e7d75; --bc-line: #0e7d75; --bc-txt: #0e7d75; --bc-txt2: #478f89; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #0e7d75; --bc-card: #fff; }
+.theme-light .bigclock.bc-solid.is-home.bc-tone-green { --bc-a: #1e7a24; --bc-b: #1e7a24; --bc-line: #1e7a24; --bc-txt: #1e7a24; --bc-txt2: #4e8a52; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #1e7a24; --bc-card: #fff; }
+.theme-light .bigclock.bc-solid.is-home.bc-tone-yellow { --bc-a: #8a6d00; --bc-b: #8a6d00; --bc-line: #8a6d00; --bc-txt: #8a6d00; --bc-txt2: #96883f; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #8a6d00; --bc-card: #fff; }
+.theme-light .bigclock.bc-solid.is-home.bc-tone-orange { --bc-a: #a34a08; --bc-b: #a34a08; --bc-line: #a34a08; --bc-txt: #a34a08; --bc-txt2: #b57e46; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #a34a08; --bc-card: #fff; }
+.theme-light .bigclock.bc-solid.is-home.bc-tone-pink { --bc-a: #c2185b; --bc-b: #c2185b; --bc-line: #c2185b; --bc-txt: #c2185b; --bc-txt2: #c06d92; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #c2185b; --bc-card: #fff; }
+.theme-light .bigclock.bc-solid.is-home.bc-tone-violet { --bc-a: #5e35b1; --bc-b: #5e35b1; --bc-line: #5e35b1; --bc-txt: #5e35b1; --bc-txt2: #7d68b5; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #5e35b1; --bc-card: #fff; }
 /* At 100% nothing stays half-seen: the second detail line and the card's update time go fully opaque too */
 .bigclock.bc-solid .bc-det-lines .bigclock__deco i + i { opacity: 1; }
 .bigclock.bc-solid .wxc__upd { opacity: 1; }

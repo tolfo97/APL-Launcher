@@ -13,6 +13,10 @@ namespace APL.Setup
     internal sealed class PlatformPage : Page
     {
         internal const string Apps2Samsung = "https://github.com/Apps2Samsung/Apps2Samsung";
+        // Deliberately the original's, not the fork's: this fork does not touch LG (README.md, "Sobre este
+        // fork") and publishes no webOS build, so the Homebrew Channel repository and the root script the
+        // installer tells an LG user about only exist under Knikt/APL-Launcher (its 1.3.11 .ipk). Pointing
+        // them at tolfo97/APL-Launcher would hand the user a 404 instead of an install.
         internal const string HbcRepo = "https://raw.githubusercontent.com/Knikt/APL-Launcher/main/webos/repo/apps.json";
         internal const string RootOneLiner = "wget -qO- https://raw.githubusercontent.com/Knikt/APL-Launcher/main/webos/root/install.sh | sh";
 
