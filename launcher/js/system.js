@@ -906,9 +906,22 @@
     }
 
     /* Root command on the screen, through Vetro and the bridge. No backslashes in commands: Vetro doubles them. */
+    /* What the screen's tools print can carry terminal colours (ANSI) and
+       control bytes: they never reach a message on screen (TV test 1.99.49,
+       Auto Volume showed "[0;1;31mFailed to parse 'V'…"). Cleaned once,
+       here, for every answer. */
+    function cleanText(s) {
+        return String(s === undefined || s === null ? "" : s)
+            .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+            .replace(/\[[0-9;]*m/g, "")
+            .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
+    }
     function tvExec(cmd) {
         return vetroPost("/exec", { cmd: cmd }).then(function (r) {
             if (!r || r.sent) throw new Error(APL.t("Vetro is not responding (open Vetro once on the screen)"));
+            ["output", "error", "stderr", "stdout"].forEach(function (k) {
+                if (typeof r[k] === "string") r[k] = cleanText(r[k]);
+            });
             return r;
         });
     }
@@ -970,7 +983,7 @@
             var back = answerValue(lines[lines.length - 1]);
             if (isNaN(back)) throw new Error(APL.t("The screen did not respond"));
             it.value = back;
-            if (back !== want) throw new Error(APL.t("The screen refused this setting for now"));
+            if (back !== want) throw new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
             return back;
         });
     }
@@ -1040,7 +1053,7 @@
                     var lines = String(r.output || "").trim().split("\n");
                     var now = answerValue(lines[lines.length - 1]) === 1;
                     tvCache = null;
-                    if (now !== !!on) throw new Error(APL.t("The screen refused Game Mode for now"));
+                    if (now !== !!on) throw new Error(APL.t("The TV did not accept Game Mode. It needs an HDMI or USB-C input shown since power-on; try it in the Samsung settings, Connection, Game Mode Settings."));
                     return { available: true, on: now };
                 });
             });
@@ -1113,6 +1126,16 @@
             return parseInt(w[1], 10);
         });
     }
+    /* The set template's value is the standalone V token ("SetAutoVolume uu
+       -- V 1"). Replacing the first V anywhere rewrote the method itself —
+       SetAutoVolume became SetAuto1olume and busctl tried to parse 'V' as
+       the uint32 (TV test 1.99.49). Only the token is replaced, and only
+       with a whole number. */
+    function nativeCommand(template, value) {
+        var n = Number(value);
+        if (!isFinite(n) || Math.floor(n) !== n) throw new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
+        return template.replace(/(^|\s)V(?=\s|$)/, "$1" + n);
+    }
     /* Writes then reads back: the value read back is what counts. */
     function nativeSet(id, value) {
         var d = NATIVE[id];
@@ -1120,7 +1143,7 @@
         // Start on APL Launcher first: it has no D-Bus method, and reading d.set below threw before anything was
         // written, so OK only showed "…" on every screen (an S90F). The timeout covers the read back too.
         if (d.home) return withTimeout(homeAppSet(value).then(function (r) { return homeAppCheck(value, r); }), 20000);
-        var write = d.vconf ? "vconftool set -f -t int " + d.vconf + " " + value + " 2>&1" : AVOC + d.set.replace("V", value) + " 2>&1";
+        var write = d.vconf ? "vconftool set -f -t int " + d.vconf + " " + Number(value) + " 2>&1" : AVOC + nativeCommand(d.set, value) + " 2>&1";
         /* Keep the write's own answer and give the screen a moment before reading
            back (Game Mode waits 1 s): a D-Bus error used to be discarded, so a
            refusal and our own bad command looked identical (Auto Volume, TV test). */
@@ -1129,11 +1152,15 @@
                 .then(function () { return nativeGet(id); })
                 .then(function (back) {
                     if (back === value) return back;
-                    var said = String((w && w.output) || "").replace(/\s+/g, " ").trim().slice(0, 90);
+                    /* No raw tool output in the message, ever: a plain sentence
+                       and where to change it on the Samsung itself. */
                     if (id === "autoVolume") {
-                        throw new Error(APL.t("The screen kept Auto Volume on {kept}. On recent Samsung TVs this is on/off only in Expert Settings, and a soundbar or Bluetooth output can lock it. Change it in the Samsung settings if it stays.", { kept: back }) + (said ? " " + said : ""));
+                        throw new Error(APL.t("The TV kept Auto Volume as it was. If it stays, change it in the Samsung settings, Sound, Expert Settings, Auto Volume; a soundbar or Bluetooth output can lock it there too."));
                     }
-                    throw new Error(APL.t("The screen refused this setting for now") + (said ? " " + said : ""));
+                    if (id === "eyeSaver") {
+                        throw new Error(APL.t("The TV did not accept Eye Saver Mode from here. On this Samsung it lives in the Samsung settings, General and Privacy, Intelligent Mode, EyeComfort, and it needs the TV clock set. If EyeComfort is not there, this model does not offer it."));
+                    }
+                    throw new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
                 });
         });
     }
@@ -1151,9 +1178,8 @@
         return homeAppRead().then(function (s) {
             var back = s.home === "APLauncher.Home" && s.autostart === 1 ? 1 : 0;
             if (back === value) return back;
-            var said = String((written && written.output) || "").replace(/\s+/g, " ").trim().slice(0, 90);
             throw new Error(APL.t("The screen kept {app} as its home app, Autorun Smart Hub {state}.",
-                                  { app: s.home, state: s.autostart === 1 ? APL.t("on") : APL.t("off") }) + (said ? " " + said : ""));
+                                  { app: s.home, state: s.autostart === 1 ? APL.t("on") : APL.t("off") }));
         });
     }
     function homeAppRead() {
@@ -1199,7 +1225,7 @@
     var tvTimers = {}, tvWriting = {};
     function tvAdjust(id, delta, onChange) {
         return tvItem(id).then(function (it) {
-            if (!it || !it.writable) throw new Error(APL.t("Setting unavailable for now"));
+            if (!it || !it.writable) throw new Error(APL.t("This setting is not available on this TV."));
             if (it.target === undefined) it.target = it.value;
             it.target = Math.max(it.min, Math.min(it.max, it.target + delta));
             if (onChange) onChange(it.target, it);
@@ -1328,6 +1354,7 @@
         registerKeys: registerKeys, armSleepTimer: armSleepTimer, readSleepTimer: readSleepTimer,
         vetroGet: vetroGet, vetroPost: vetroPost, exec: tvExec, appsInfo: appsInfo, game: game, runningApps: runningApps,
         native: { get: nativeGet, set: nativeSet, reset: nativeReset, info: function (id) { return NATIVE[id]; } },
+        _test: { nativeCommand: nativeCommand, cleanText: cleanText, NATIVE: NATIVE },
         isOled: function () { return OLED; },
         PICTURE_MODES: PICTURE_MODES, pictureModeName: pictureModeName, setPictureMode: setPictureMode,
         tvSettings: tvSettings, tvItem: tvItem, tvAdjust: tvAdjust, tvValue: tvValue,

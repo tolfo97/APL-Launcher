@@ -122,7 +122,7 @@
                 // Any failure says so, even one thrown before the write starts: "…" must never stay on its own
                 Promise.resolve().then(function () { return sys.native.set(item.id, next[0]); })
                     .then(function () { refreshNativeRows(row); },
-                          function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); refreshNativeRows(row); });
+                          function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); refreshNativeRows(row); });
                 return;
             }
             var at = 0;
@@ -132,7 +132,7 @@
             });
             levels.push({ node: { label: item.label, icon: L.node.icon, children: opts }, index: at });
             render("fwd");
-        }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+        }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
     }
     /* Slider: the value shown changes right away, the write goes out after
        the last key press. One timer per item: with a single shared timer,
@@ -156,7 +156,7 @@
                 if (!isOpen || (st.gen || 0) !== gen) return;
                 sys.native.set(item.id, value).catch(function (e) {
                     if (!isOpen || (st.gen || 0) !== gen) return;
-                    APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
+                    APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
                     st.value = undefined;
                     fillValue(row);
                 });
@@ -178,7 +178,7 @@
         }, function (e) {
             if ((st.gen || 0) !== gen) return;
             st.reading = false; st.steps = 0;
-            if (isOpen) APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
+            if (isOpen) APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
         });
     }
 
@@ -393,7 +393,7 @@
                 if (APL.reloadApps) APL.reloadApps();
                 break;
             case "samsung":
-                sys.openSamsungSettings().catch(function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+                sys.openSamsungSettings().catch(function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "tvmode":
                 L.index = i;
@@ -405,13 +405,13 @@
                     });
                     levels.push({ node: { label: item.label, icon: L.node.icon, children: modes }, index: at });
                     render("fwd");
-                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "tvoption":
                 sys.setPictureMode(item.v).then(function () {
                     APL.toast(APL.t("Picture Mode: {mode}", { mode: item.label }), true);
                     back();
-                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "game":
                 sys.game.get().then(function (g) {
@@ -420,18 +420,18 @@
                     APL.toast(g.pending ? APL.t("Game Mode requested: it will turn on as soon as you switch to HDMI or USB-C")
                                         : (g.on ? APL.t("Game Mode on") : APL.t("Game Mode off")), true);
                     refreshRow(row);
-                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "native":
                 L.index = i;
                 if (item.options) nativeChoice(item, row);
                 break;
             case "nativeoption":
-                sys.native.set(item.id, item.v).then(function () { back(); }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+                sys.native.set(item.id, item.v).then(function () { back(); }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "service":
                 APL.services.toggle(item.group).then(function () { refreshRow(row); },
-                    function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); refreshRow(row); });
+                    function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); refreshRow(row); });
                 break;
             case "action":
                 // done(): the rows of this page show their new values (Android: the keys removed)
@@ -467,7 +467,7 @@
             var item = row._item;
             sys.tvAdjust(item.id, code === APL.KEY.RIGHT ? 1 : -1, function (nv) {
                 setValue(row.querySelector(".srow__value"), tvHtml(item, nv));
-            }).catch(function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+            }).catch(function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
             return true;
         }
         /* ◀ ▶ on a choice/toggle cycles it here, as in the Widgets menu:
