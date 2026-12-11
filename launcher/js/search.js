@@ -19,7 +19,7 @@
     /* The screen's keyboard: Done and Cancel (Tizen IME), besides OK/Enter and Back/Esc. */
     var IME_DONE = 65376, IME_CANCEL = 65385, BACK = 10009, ESC = 27;
     var root, fieldEl, resultsEl, emptyEl, titlesEl, titlesHead, nav;
-    var isOpen = false, found = [], titleTimer = null, titleSeq = 0, appTiles = [], titleTiles = [];
+    var isOpen = false, found = [], titleTimer = null, titleSeq = 0, appTiles = [], titleTiles = [], openTimer = null;
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -187,7 +187,14 @@
                 APL.live.links(t).then(function (links) {
                     var nf = links.filter(function (l) { return /netflix/i.test(l.url); })[0];
                     APL.toast(nf ? "Netflix: " + nf.url : APL.t("No Netflix address found for {title}.", { title: t.title }));
-                    setTimeout(function () { close(); APL.openApp(hit); }, 6000);
+                    clearTimeout(openTimer);
+                    openTimer = setTimeout(function () {
+                        openTimer = null;
+                        if (!isOpen) return;
+                        var cur = nav.current();
+                        if (!cur || cur._title !== t) return;   // search closed, or another title chosen since
+                        close(); APL.openApp(hit);
+                    }, 6000);
                 });
                 return;
             }
@@ -211,6 +218,7 @@
     }
     function close() {
         if (!isOpen) return;
+        clearTimeout(openTimer); openTimer = null;
         isOpen = false;
         fieldEl.blur();
         root.classList.remove("is-open", "is-typing");

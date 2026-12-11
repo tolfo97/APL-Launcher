@@ -67,11 +67,24 @@
         tickClocks();
     }
 
+    /* 15 s: a weather fetch that never answers used to leave the picker on
+       "Searching…" for ever (typed) and the next load 30 min away. Same
+       AbortController + setTimeout pattern as liveshelf.js / updater.js;
+       without AbortController the fetch runs as before, with no timeout. */
     function getJson(url) {
-        return global.fetch(url).then(function (r) {
+        if (typeof global.AbortController === "undefined") {
+            return global.fetch(url).then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+            });
+        }
+        var c = new global.AbortController();
+        var t = global.setTimeout(function () { try { c.abort(); } catch (e) {} }, 15000);
+        return global.fetch(url, { signal: c.signal }).then(function (r) {
+            global.clearTimeout(t);
             if (!r.ok) throw new Error("HTTP " + r.status);
             return r.json();
-        });
+        }, function (e) { global.clearTimeout(t); throw e; });
     }
 
     function num(a, i) { return a && typeof a[i] === "number" ? a[i] : null; }
@@ -200,6 +213,7 @@
 
     function typed() {
         field.blur();
+        if (!global.fetch) { note.textContent = APL.t("No answer from the weather service: {error}", { error: APL.t("no network") }); return; }
         var q = field.value.replace(/^\s+|\s+$/g, "");
         if (q.length < 2) { nav.focus(0); return; }
         note.textContent = APL.t("Searching…");
@@ -210,7 +224,7 @@
         }, function (e) {
             if (ask !== asked || !open) return;
             showFound([]);
-            note.textContent = APL.t("No answer from the weather service: {error}", { error: e.message });
+            note.textContent = APL.t("No answer from the weather service: {error}", { error: (e && e.message) || APL.t("timed out") });
         });
     }
 

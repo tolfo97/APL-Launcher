@@ -73,7 +73,7 @@ window.APL_LANG_PT = {
 
     /* Control Center, Sources, menus, profiles */
     "All Settings": "Todos os Ajustes",
-    "Samsung settings opened — {path}": "Ajustes da Samsung abertas: {path}",
+    "Samsung settings opened — {path}": "Ajustes da Samsung abertos: {path}",
     "Not set": "Não definido",
     "Soundbar": "Soundbar",
     "Demo AirPods": "AirPods (demo)",
@@ -214,7 +214,7 @@ window.APL_LANG_PT = {
     "L{n}": "E{n}",
     "R{n}": "D{n}",
     "Reset": "Redefinir",
-    "Settings restored": "Ajustes restauradas",
+    "Settings restored": "Ajustes restaurados",
     "Control Center": "Central de Controle",
     "Also opens with the play/pause button on the remote, or by holding Home.": "Também abre com o botão de reproduzir/pausar do controle ou ao manter pressionado Início.",
     "Play and Pause": "Reproduzir e Pausar",
@@ -245,7 +245,7 @@ window.APL_LANG_PT = {
     "Adaptive Picture": "Imagem Adaptativa",
     "Adjusts the picture to the light in the room.": "Ajusta a imagem à luz do ambiente.",
     "Eye protection and adaptive picture.": "Proteção ocular e imagem adaptativa.",
-    "Expert Settings": "Ajustes Avançadas",
+    "Expert Settings": "Ajustes Avançados",
     "Tint (G/R)": "Matiz (V/R)",
     "Contrast Enhancer": "Realce de Contraste",
     "Adjusts the picture's contrast automatically.": "Ajusta o contraste da imagem automaticamente.",
