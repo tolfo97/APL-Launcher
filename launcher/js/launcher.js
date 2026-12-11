@@ -1677,9 +1677,20 @@
 
     /* ---------- misc ---------- */
     /* info = secondary message, hidden when "Do Not Disturb" is on */
+    /* Last line of defence: no terminal colours, no raw tool/D-Bus errors
+       on screen, whatever a caller hands in (TV test 1.99.49). */
+    function cleanToast(msg) {
+        var s = String(msg === undefined || msg === null ? "" : msg)
+            .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\[[0-9;]*m/g, "")
+            .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim();
+        if (/Failed to parse|Invalid argument|busctl|org\.tizen|unsigned 32bit|D-Bus/i.test(s)) {
+            return APL.t("The TV did not accept this setting. Try it in the Samsung settings.");
+        }
+        return s;
+    }
     function toast(msg, info) {
         if (info && APL.sys.pref("dnd")) return;
-        dom.toast.textContent = msg;
+        dom.toast.textContent = cleanToast(msg);
         dom.toast.classList.add("is-visible");
         clearTimeout(toast._t);
         toast._t = setTimeout(function () { dom.toast.classList.remove("is-visible"); }, 2600);

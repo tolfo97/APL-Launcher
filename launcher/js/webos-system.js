@@ -314,13 +314,13 @@
         var set = {};
         set[it.id] = String(want);
         return rootLuna(SETTINGS + "setSystemSettings", { category: "picture", settings: set }).then(function (r) {
-            if (r.returnValue === false) throw new Error(t("The screen refused this setting for now"));
+            if (r.returnValue === false) throw new Error(t("The TV did not accept this setting. Try it in the Samsung settings."));
             return rootLuna(SETTINGS + "getSystemSettings", { category: "picture", keys: [it.id] });
         }).then(function (r) {
             var back = r.settings && r.settings[it.id];
             if (back === undefined) throw new Error(t("The screen did not respond"));
             it.value = it.coded ? String(back) : parseInt(back, 10);
-            if (String(it.value) !== String(want)) throw new Error(t("The screen refused this setting for now"));
+            if (String(it.value) !== String(want)) throw new Error(t("The TV did not accept this setting. Try it in the Samsung settings."));
             return it.value;
         });
     }
@@ -334,7 +334,7 @@
     var picTimers = {}, picWriting = {};
     function picAdjust(id, delta, onChange) {
         return picItem(id).then(function (it) {
-            if (!it || !it.writable || it.coded) throw new Error(t("Setting unavailable for now"));
+            if (!it || !it.writable || it.coded) throw new Error(t("This setting is not available on this TV."));
             if (it.target === undefined) it.target = it.value;
             it.target = Math.max(it.min, Math.min(it.max, it.target + delta));
             if (onChange) onChange(it.target, it);

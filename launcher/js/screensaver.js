@@ -19,6 +19,11 @@
    an Aerial segment, app artwork, photos — shuffled, never the
    same item twice in a row, each source switchable in Settings.
    Nobody's chosen type changes: Shuffle and Photos are new options.
+   1.99.50 (TV test: "only the clock shows"): a still is on screen from
+   the first second under Aerial/Shuffle while a video loads, the video
+   sources are tried https then http, 1080p then 4K, with a short
+   watchdog, and every fallback says what happened in the label instead
+   of leaving the clock alone on black in silence.
 
    One picture or video at a time, crossfade by opacity only, the
    next still preloaded and nothing else: this is the worst place
@@ -42,7 +47,8 @@
     var idx = 0, cur = 0, vcur = 0, tries = 0, history = [];
     var mode = "aerial", lastId = "", lastKind = "", bagKinds = [], bagItems = [], fails = 0;
     var albumItems = [], aerialOk = true, aerialDone = null;
-    var MAX_TRIES = 3, MAX_PHOTOS = 60, AERIAL_SEGMENT = 45000;
+    var MAX_TRIES = 2, MAX_PHOTOS = 60, AERIAL_SEGMENT = 45000, AERIAL_WATCHDOG = 7000;
+    var MODES = { aerial: 1, shuffle: 1, photos: 1, art: 1, clock: 1, dark: 1 };
 
     function el(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
 
@@ -166,20 +172,22 @@
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
         if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
-        startArt();
+        showLabel(APL.t("The Aerial videos did not load here, so photos are showing instead. Check the network, or choose Photos or Shuffle in Settings, Screen Saver, Type."));
+        startStills("photos");
     }
 
     function nextAerial() {
         var a = pickAerial();
         if (!a) {
             if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
-            startArt(); return;
+            showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes."));
+            startStills("photos"); return;
         }
         var next = vids[1 - vcur], prev = vids[vcur], g = gen;
         clearTimeout(watchdog);
         clearTimeout(capTimer);
         // No picture after 15 s (slow network, format refused): try another video.
-        watchdog = setTimeout(aerialFailed, 15000);
+        watchdog = setTimeout(function () { trySource(); }, AERIAL_WATCHDOG);
         next.onplaying = function () {
             if (!active || g !== gen) return;
             clearTimeout(watchdog);
@@ -203,18 +211,26 @@
             if (aerialDone) { var done = aerialDone; aerialDone = null; done(true); return; }
             nextAerial();
         };
-        // The 4K in HEVC, otherwise the same video in 1080p. The screen decodes only one 4K at a time: during
-        // the crossfade, the old one stops on its last frame while the new one plays.
-        var sources = [a[3], a[4]].filter(Boolean);
+        /* 1080p first (it starts sooner and every screen decodes it), https
+           before the http downgrade: http only redirects back to https on
+           Apple's CDN, and a screen that refuses the certificate then hangs
+           on a black clock. Each source gets a short watchdog; the still
+           under the video (startBackdrop) means the clock is never alone
+           while this is tried. */
+        var sources = [];
+        [a[4], a[3]].forEach(function (u) { if (u) { sources.push(u); sources.push(http(u)); } });
         if (!sources.length) { aerialFailed(); return; }
-        next.onerror = function () {
-            if (g !== gen) return;
+        function trySource() {
+            if (!active || g !== gen) return;
+            clearTimeout(watchdog);
             sources.shift();
-            if (!sources.length || !active) { aerialFailed(); return; }
-            next.src = http(sources[0]);
+            if (!sources.length) { aerialFailed(); return; }
+            watchdog = setTimeout(trySource, AERIAL_WATCHDOG);
+            next.src = sources[0];
             try { var again = next.play(); if (again && again.catch) again.catch(function () {}); } catch (e) {}
-        };
-        next.src = http(sources[0]);
+        }
+        next.onerror = function () { if (g === gen) trySource(); };
+        next.src = sources[0];
         try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     }
 
@@ -248,8 +264,19 @@
 
     /* ---------- stills: app artwork and photos ---------- */
     function artItems() {
-        return ((APL.allApps && APL.allApps()) || []).filter(function (a) { return a.bg; })
-            .map(function (a) { return { id: "art:" + a.bg, kind: "art", url: a.bg, name: a.name || "" }; });
+        return ((APL.allApps && APL.allApps()) || [])
+            .map(function (a) {
+                var url = a.bg || a.tile || a.icon || "";
+                return url ? { id: "art:" + url, kind: "art", url: url, name: a.name || "" } : null;
+            })
+            .filter(Boolean);
+    }
+    /* The launcher's own backdrops ship with it: Photos can never be empty. */
+    function localPhotos() {
+        return ["dusk", "forest", "linen", "night"].map(function (n) {
+            return { id: "photo:images/backdrops/" + n + ".jpg", kind: "photos",
+                     url: "images/backdrops/" + n + ".jpg", name: "" };
+        });
     }
     /* Photos without an account: the launcher's own wallpapers first, then the
        viewer's album when one is pasted in Settings (loadAlbum). */
@@ -258,7 +285,7 @@
             .map(function (w) { return { id: "photo:" + w.url, kind: "photos", url: w.url, name: w.name || "" }; });
         var seen = {}, out = [];
         walls.concat(albumItems).forEach(function (it) { if (!seen[it.id]) { seen[it.id] = true; out.push(it); } });
-        return out;
+        return out.length ? out : localPhotos();
     }
     function stillItems(kind) { return kind === "photos" ? photoItems() : artItems(); }
 
@@ -338,6 +365,15 @@
         img.src = item.url;
     }
 
+    /* A picture under the clock from the first second, while a video loads
+       or a still is fetched: never the clock alone on black. */
+    function startBackdrop() {
+        var item = pickFrom(photoItems().concat(artItems()), lastId);
+        if (!item) item = localPhotos()[0];
+        var layer = layers[cur];
+        layer.style.backgroundImage = "url('" + String(item.url).replace(/'/g, "%27").replace(/"/g, "%22") + "')";
+        layer.classList.add("is-on");
+    }
     function startArt() { startStills("art"); }
     function startStills(kind) {
         clearTimeout(slideTimer);
@@ -353,10 +389,13 @@
             if (bagItems.length > 1 && bagItems[0].id === lastId) bagItems.push(bagItems.shift());
         }
         var item = bagItems.shift();
-        if (!item) {                       // nothing to show: the clock on black, retrying quietly
-            showLabel("");
-            slideTimer = setTimeout(function () { nextStill(kind); }, slideSecs() * 1000);
-            return;
+        if (!item) {                       // nothing of this kind: the local photos, and say so
+            if (kind !== "photos") {
+                showLabel(APL.t("No app artwork was found, so photos are showing instead."));
+                startStills("photos"); return;
+            }
+            bagItems = shuffled(localPhotos());
+            item = bagItems.shift();
         }
         preloadNext(bagItems[0]);
         showStill(item, function (ok) {
@@ -364,8 +403,12 @@
             if (!ok) {
                 if (++fails < 8) { nextStill(kind); return; }
                 fails = 0;
-                if (kind === "photos") { startStills("art"); return; }
-                slideTimer = setTimeout(function () { nextStill(kind); }, slideSecs() * 1000);
+                showLabel(kind === "photos"
+                    ? APL.t("Those photos did not load, so the launcher wallpapers are showing instead.")
+                    : APL.t("That artwork did not load, so photos are showing instead."));
+                bagItems = [];
+                if (kind === "photos") { albumItems = []; startStills("photos"); return; }
+                startStills("photos");
                 return;
             }
             fails = 0;
@@ -384,14 +427,21 @@
     function nextShuffle() {
         if (!active) return;
         var sources = shuffleSources();
-        if (!sources.length) { startStills("art"); return; }
+        if (!sources.length) {
+            showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle."));
+            startStills("photos"); return;
+        }
         bagKinds = bagKinds.filter(function (k) { return sources.indexOf(k) !== -1; });
         if (!bagKinds.length) bagKinds = buildBag(sources, lastKind);
         var kind = bagKinds.shift();
         lastKind = kind;
         if (kind === "aerial") {
             tries = 0;
-            aerialDone = function () { if (active) nextShuffle(); };
+            aerialDone = function (ok) {
+                if (!active) return;
+                if (!ok) showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork."));
+                nextShuffle();
+            };
             nextAerial();
             return;
         }
@@ -498,12 +548,14 @@
         root.classList.add("is-active");
         clock();
         mode = sys.pref("screensaverStyle") || "aerial";
+        if (!MODES[mode]) mode = "aerial";
         root.classList.toggle("is-dark", mode === "dark");
         root.classList.toggle("is-clock", mode === "clock");
         root.classList.toggle("is-photos", mode === "photos" || mode === "shuffle");
         if (glassClock) glassClock.apply();                     // its Automatic size and side follow the type
         startMoving();
         if (mode === "dark") return;
+        startBackdrop();
         if (mode === "aerial" && !sys.PREVIEW_NO_VIDEO) {
             root.classList.add("is-video");
             tries = 0;
@@ -513,6 +565,8 @@
             nextShuffle();
         } else if (mode === "photos") {
             loadAlbum();
+            startStills("photos");
+        } else if (mode === "aerial") {
             startStills("photos");
         } else {
             startArt();
@@ -567,5 +621,7 @@
     APL.screensaver = { start: start, stop: stop, isActive: function () { return active; },
         touch: function () { lastInput = now(); }, editPhotoUrl: editPhotoUrl,
         _test: { shuffled: shuffled, buildBag: buildBag, pickFrom: pickFrom,
-                 parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl } };
+                 parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl,
+                 localPhotos: localPhotos, artItems: artItems, photoItems: photoItems,
+                 shuffleSources: shuffleSources, MODES: MODES } };
 })(window);
