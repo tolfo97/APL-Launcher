@@ -175,9 +175,11 @@
         field.setAttribute("spellcheck", "false");
         note = el("p", "wpick__note", APL.t("Type a city with the keyboard, then pick it in the list."));
         list = el("div", "wpick__list");
+        var listWrap = el("div", "wpick__listwrap");
+        listWrap.appendChild(list);
         box.appendChild(field);
         box.appendChild(note);
-        box.appendChild(list);
+        box.appendChild(listWrap);
         root.appendChild(box);
         document.body.appendChild(root);
 
@@ -191,9 +193,14 @@
         nav = new APL.Nav({
             onFocus: function (i, row) {
                 if (!list || !row || row === field) return;
-                var top = row.offsetTop - list.offsetTop, y = list._y || 0;
-                if (top + y < 14) y = -top + 14;
+                /* Same geometry as liveshelf.js wpickScroll: the wrap clips,
+                   the list (position:relative) moves, y never positive. */
+                var top = row.offsetTop, y = list._y || 0;
+                if (top + y < 0) y = -top;
                 else if (top + row.offsetHeight + y > 612) y = 612 - top - row.offsetHeight;
+                var min = -Math.max(0, list.scrollHeight - 612);
+                if (y < min) y = min;
+                if (y > 0) y = 0;
                 list._y = y; list.style.transform = "translateY(" + y + "px)";
             },
             onSelect: function (i) {

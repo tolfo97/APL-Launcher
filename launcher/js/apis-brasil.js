@@ -556,16 +556,23 @@
         fieldEl.setAttribute("spellcheck", "false");
         fieldEl.style.display = "none";
         listEl = el("div", "wpick__list brasil__list");
-        var wrap = el("div", "brasil__listwrap");
+        var wrap = el("div", "wpick__listwrap brasil__listwrap");
         wrap.appendChild(listEl);
         box.appendChild(titleEl); box.appendChild(noteEl); box.appendChild(fieldEl); box.appendChild(wrap);
         root.appendChild(box);
         document.body.appendChild(root);
         nav = new APL.Nav({
             onFocus: function (i, row) {
-                /* Long lists (the 20 teams): the list slides so the focused row stays in view. */
-                var max = Math.max(0, listEl.scrollHeight - 620);
-                var y = Math.max(0, Math.min(max, (row.offsetTop || 0) - 220));
+                /* Long lists (the 20 teams): the wrap clips (620px, 592 of
+                   list), the list inside slides so the focused row stays
+                   fully in view, first row at the top, last row flush. */
+                var view = 592, top = row.offsetTop || 0, h = row.offsetHeight || 0;
+                var max = Math.max(0, listEl.scrollHeight - view);
+                var y = Math.max(0, Math.min(max, top - 220));
+                if (top - y < 0) y = top;
+                if (top + h - y > view) y = top + h - view;
+                if (y < 0) y = 0;
+                if (y > max) y = max;
                 listEl.style.transform = "translateY(" + (-y) + "px)";
             },
             onSelect: function (i) { var r = rows[i]; if (r && r._run) r._run(); },
@@ -610,9 +617,7 @@
             return row;
         });
         nav.setTiles(rows);
-        nav.focus(0);
-        var focused = rows[0];
-        if (focused && focused.scrollIntoView) focused.scrollIntoView({ block: "nearest" });
+        nav.focus(0);   /* no scrollIntoView: it would drag the whole panel, the wrap already clips */
     }
     function closePanel() {
         panelGen++;

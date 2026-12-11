@@ -1250,13 +1250,29 @@
         return on.length ? APL.t("Active: {list}", { list: on.map(kName).join(", ") }) : APL.t("No key active.");
     }
     function kTyped(id) { return !!savedKeys()[id]; }
-    /* Long wpick lists scroll inside their box (TV test: My Channels was cut
-       off-screen and looked static): keep the focused row in view. */
+    /* Long wpick lists scroll inside their box: the .wpick__listwrap around
+       the list is the clip and never moves, the list inside it is translated.
+       The list is position:relative, so row.offsetTop is always the row's
+       place inside the list. (Before, the clipped list itself was translated
+       and the maths subtracted list.offsetTop: once a transform existed the
+       rows' offsetParent became the list, the subtraction went ~240px
+       negative, and the whole list was pushed down out of the card - the
+       empty gap under the title and rows leaking below it, TV 1.99.48.)
+       y is clamped to [-(content - view), 0]: the first row sits at the top
+       with no dead gap, the last row ends flush, focus never leaves the box. */
+    function wpickWrap(list) {
+        var wrap = kEl("div", "wpick__listwrap");
+        wrap.appendChild(list);
+        return wrap;
+    }
     function wpickScroll(list, row) {
         if (!list || !row || row === list) return;
-        var view = 612, top = row.offsetTop - list.offsetTop, h = row.offsetHeight, y = list._y || 0;
-        if (top + y < 14) y = -top + 14;
+        var view = 612, top = row.offsetTop, h = row.offsetHeight, y = list._y || 0;
+        if (top + y < 0) y = -top;
         else if (top + h + y > view) y = view - top - h;
+        var min = -Math.max(0, list.scrollHeight - view);
+        if (y < min) y = min;
+        if (y > 0) y = 0;
         list._y = y;
         list.style.transform = "translateY(" + y + "px)";
     }
@@ -1273,7 +1289,7 @@
         kTitle = kEl("h2", "wpick__title", APL.t("API Keys"));
         box.appendChild(kTitle);
         kListView = kEl("div", "wpick__list");
-        box.appendChild(kListView);
+        box.appendChild(wpickWrap(kListView));
         kEditView = kEl("div", "");
         kField = kEl("input", "wpick__field");
         kField.type = "text";
@@ -1288,7 +1304,7 @@
         var er = kEl("div", "wpick__list");
         kEditRows = [kRow(APL.t("Save and Activate")), kRow(APL.t("Remove This Key")), kRow(APL.t("Back"))];
         kEditRows.forEach(function (r) { er.appendChild(r); });
-        kEditView.appendChild(er);
+        kEditView.appendChild(wpickWrap(er));
         box.appendChild(kEditView);
         kRoot.appendChild(box);
         document.body.appendChild(kRoot);
@@ -1502,7 +1518,7 @@
         if (!dRoot) {
             dRoot = kEl("section", "wpick"); dBox = kEl("div", "wpick__box"); dBox.style.width = "1500px";
             dTitle = kEl("h2", "wpick__title", ""); dList = kEl("div", "wpick__list");
-            dBox.appendChild(dTitle); dBox.appendChild(dList); dRoot.appendChild(dBox); document.body.appendChild(dRoot);
+            dBox.appendChild(dTitle); dBox.appendChild(wpickWrap(dList)); dRoot.appendChild(dBox); document.body.appendChild(dRoot);
             dNav = new APL.Nav({
                 onFocus: function (i, row) { wpickScroll(dList, row); },
                 onSelect: function (i) { if (dView === "list") { if (dPkgs[i]) dShowApp(dPkgs[i].pkg); else dClose(); } else if (i >= dList.children.length - 1) dShowList(); },
@@ -1546,7 +1562,7 @@
             cTitle = kEl("h2", "wpick__title", ""); cList = kEl("div", "wpick__list");
             cField = kEl("input", "wpick__field"); cField.type = "text"; cField.maxLength = 60; cField.style.display = "none";
             cField.setAttribute("autocomplete", "off"); cField.setAttribute("spellcheck", "false");
-            box.appendChild(cTitle); box.appendChild(cList); box.appendChild(cField); cRoot.appendChild(box); document.body.appendChild(cRoot);
+            box.appendChild(cTitle); box.appendChild(wpickWrap(cList)); box.appendChild(cField); cRoot.appendChild(box); document.body.appendChild(cRoot);
             cField.addEventListener("keydown", function (e) {
                 var c = e.keyCode;
                 if (c === 13 || c === 65376) { e.preventDefault(); e.stopPropagation(); cSave(); }
