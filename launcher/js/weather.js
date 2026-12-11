@@ -302,7 +302,8 @@
        dark card. Only the tones that differ from the default get a rule. */
     var BC_TONES = ["auto", "light", "dark", "cyan", "green", "yellow", "orange", "pink", "violet"];
     var BC_FACES = ["ticks", "dots", "numbers", "roman", "plain"];
-    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "VPos", "Opacity", "Tone", "Date", "Weather", "WxPos", "Forecast", "Card"];
+    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "VPos", "Opacity", "Tone", "Date", "Weather", "WxPos", "Forecast", "Card",
+                   "Arrange", "CardContent", "BorderTime", "BorderDate", "BorderForecast", "BorderCard"];
     var BC_PREVIEW = 0.62;      // the clock in the card of Settings, against its real size
     /* The themes: a whole look in one choice. Each one sets these settings of a clock (after its prefix: "bigClock" + "Style"…). */
     var BC_THEMES = [
@@ -363,7 +364,7 @@
     function cell(label, code, day, main, sub) {
         return '<div class="wxc__cell"><small>' + esc(label) + '</small>' + APL.icon(iconFor(code, day), 40, 1.8) + '<b>' + main + '</b>' + sub + '</div>';
     }
-    function cardHtml(kind, ww) {
+    function cardHtml(kind, ww, forecastOnly) {
         var w = ww.w, i, row = "", top;
         if (kind === "hours") {
             var hrs = w.hours || [];
@@ -383,7 +384,10 @@
                   esc(skyText(w.code, w.day)) + '</div>' +
                   (typeof w.aqi === "number" ? '<div class="wxc__aqi"><u style="background:' + airColor(w.aqi) + '"></u>' + esc(APL.t("AQI {n}", { n: w.aqi })) + '</div>' : '') + '</div></div>';
         }
-        return top + '<div class="wxc__row">' + row + '</div>';
+        /* Forecast only: the separate weather/forecast already says the temperature
+           and the city, so the card does not repeat them (TV test 1.99.48). */
+        return forecastOnly ? '<div class="wxc__row wxc__row--only">' + row + '</div>'
+                            : top + '<div class="wxc__row">' + row + '</div>';
     }
     /* what the card of Settings shows while there is no answer for the city yet (or none with the hours and the days) */
     function sampleWeather() {
@@ -457,12 +461,14 @@
         var c = { pre: pre, mode: mode, over: null, side: null, el: mk("div", "bigclock is-" + mode) };
         var box = mk("div", "bigclock__box"), main = mk("div", "bigclock__main"), time = mk("div", "bigclock__time"),
             deco = mk("div", "bigclock__deco"), date = mk("div", "bigclock__date"), wx = mk("div", "bigclock__wx"),
-            fc = mk("div", "bigclock__fc"), card = mk("div", "bigclock__card"), shown = {}, timer = null, dark = false, known = false, L = null;
+            fc = mk("div", "bigclock__fc"), fcwrap = mk("div", "bigclock__fcwrap"), card = mk("div", "bigclock__card"),
+            shown = {}, timer = null, dark = false, known = false, L = null;
         deco.appendChild(mk("i", ""));
         deco.appendChild(mk("i", ""));
         main.appendChild(time);
         main.appendChild(deco);
-        [main, date, wx, fc].forEach(function (n) { box.appendChild(n); });
+        fcwrap.appendChild(wx); fcwrap.appendChild(fc);
+        [main, date, fcwrap].forEach(function (n) { box.appendChild(n); });
         c.el.appendChild(box);
         c.el.appendChild(card);
         (host || document.body).appendChild(c.el);
@@ -488,7 +494,11 @@
                 wxPos: pick(val("WxPos"), ["below", "beside"], "below"),
                 tone: pick(val("Tone"), BC_TONES, "auto"),
                 op: typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1,
-                date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast"), card: pick(val("Card"), ["off", "hours", "days"], "off")
+                date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast"), card: pick(val("Card"), ["off", "hours", "days"], "off"),
+                arrange: pick(val("Arrange"), ["stack", "row"], "stack"),
+                cardContent: pick(val("CardContent"), ["auto", "full", "forecast"], "auto"),
+                bdTime: !!val("BorderTime"), bdDate: !!val("BorderDate"), bdFc: !!val("BorderForecast"),
+                bdCard: val("BorderCard") !== false
             };
         }
 
@@ -537,7 +547,14 @@
                 if (line) wx.lastChild.textContent = label;
             }
             if (shown.fc !== f) { shown.fc = f; fc.textContent = f; }
-            setHtml(card, "card", ww && L.card !== "off" ? cardHtml(L.card, ww) : "");
+            fcwrap.style.display = line ? "" : "none";   // no empty bordered box when the weather is off
+            /* Dedupe: in Automatic the card keeps only the forecast when the weather
+               line or the forecast already shows apart (they repeat its temperature,
+               city and high/low); alone, it shows complete. In the Top Row it is
+               forecast-only unless Complete was chosen on purpose. */
+            var apart = !!(line || (line && L.fc));
+            var fcOnly = L.cardContent === "forecast" || (L.cardContent === "auto" && (apart || L.arrange === "row"));
+            setHtml(card, "card", ww && L.card !== "off" ? cardHtml(L.card, ww, fcOnly) : "");
             if (mode === "home") room();
         };
 
@@ -577,8 +594,15 @@
             if (o && c.el.offsetHeight) {
                 var limit = L.align === "right" ? (dock ? o(dock).y : 783) - 30 : (info ? o(info).y : 568) - 24;
                 k = Math.max(0.45, Math.min(1, (limit - o(c.el).y) / c.el.offsetHeight));
+                if (L.arrange === "row") {
+                    /* side by side at the top: shrink as one piece until the whole
+                       row fits the screen width, never over the dock or the title */
+                    var need = box.offsetWidth + (card.offsetWidth ? card.offsetWidth + 28 : 0);
+                    if (need > 1792) k = Math.min(k, 1792 / need);
+                }
             }
-            c.el.style.transformOrigin = L.align === "right" ? "100% 0" : L.align === "left" ? "0 0" : "50% 0";
+            c.el.style.transformOrigin = L.arrange === "row" ? (L.align === "right" ? "100% 0" : L.align === "left" ? "0 0" : "50% 0")
+                                        : L.align === "right" ? "100% 0" : L.align === "left" ? "0 0" : "50% 0";
             c.el.style.transform = k < 0.999 ? "scale(" + k.toFixed(3) + ")" : "";
         }
 
@@ -617,7 +641,10 @@
             L = look();
             var det = L.style === "analog" && L.detail !== "frame" ? "none" : L.detail;
             c.el.className = "bigclock is-" + mode + " bc-" + L.style + (L.style === "digital" ? " bc-" + L.orient : "") + " bc-" + L.align +
-                             (L.vpos === "top" ? " bc-vpos-top" : "") + (L.wxPos === "beside" ? " bc-wx-beside" : "") +
+                             (L.vpos === "top" ? " bc-vpos-top" : "") + (L.wxPos === "beside" && L.arrange !== "row" ? " bc-wx-beside" : "") +
+                             (L.arrange === "row" ? " bc-row" : "") +
+                             (L.bdTime ? " bc-bd-time" : "") + (L.bdDate ? " bc-bd-date" : "") +
+                             (L.bdFc ? " bc-bd-fc" : "") + (L.bdCard ? "" : " bc-bd-card-off") +
                              " bc-font-" + L.font + " bc-det-" + det + " bc-tone-" + L.tone +
                              (L.op >= 1 ? " bc-solid" : "") + (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
             c.el.style.setProperty("--bcs", String(L.size));

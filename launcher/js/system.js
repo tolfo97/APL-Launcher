@@ -75,12 +75,18 @@
         bigClockWxPos: "below",     //   the weather line: "below" the time | "beside" it
         bigClockForecast: false,    //   the day's high and low, and the chance of rain
         bigClockCard: "off",        //   a card of the weather: "off" | "hours" (hour by hour) | "days" (the next days, with the air quality)
+        bigClockArrange: "stack",   //   "stack" (as always) | "row" (time, date, forecast and card side by side at the top)
+        bigClockCardContent: "auto", //  the card: "auto" (forecast only when the weather/forecast already shows apart) | "full" | "forecast"
+        bigClockBorderTime: false, bigClockBorderDate: false, bigClockBorderForecast: false,
+        bigClockBorderCard: true,   //   a glass border around each element; the card's is the one it always had
         /* The clock of the screen saver (weather.js, screensaver.js): the same settings. Size and Align "auto" follow its Type: a tiny one
            at the top right over the videos and the artwork, as it always was; centered, medium or giant, for "Clock on black" and
            "Widgets over the artwork". */
         saverClockTheme: "glass", saverClockStyle: "digital", saverClockOrient: "horizontal", saverClockFace: "ticks", saverClockFont: "bold",
         saverClockDetail: "none", saverClockSize: "auto", saverClockAlign: "auto", saverClockVPos: "standard", saverClockOpacity: 100, saverClockTone: "auto",
         saverClockDate: false, saverClockWeather: false, saverClockWxPos: "below", saverClockForecast: false, saverClockCard: "off",
+        saverClockArrange: "stack", saverClockCardContent: "auto",
+        saverClockBorderTime: false, saverClockBorderDate: false, saverClockBorderForecast: false, saverClockBorderCard: true,
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
         ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt

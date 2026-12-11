@@ -515,8 +515,8 @@
                     cyan: "#7cf5ea", green: "#8df58a", yellow: "#ffe46b", orange: "#ffb15c", pink: "#ff8fc2", violet: "#c4a1ff" };
     /* Position/disposition lives in Layout (the Position tile), not mixed into
        Options (TV test 1.99.41): same items, same preference keys. */
-    var WM_OPTION_KEYS = ["Opacity", "Date", "Weather", "Forecast", "Card"];
-    var WM_POS_KEYS = ["Size", "Align", "VPos", "WxPos"];
+    var WM_OPTION_KEYS = ["Opacity", "Date", "Weather", "Forecast", "Card", "CardContent", "BorderTime", "BorderDate", "BorderForecast", "BorderCard"];
+    var WM_POS_KEYS = ["Size", "Align", "VPos", "Arrange", "WxPos"];
 
     function wmBuild() {
         wmRoot = el("section", "wmenu");
@@ -553,6 +553,7 @@
         o[wm.pre + "Align"] = "center"; o[wm.pre + "VPos"] = "standard"; o[wm.pre + "WxPos"] = "below";
         o[wm.pre + "Size"] = "medium"; o[wm.pre + "Tone"] = "light"; o[wm.pre + "Opacity"] = 100;
         o[wm.pre + "Date"] = false; o[wm.pre + "Weather"] = false; o[wm.pre + "Forecast"] = false; o[wm.pre + "Card"] = "off";
+        o[wm.pre + "Arrange"] = "stack"; o[wm.pre + "BorderTime"] = false;
         var c = APL.weather.makeClock(wm.pre, "preview", host);
         c.over = o;
         c.apply();
@@ -634,6 +635,7 @@
             var cgrid = el("div", "wmenu__grid wmenu__grid--color");
             opts.forEach(function (o) {
                 var tile = wmTile("color", o[0], o[1], o[0] === cur);
+                tile.classList.add("is-tone-" + o[0]);
                 var dot = el("div", "wmenu__dot");
                 dot.style.background = WM_DOTS[o[0]] || "#ffffff";
                 tile.appendChild(dot);
@@ -645,6 +647,7 @@
                 tile._over[wm.pre + "Align"] = "center"; tile._over[wm.pre + "VPos"] = "standard";
                 tile._over[wm.pre + "WxPos"] = "below"; tile._over[wm.pre + "Size"] = "medium";
                 tile._over[wm.pre + "Opacity"] = 100; tile._over[wm.pre + "Card"] = "off";
+                tile._over[wm.pre + "Detail"] = "none"; tile._over[wm.pre + "Arrange"] = "stack";
                 cgrid.appendChild(tile);
                 tiles.push(tile);
             });
@@ -712,6 +715,7 @@
         }
         wmPreviewShow(elm._over || null);
         wmHintText(elm._kind === "position" ? APL.t("Size and where the widgets sit. OK to open.")
+                 : elm._id === "custom" ? APL.t("Your own mix of the settings below, kept as it is. OK changes nothing.")
                                             : elm._label + " — " + APL.t("OK to apply."));
     }
 
