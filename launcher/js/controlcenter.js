@@ -30,7 +30,7 @@
     var isOpen = false;
 
     var TIMERS = [0, 15, 30, 60, 90, 120];
-    var ALL = APL.t("All Settings"), CNX = ALL + " › " + APL.t("Connection");
+    var ALL = APL.t("All Settings"), CNX = ALL + " › " + APL.t("Network");
 
     function el(tag, cls, html) {
         var e = document.createElement(tag);
@@ -352,7 +352,7 @@
               select: function () { sys.sleepNow().catch(function (e) { APL.toast(e.message); }); } },
             { cls: "pill", icon: "wifi", title: "Wi-Fi", tint: "#0a84ff",
               sub: function () { var n = sys.network(); return n.connected ? (n.type === "Wi-Fi" ? n.ssid : n.type) : APL.t("Disconnected"); },
-              on: function () { return sys.network().connected; }, select: openSettings(APL.t("Connection")) },
+              on: function () { return sys.network().connected; }, select: openSettings(APL.t("Network")) },
             { cls: "pill", icon: "moon", title: APL.t("Do Not Disturb"), tint: "#5e5ce6",
               sub: function () { return sys.pref("dnd") ? APL.t("On") : APL.t("Off"); },
               on: function () { return sys.pref("dnd"); },
@@ -370,7 +370,7 @@
             { cls: "round", icon: "gamepad", title: APL.t("Game Mode"), tint: "#30d158",
               sub: function () { return gameState.pending ? APL.t("When you switch to HDMI or USB-C") : gameState.on ? APL.t("On") : APL.t("Off"); },
               on: function () { return gameState.on; }, select: gameToggle },
-            { cls: "round", icon: "access", title: APL.t("Accessibility"), select: openSettings(APL.t("General & Privacy")) },
+            { cls: "round", icon: "access", title: APL.t("Accessibility"), select: openSettings(APL.t("Accessibility")) },
             { cls: "round", icon: "airplay", title: APL.t("AirPlay and iPhone"), select: function () { show("airplay"); } },
             { cls: "round", icon: "source", title: APL.t("Sources"), select: function () { close(); APL.openSources(); } },
             { cls: "slider", type: "backlight", icon: SLIDER.icon, title: SLIDER.title },

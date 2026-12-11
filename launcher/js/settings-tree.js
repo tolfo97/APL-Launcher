@@ -1,10 +1,12 @@
 /* ============================================================
    settings-tree.js — content of the Settings app.
 
-   Apple TV layout, content = the screen's Samsung menus
-   (Tizen One UI, Smart Monitor M8), taken from videos of
-   "All Settings": Picture, Gaming, Sound, Connection,
-   Advanced Features, General & Privacy, Support.
+   tvOS 27 layout and order (General first, Video and Audio
+   together, Screen Savers of their own), with the screen's
+   Samsung/LG settings inside the tvOS menu they belong to.
+   The tree is built in its old shape below and reorganised
+   at the end of build(): every function and every saved
+   preference key is kept, only words and places change.
 
    Entry types:
      menu    -> submenu
@@ -40,10 +42,13 @@
     function openAudio() { APL.settings.close(); APL.controlCenter.openAudio(); }
     /* A theme or a place of the Aerial screen saver: OK shows or hides it. */
     function flag(label, token, desc) { return { type: "flag", label: label, token: token, desc: desc }; }
+    /* A choice/menu shown as a visual grid picker (settings.js, openGridPicker), tvOS-style:
+       wallpaper, theme, language, screen saver type/themes/places, apps with their icons. */
+    function visual(item, kind) { item.visual = kind; return item; }
     function aerialPlaces() {
         var seen = {};
         (global.APL_AERIALS || []).forEach(function (a) { if (a && a[0]) seen[a[0]] = true; });
-        return Object.keys(seen).map(function (p) { return flag(APL.t(p), p); })
+        return Object.keys(seen).map(function (p) { return flag(APL.t(p), p, APL.t("OK to show or hide this place in the Aerial screen saver.")); })
             .sort(function (a, b) { return a.label.localeCompare(b.label, APL.locale); });
     }
 
@@ -95,14 +100,14 @@
                 saver ? APL.t("Automatic is light glass. The others tint the digits and the text.") : APL.t("Automatic: light glass over dark pictures, dark glass over bright ones, by the picture behind the clock. The others tint the digits and the text.")),
             toggle(APL.t("Date"), pre + "Date", APL.t("The day of the week and the date under the time.")),
             toggle(APL.t("Weather"), pre + "Weather",
-                APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
+                APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in General › Weather.")),
             choice(APL.t("Weather Position"), pre + "WxPos",
                 [["below", APL.t("Below")], ["beside", APL.t("Beside")]],
                 APL.t("The weather line under the time, or beside it."), custom),
             toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather.")),
             choice(APL.t("Weather Card"), pre + "Card", [["off", APL.t("Off")], ["hours", APL.t("Hourly")], ["days", APL.t("Next Days")]],
-                APL.t("A card under the time: hour by hour with the chance of rain, or the next days with their high and low and the air quality. Needs the weather on, with a city, in Appearance › Weather."),
-                function (v) { if (v !== "off" && !(sys.pref("weather") && W.place && W.place())) APL.toast(APL.t("Turn the weather on and pick a city first, in Appearance › Weather.")); })
+                APL.t("A card under the time: hour by hour with the chance of rain, or the next days with their high and low and the air quality. Needs the weather on, with a city, in General › Weather."),
+                function (v) { if (v !== "off" && !(sys.pref("weather") && W.place && W.place())) APL.toast(APL.t("Turn the weather on and pick a city first, in General › Weather.")); })
         ];
     }
 
@@ -157,15 +162,15 @@
         /* The language is fixed when the launcher starts (i18n.js): changing it reloads the launcher. */
         var language = sys.pref("language");
 
-        return menu(APL.t("Settings"), "display", [
+        var old = menu(APL.t("Settings"), "display", [
 
             action(APL.t("Control Center"), function () { APL.settings.close(); APL.controlCenter.open(); },
                 APL.t("Also opens with the play/pause button on the remote, or by holding Home."), "sliders"),
 
             /* -------- Appearance -------- */
             menu(APL.t("Appearance"), "sun", [
-                choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
-                    APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
+                visual(choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
+                    APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")), "theme"),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [
@@ -180,16 +185,16 @@
                         APL.t("TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.")),
                     action(APL.t("YouTube Channels"), function () { if (APL.liveKeys && APL.liveKeys.channels) APL.liveKeys.channels(); },
                         APL.t("The channels whose newest videos appear in TizenTube's Top Shelf: add or remove."), "lock"),
-                    choice(APL.t("Otherwise"), "shelfArt",
+                    choice(APL.t("App Background"), "shelfArt",
                         [["sheets", APL.t("Sheets of Light")], ["logo", APL.t("Large Logo")], ["wall", APL.t("Wallpaper")], ["black", APL.t("Black")]],
                         APL.t("Apps with their own artwork keep it (YouTube, Netflix, Steam…). For the others: soft sheets of light in their colors, or their logo on a halo of their color. Wallpaper: the one chosen below behind every app. Black: plain dark behind every app, artwork included."),
                         function () { if (APL.restyleArt) APL.restyleArt(); }),
                     /* One picture or gradient behind every app (genart.js APL.wallpapers): choosing one turns
                        Otherwise to Wallpaper */
-                    choice(APL.t("Wallpaper"), "shelfWall",
+                    visual(choice(APL.t("Wallpaper"), "shelfWall",
                         (APL.wallpapers ? APL.wallpapers.list() : []).map(function (w) { return [w.id, w.name]; }),
                         APL.t("Behind every app, instead of their pictures: a drawn backdrop, your own pictures (added with install-via-vetro.py --backdrops) or a colour gradient."),
-                        function () { APL.sys.setPref("shelfArt", "wall"); if (APL.restyleArt) APL.restyleArt(); }),
+                        function () { APL.sys.setPref("shelfArt", "wall"); if (APL.restyleArt) APL.restyleArt(); }), "wallpaper"),
                     menu(APL.t("Online Services"), "globe",
                         (APL.live && APL.live.providers ? APL.live.providers : []).map(function (p) {
                             return info(APL.t("{name} Key", { name: p.name }), function () { return APL.live.keys()[p.id] ? APL.t("Configured") : APL.t("Missing"); }, APL.t(p.use));
@@ -209,7 +214,7 @@
                 /* The weather in the clock pill (weather.js), for a city typed with the screen's keyboard */
                 menu(APL.t("Weather"), "sun", [
                     toggle(APL.t("Show the Weather"), "weather", APL.t("The temperature and the sky next to the clock, from Open-Meteo (no key, no account).")),
-                    info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (typeof p.region === "string" && p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }),   // the city and its country: the region did not fit (M8)
+                    info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (typeof p.region === "string" && p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }, APL.t("The city whose weather shows next to the clock and in the Widgets.")),   // the city and its country: the region did not fit (M8)
                     action(APL.t("Choose the City"), function () { if (APL.weather) APL.weather.pickCity(); },
                         APL.t("Type the city with the screen's keyboard, then pick it in the list."), "search")
                 ], APL.t("The weather next to the clock."))
@@ -227,7 +232,7 @@
                     { type: "hide", label: "Smart Hub", id: "apl.samsunghome",
                       desc: APL.t("A tile that opens Samsung's Smart Hub, the way out now that the Home button opens the launcher. Press Home there to come back.") }
                 ].concat(apps.map(function (a) {
-                    return { type: "hide", label: a.name, id: a.id, desc: APL.t("OK to show or hide “{name}” on the Home Screen.", { name: a.name }) };
+                    return { type: "hide", label: a.name, id: a.id, icon: a.icon || null, desc: APL.t("OK to show or hide “{name}” on the Home Screen.", { name: a.name }) };
                 })), APL.t("Choose the apps shown on the Home Screen.")),
                 info(APL.t("Rearrange"), function () { return APL.t("Hold OK"); },
                     APL.t("On the Home Screen, hold OK on an app: Edit Home Screen, Hide App or Delete App.")),
@@ -275,7 +280,7 @@
                     n("eyeSaver", APL.t("Eye Saver Mode"), APL.t("Reduces blue light."), ON_OFF),
                     n("adaptive", APL.t("Adaptive Picture"), APL.t("Adjusts the picture to the light in the room."), ON_OFF)
                 ], APL.t("Eye protection and adaptive picture.")),
-                menu(APL.t("Expert Settings"), "sliders", [
+                menu(APL.t("Picture Expert Settings"), "sliders", [
                     n("tint", APL.t("Tint (G/R)"), APL.t("◀ ▶ to adjust, live."), null, tintText),
                     n("contrastUp", APL.t("Contrast Enhancer"), APL.t("Adjusts the picture's contrast automatically."), [[0, APL.t("Disabled")], [1, APL.t("Low")], [3, APL.t("High")]]),
                     n("shadow", APL.t("Shadow Detail"), APL.t("Brightens or darkens the dark areas."), null, signed),
@@ -288,8 +293,8 @@
                     action(APL.t("Reset Picture"), confirmReset(APL.t("Reset Picture?"), APL.t("Restores the factory values of the current picture mode, brightness included."), function () { return sys.native.reset("ResetPicture"); }),
                         APL.t("Restores all picture settings to their default values."), "reset")
                 ], APL.t("Fine-tuning of the picture.")),
-                info(APL.t("Screen Resolution"), sys.display),
-                info("HDR", function () { return sys.hdr(); })
+                info(APL.t("Screen Resolution"), sys.display, APL.t("The resolution the screen reports. It is also in System › About This Screen.")),
+                info("HDR", function () { return sys.hdr(); }, APL.t("Whether the picture in front is HDR, and which kind."))
             ], APL.t("Picture Mode, colors and fine-tuning.")),
 
             /* -------- Gaming -------- */
@@ -302,18 +307,18 @@
                 { type: "volume", label: APL.t("Volume"), desc: APL.t("◀ ▶ to adjust. The screen's real setting.") },
                 { type: "mute", label: APL.t("Mute"), desc: APL.t("Turns the sound off or back on.") },
                 toggle(APL.t("Sound Effects"), "uiSounds", APL.t("Little clicks when moving through the menus, like on Apple TV.")),
-                info(APL.t("Digital Output Audio Format"), function () { return sys.audio.outputMode(); }),
+                info(APL.t("Digital Output Audio Format"), function () { return sys.audio.outputMode(); }, APL.t("The format the screen sends to a soundbar or receiver.")),
                 action(APL.t("Sound Output"), openAudio, APL.t("Screen speakers, AirPods, Bluetooth headphones and speakers."), "speaker"),
                 n("soundMode", APL.t("Sound Mode"), APL.t("Amplify boosts voices and volume."), [[1, APL.t("Standard")], [5, APL.t("Amplify")]]),
                 n("autoVolume", APL.t("Auto Volume"), APL.t("Evens out the volume between sources."), [[0, APL.t("Disabled")], [1, APL.t("Normal")], [2, APL.t("Night")]]),
-                menu(APL.t("Expert Settings"), "sound", [
+                menu(APL.t("Sound Expert Settings"), "sound", [
                     n("balance", APL.t("Balance"), APL.t("◀ ▶ toward the left or the right."), null, balanceText),
                     n("eq0", APL.t("Equalizer: 100 Hz"), APL.t("Bass."), null, eqText),
-                    n("eq1", APL.t("Equalizer: 300 Hz"), "", null, eqText),
+                    n("eq1", APL.t("Equalizer: 300 Hz"), APL.t("Low voices and warmth."), null, eqText),
                     n("eq2", APL.t("Equalizer: 1 kHz"), APL.t("Voices."), null, eqText),
-                    n("eq3", APL.t("Equalizer: 3 kHz"), "", null, eqText),
+                    n("eq3", APL.t("Equalizer: 3 kHz"), APL.t("Clarity of voices."), null, eqText),
                     n("eq4", APL.t("Equalizer: 10 kHz"), APL.t("Treble."), null, eqText),
-                    action(APL.t("Reset Equalizer"), confirmReset(APL.t("Reset Equalizer?"), APL.t("All bands go back to the center."), function () { return sys.native.reset("ResetEqualizer"); }), "", "reset"),
+                    action(APL.t("Reset Equalizer"), confirmReset(APL.t("Reset Equalizer?"), APL.t("All bands go back to the center."), function () { return sys.native.reset("ResetEqualizer"); }), APL.t("All bands back to the center."), "reset"),
                     n("delay", APL.t("Digital Output Audio Delay"), APL.t("Fixes the lag between picture and sound."), null, delayText),
                     n("earc", APL.t("HDMI-eARC Mode"), APL.t("For a soundbar on HDMI-eARC."), ON_OFF),
                     n("feedback", APL.t("Sound Feedback"), APL.t("The sounds of the Samsung menus."), [[0, APL.t("Disabled")], [1, APL.t("Low")], [2, APL.t("Medium")], [3, APL.t("High")]])
@@ -325,8 +330,8 @@
                 choice(APL.t("Start After"), "screensaverDelay",
                     [[0, APL.t("Never")], [2, APL.t("2 minutes")], [5, APL.t("5 minutes")], [10, APL.t("10 minutes")], [15, APL.t("15 minutes")], [30, APL.t("30 minutes")]],
                     APL.t("Idle time on the Home Screen before the screen saver starts.")),
-                choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
-                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork.")),
+                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
+                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork.")), "saverType"),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
@@ -347,14 +352,14 @@
             /* -------- Connection -------- */
             menu(APL.t("Connection"), "wifi", [
                 menu(APL.t("Network"), "wifi", [
-                    info(APL.t("Status"), function () { return sys.network().connected ? APL.t("Connected") : APL.t("Disconnected"); }),
-                    info(APL.t("Connection Type"), function () { return sys.network().type; }),
-                    info(APL.t("Network Name"), function () { return sys.network().ssid; }),
-                    info(APL.t("Signal Strength"), function () { var n = sys.network(); return n.type === "Wi-Fi" ? n.signal + " / 5" : "—"; }),
-                    info(APL.t("IP Address"), function () { return sys.network().ip; }),
-                    info(APL.t("MAC Address"), function () { return sys.network().mac; }),
-                    info(APL.t("Gateway"), function () { return sys.network().gateway; }),
-                    info(APL.t("DNS Server"), function () { return sys.network().dns; })
+                    info(APL.t("Status"), function () { return sys.network().connected ? APL.t("Connected") : APL.t("Disconnected"); }, APL.t("Whether the screen is on the network. To change Wi-Fi, use the TV settings below.")),
+                    info(APL.t("Connection Type"), function () { return sys.network().type; }, APL.t("Wi-Fi or cable, as the screen reports it.")),
+                    info(APL.t("Network Name"), function () { return sys.network().ssid; }, APL.t("The Wi-Fi network the screen is on.")),
+                    info(APL.t("Signal Strength"), function () { var n = sys.network(); return n.type === "Wi-Fi" ? n.signal + " / 5" : "—"; }, APL.t("Wi-Fi signal, from 0 to 5, as the screen reports it.")),
+                    info(APL.t("IP Address"), function () { return sys.network().ip; }, APL.t("The screen's address on your network.")),
+                    info(APL.t("MAC Address"), function () { return sys.network().mac; }, APL.t("The network hardware address, for a router that filters by it.")),
+                    info(APL.t("Gateway"), function () { return sys.network().gateway; }, APL.t("The router the screen goes through to reach the internet.")),
+                    info(APL.t("DNS Server"), function () { return sys.network().dns; }, APL.t("The server that turns names into addresses."))
                 ], APL.t("Network status and addresses.")),
                 action("AirPlay", function () { APL.settings.close(); APL.controlCenter.openAirPlay(); }, APL.t("Stream from an iPhone, iPad or Mac."), "airplay"),
                 menu("HDMI", "hdmi", [
@@ -372,7 +377,7 @@
                 }, APL.t("Clears the artwork found and searches again for all apps."), "reset"),
                 action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
                     APL.t("Keys of the online services (Top Shelf pictures, trailers). Type or paste each one; a QR code shows where to get it for free."), "lock"),
-                info(APL.t("Installed Apps"), function () { return String(apps.length); }),
+                info(APL.t("Installed Apps"), function () { return String(apps.length); }, APL.t("Apps found on this screen, not counting the launcher itself.")),
                 action(APL.t("Home Assistant"), function () {
                     APL.settings.close();
                     if (APL.ha && APL.ha.connect) APL.ha.connect();
@@ -387,9 +392,9 @@
 
             /* -------- General & Privacy -------- */
             menu(APL.t("General & Privacy"), "sliders", [
-                choice(APL.t("Language"), "language", [["auto", APL.t("Automatic")], ["en", "English"], ["fr", "Français"], ["ms", "Bahasa Melayu"], ["pl", "Polski"], ["tr", "Türkçe"], ["pt", "Português (Brasil)"]],
+                visual(choice(APL.t("Language"), "language", [["auto", APL.t("Automatic")], ["en", "English"], ["fr", "Français"], ["ms", "Bahasa Melayu"], ["pl", "Polski"], ["tr", "Türkçe"], ["pt", "Português (Brasil)"]],
                     APL.t("Automatic follows the screen's language. The launcher restarts to apply it."),
-                    function (v) { if (v !== language) setTimeout(function () { if (APL.settings && APL.settings.isOpen && !APL.settings.isOpen()) return; global.location.reload(); }, 400); }),
+                    function (v) { if (v !== language) setTimeout(function () { if (APL.settings && APL.settings.isOpen && !APL.settings.isOpen()) return; global.location.reload(); }, 400); }), "language"),
                 toggle(APL.t("24-Hour Time"), "clock24", APL.t("Time format on the Home Screen and in Control Center.")),
                 n("homeApp", APL.t("Start on APL Launcher"), APL.t("The screen opens APL Launcher at power-on, about a second after the picture, instead of the TV input. Off: the screen starts as before."), ON_OFF),
                 vetro(toggle(APL.t("Close Apps at Start-Up"), "bootCleanup", APL.t("Once per full power-on, closes what the system opens on its own: Netflix, TV Plus, Disney+, Samsung Internet, Art Mode, the pieces of the Samsung home screen and the blocked services. Frees about 350 MB."))),
@@ -432,12 +437,12 @@
                 toggle(APL.t("Reminder at Start-Up"), "supportReminder",
                     APL.t("After each full start of the screen, the Ko-fi code shows once over the Home Screen. Back or OK closes it.")),
                 menu(APL.t("About This Screen"), "info", [
-                    info(APL.t("Name"), function () { return sys.product().name; }),
-                    info(APL.t("Model"), function () { return sys.product().model; }),
-                    info(APL.t("Software Version"), function () { return sys.product().firmware; }),
-                    info(APL.t("Tizen Version"), function () { return sys.product().tizen; }),
-                    info(APL.t("Resolution"), sys.display),
-                    info(APL.t("Storage"), sys.storage),
+                    info(APL.t("Name"), function () { return sys.product().name; }, APL.t("The name of this screen.")),
+                    info(APL.t("Model"), function () { return sys.product().model; }, APL.t("The model code, for support and for looking the screen up.")),
+                    info(APL.t("Software Version"), function () { return sys.product().firmware; }, APL.t("The screen's own firmware, not the launcher's.")),
+                    info(APL.t("Tizen Version"), function () { return sys.product().tizen; }, APL.t("The version of the screen's system.")),
+                    info(APL.t("Resolution"), sys.display, APL.t("The resolution the screen reports.")),
+                    info(APL.t("Storage"), sys.storage, APL.t("Free and used storage on the screen, as it reports it.")),
                     info(APL.t("IP Address"), function () { return sys.network().ip; }),
                     info(APL.t("Link to Vetro"), function () { return sys.vetroLink(); },
                         APL.t("How the launcher talks to Vetro. Through the bridge it reads the screen's settings; without it, orders still go out but the settings show Unavailable."))
@@ -452,6 +457,57 @@
             action(APL.t("Sleep Now"), function () { sys.sleepNow().catch(function (e) { APL.toast(e.message); }); },
                 APL.t("Turns off the screen."), "moon")
 
+        ], APL.t("All the screen's settings, the Apple TV way."));
+
+        /* ---- tvOS 27 order (1.99.41): the same rows, in the tvOS menus they belong to ----
+           General first (Appearance, Home Screen with Widgets/Top Shelf, Weather inside), Video
+           and Audio together (Gaming and HDMI inside), AirPlay and Devices, Apps (the API keys in
+           one place only), Network, Accessibility, Screen Savers, System (Sleep, updates, about,
+           support). No function and no saved preference is lost: the rows above are reused as
+           they are, only moved; the duplicates (API Keys, IP Address, Resolution) keep one home.
+           Indexes are the old root's, in the order built above. */
+        var k = old.children;
+        var appearance = k[1], home = k[2], remote = k[3], users = k[4], picture = k[5], gaming = k[6],
+            sound = k[7], saver = k[8], connection = k[9], appsMenu = k[10], generalOld = k[11], support = k[12];
+        var topShelf = appearance.children[2], weatherMenu = appearance.children[7], textSize = appearance.children[1];
+        var online = topShelf.children[topShelf.children.length - 1];
+        topShelf.children = topShelf.children.slice(0, topShelf.children.length - 1);   // Online Services -> Apps
+        appearance.children = [appearance.children[0], appearance.children[3], appearance.children[4],
+                               appearance.children[5], appearance.children[6]];
+        appearance.desc = APL.t("Light or dark, wallpaper and visual effects.");
+        home.children.splice(1, 0, topShelf);                                            // Widgets, Top Shelf, Show…
+        visual(home.children[2], "apps");
+        var network = connection.children[0], airplay = connection.children[1], hdmi = connection.children[2];
+        picture.children = picture.children.filter(function (it, i) { return i !== 7; }); // Resolution: only in About
+        appsMenu.children = appsMenu.children.filter(function (it, i) { return i !== 2; }); // API Keys: only in Online Services
+        appsMenu.children.splice(2, 0, online);
+        var about = support.children[3];
+        about.children = about.children.filter(function (it, i) { return i !== 6; });    // IP Address: only in Network
+        saver.label = APL.t("Screen Savers");
+        visual(saver.children[4], "aerialThemes");
+        visual(saver.children[4].children[4], "aerialPlaces");
+        var samsungRow = generalOld.children[7];
+        var samsungShortcut = { type: "samsung", label: samsungRow.label, desc: samsungRow.desc };
+        return menu(APL.t("Settings"), "display", [
+            menu(APL.t("General"), "sliders", [
+                appearance, home, weatherMenu, users,
+                generalOld.children[0], generalOld.children[1], generalOld.children[2], generalOld.children[3],
+                generalOld.children[6], samsungRow
+            ], APL.t("Appearance, Home Screen, Widgets, weather, language and start-up.")),
+            menu(APL.t("Video and Audio"), "display", [picture, sound, gaming, hdmi],
+                APL.t("Picture, sound, Game Mode and HDMI, together as on tvOS.")),
+            menu(APL.t("AirPlay and Devices"), "remote", remote.children.concat([airplay]),
+                APL.t("The remote's buttons, Alexa, Bluetooth and AirPlay.")),
+            appsMenu,
+            menu(APL.t("Network"), "wifi", network.children.concat([samsungShortcut]),
+                APL.t("Network status and addresses. Changing Wi-Fi is in the TV settings.")),
+            menu(APL.t("Accessibility"), "access", generalOld.children[5].children.concat([textSize]),
+                APL.t("Motion and text size.")),
+            saver,
+            menu(APL.t("System"), "gear", [
+                k[0], k[13], k[14], generalOld.children[4],
+                support.children[0], about, support.children[1], support.children[2]
+            ], APL.t("Sleep, sources, energy, updates, about and support."))
         ], APL.t("All the screen's settings, the Apple TV way."));
     }
 
