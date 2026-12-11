@@ -855,6 +855,8 @@ window.APL_LANG_PT = {
     "new launcher features": "novos recursos do launcher",
     "Update failed: the launcher's GitHub repository is private (it must be public).": "Falha na atualização: o repositório do launcher no GitHub é privado (precisa ser público).",
     "Update failed: {error}. Try again later.": "Falha na atualização: {error}. Tente novamente mais tarde.",
+    "the update file is invalid": "o arquivo da atualização é inválido",
+    "timed out": "tempo esgotado",
     "no network": "sem rede",
     "Going back to the installed version…": "Voltando para a versão instalada…",
     "Test channel: the launcher is restarting…": "Canal de teste: o launcher está reiniciando…",

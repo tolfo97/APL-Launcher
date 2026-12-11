@@ -195,7 +195,14 @@
         req.onsuccess = function () { artDb = req.result; then(artDb); };
         req.onerror = function () { then(null); };
     }
+    function artRevoke(url) {
+        var u = url && artUrls[url];
+        if (!u) return;
+        delete artUrls[url];
+        try { if (global.URL && global.URL.revokeObjectURL) global.URL.revokeObjectURL(u); } catch (e) {}
+    }
     function artDrop(url) {
+        artRevoke(url);
         if (!artDb) return;
         try { artDb.transaction(ART_STORE, "readwrite").objectStore(ART_STORE)["delete"](url); } catch (e) {}
     }
@@ -217,6 +224,7 @@
                        the app may not even open on any more: it goes. */
                     if (i >= ART_MAX || Date.now() - ((e.rec && e.rec.t) || 0) > ART_TTL) { artDrop(e.url); return; }
                     if (e.rec && e.rec.blob) {
+                        if (artUrls[e.url]) artRevoke(e.url);
                         try { artUrls[e.url] = global.URL.createObjectURL(e.rec.blob); } catch (err) {}
                     }
                 });
@@ -228,7 +236,8 @@
        network is not up yet at a start, a timeout) is asked for again the next
        time the title comes round, rather than that host being written off. */
     function artKeep(url) {
-        if (!url || !/^https?:/i.test(url) || artUrls["!" + url]) return;
+        /* Already drawn from a kept copy: do not fetch it again. */
+        if (!url || !/^https?:/i.test(url) || artUrls["!" + url] || artUrls[url]) return;
         artUrls["!" + url] = true;
         artOpenDb(function (db) {
             if (!db) return;
@@ -275,11 +284,28 @@
     APL.artCache = { look: artLook, keep: artKeep, first: artFirst, firstIndex: artFirstIndex, remember: artRemember };
     setTimeout(artHydrate, 0);
 
+    /* 8 s: a fetch that never answers used to leave the shelf's
+       `inflight` promise pending for ever, so the shelf never loaded
+       again until a restart. The timeout rejects, which clears
+       `inflight` (itemsFor) and `idsAsked` (getIds) through their
+       rejection handlers. AbortController where the screen has it
+       (Tizen 6/7 do); without it the fetch runs as before, with no
+       timeout — AbortSignal.timeout() is not used, it needs a newer
+       Chromium than the screens have. */
     function getJson(url) {
-        return global.fetch(url).then(function (r) {
+        if (typeof global.AbortController === "undefined") {
+            return global.fetch(url).then(function (r) {
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+            });
+        }
+        var c = new global.AbortController();
+        var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, 8000);
+        return global.fetch(url, { signal: c.signal }).then(function (r) {
+            clearTimeout(t);
             if (!r.ok) throw new Error("HTTP " + r.status);
             return r.json();
-        });
+        }, function (e) { clearTimeout(t); throw e; });
     }
     /* A title's ids never change: one request each, however many ask. Its rating and its fanart.tv picture
        each asked TMDB for the same ids, so every series on the Top Shelf was looked up twice. */

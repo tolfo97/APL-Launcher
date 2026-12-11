@@ -51,6 +51,21 @@
     /* ---------- values shown on the right ---------- */
     function onOff(v) { return v ? APL.t("On") : APL.t("Off"); }
 
+    function escHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    /* A value row's text comes from outside the launcher (a Wi-Fi name,
+       a city, the screen's model): it is shown as text, never as HTML,
+       so a name like <img src=x onerror=...> cannot run. The bar
+       fragments (volume, screen settings, TV settings) are built here
+       from numbers and are the only values still written as HTML. */
+    function isBarHtml(txt) { return typeof txt === "string" && txt.indexOf('<span class="srow__bar">') === 0; }
+    function setValue(slot, txt) {
+        if (txt === undefined || txt === null) { slot.textContent = ""; return; }
+        if (isBarHtml(txt)) { slot.innerHTML = txt; return; }
+        slot.textContent = String(txt);
+    }
+
     /* Without Vetro on the screen (sys.noVetro), the screen's own settings and what closes apps can't work:
        their rows say so instead of "Unavailable" a minute later, or a switch that does nothing. */
     var VETRO_TYPES = { tv: true, tvmode: true, game: true, native: true, service: true };
@@ -65,7 +80,7 @@
                 for (var i = 0; i < item.options.length; i++) if (item.options[i][0] === v) return item.options[i][1];
                 return String(v);
             case "volume":
-                var vol = sys.audio.getVolume();
+                var vol = Number(sys.audio.getVolume()) || 0;
                 return '<span class="srow__bar"><i style="width:' + vol + '%"></i></span>' + vol;
             case "mute": return onOff(sys.audio.isMute());
             case "hide": return (sys.pref("hiddenApps").indexOf(item.id) === -1) ? APL.t("Visible") : APL.t("Hidden");
@@ -90,7 +105,7 @@
         }
         var d = sys.native.info(item.id);
         var pct = Math.round(100 * (n - d.min) / Math.max(1, d.max - d.min));
-        return '<span class="srow__bar"><i style="width:' + pct + '%"></i></span>' + (item.format ? item.format(n) : n);
+        return '<span class="srow__bar"><i style="width:' + pct + '%"></i></span>' + escHtml(item.format ? item.format(n) : n);
     }
     function nativeChoice(item, row) {
         var L = cur();
@@ -122,7 +137,7 @@
         var d = sys.native.info(item.id), slot = row.querySelector(".srow__value");
         function step(steps) {
             item._value = Math.max(d.min, Math.min(d.max, item._value + steps * (d.step || 1)));
-            slot.innerHTML = nativeText(item, item._value);
+            setValue(slot, nativeText(item, item._value));
             clearTimeout(nativeTimer);
             nativeTimer = setTimeout(function () {
                 sys.native.set(item.id, item._value).catch(function (e) {
@@ -159,7 +174,7 @@
         if (v === null || v === undefined) return APL.t("Unavailable");
         var it = item._meta || { min: 0, max: 50 };
         var pct = Math.round(100 * (v - it.min) / Math.max(1, it.max - it.min));
-        return '<span class="srow__bar"><i style="width:' + pct + '%"></i></span>' + v;
+        return '<span class="srow__bar"><i style="width:' + pct + '%"></i></span>' + escHtml(v);
     }
 
     function fillValue(row) {
@@ -170,7 +185,7 @@
             slot0.textContent = "…";
             sys.tvItem(item.id).then(function (it) {
                 item._meta = it;
-                slot0.innerHTML = tvHtml(item, it ? (it.target !== undefined ? it.target : it.value) : null);
+                setValue(slot0, tvHtml(item, it ? (it.target !== undefined ? it.target : it.value) : null));
             }, function () { slot0.textContent = APL.t("Unavailable"); });
             return;
         }
@@ -179,11 +194,11 @@
         if (v && typeof v.then === "function") {
             slot.textContent = "…";
             v.then(function (txt) {
-                slot.innerHTML = txt;
+                setValue(slot, txt);
                 if (nav && nav.current() === row) describe(row);      // arrived while the row is selected
             });
         } else {
-            slot.innerHTML = v === undefined || v === null ? "" : v;
+            setValue(slot, v);
         }
     }
 
@@ -409,7 +424,7 @@
         if (row && row._item.type === "tv" && (code === APL.KEY.LEFT || code === APL.KEY.RIGHT)) {
             var item = row._item;
             sys.tvAdjust(item.id, code === APL.KEY.RIGHT ? 1 : -1, function (nv) {
-                row.querySelector(".srow__value").innerHTML = tvHtml(item, nv);
+                setValue(row.querySelector(".srow__value"), tvHtml(item, nv));
             }).catch(function (e) { APL.toast(e.message); });
             return true;
         }
