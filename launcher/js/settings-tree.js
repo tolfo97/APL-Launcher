@@ -345,7 +345,7 @@
                 tv("sharpness", APL.t("Sharpness"), APL.t("◀ ▶ to adjust, live.")),
                 tv("color", APL.t("Color"), APL.t("Color saturation. ◀ ▶ to adjust, live.")),
                 menu(APL.t("Eye Care"), "sparkle", [
-                    n("eyeSaver", APL.t("Eye Saver Mode"), APL.t("Reduces blue light."), ON_OFF),
+                    n("eyeSaver", APL.t("Eye Saver Mode"), APL.t("Reduces blue light. If this TV does not accept it here, EyeComfort is in the Samsung settings, General and Privacy, Intelligent Mode, and needs the TV clock set; some models do not offer it."), ON_OFF),
                     n("adaptive", APL.t("Adaptive Picture"), APL.t("Adjusts the picture to the light in the room."), ON_OFF)
                 ], APL.t("Eye protection and adaptive picture.")),
                 menu(APL.t("Picture Expert Settings"), "sliders", [
@@ -398,6 +398,20 @@
                 choice(APL.t("Start After"), "screensaverDelay",
                     [[0, APL.t("Never")], [2, APL.t("2 minutes")], [5, APL.t("5 minutes")], [10, APL.t("10 minutes")], [15, APL.t("15 minutes")], [30, APL.t("30 minutes")]],
                     APL.t("Idle time on the Home Screen before the screen saver starts.")),
+                info(APL.t("Showing"), function () {
+                    var m = sys.pref("screensaverStyle") || "aerial";
+                    var names = { aerial: APL.t("Aerial (Apple videos)"), shuffle: APL.t("Shuffle"), photos: APL.t("Photos"),
+                                  art: APL.t("App artwork"), clock: APL.t("Widgets over the artwork"), dark: APL.t("Clock on black") };
+                    if (m === "shuffle") {
+                        var on = [];
+                        if (sys.pref("saverShuffleAerial") !== false) on.push(APL.t("Aerial Videos"));
+                        if (sys.pref("saverShuffleArt") !== false) on.push(APL.t("App Artwork"));
+                        if (sys.pref("saverShufflePhotos") !== false) on.push(APL.t("Photos"));
+                        return on.length ? APL.t("Shuffle") + ": " + on.join(", ")
+                                         : APL.t("Shuffle, but every source is off: photos show instead");
+                    }
+                    return names[m] || names.aerial;
+                }, APL.t("What the screen saver shows now, from Type below and, for Shuffle, its sources. Preview starts it right away.")),
                 visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["shuffle", APL.t("Shuffle")], ["photos", APL.t("Photos")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
                     APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork. Shuffle mixes Aerial, app artwork and photos, like tvOS. Photos shows the launcher wallpapers and your photo album, if you pasted one below.")), "saverType"),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
@@ -566,8 +580,8 @@
         var about = support.children[3];
         about.children = about.children.filter(function (it, i) { return i !== 6; });    // IP Address: only in Network
         saver.label = APL.t("Screen Savers");
-        visual(saver.children[4], "aerialThemes");
-        visual(saver.children[4].children[4], "aerialPlaces");
+        visual(saver.children[5], "aerialThemes");   // after Start After, Showing, Type, Move the Clock, Clock
+        visual(saver.children[5].children[4], "aerialPlaces");
         var samsungRow = generalOld.children[7];
         var samsungShortcut = { type: "samsung", label: samsungRow.label, desc: samsungRow.desc };
         return menu(APL.t("Settings"), "display", [
