@@ -182,9 +182,14 @@
         });
     }
 
+    /* Chevron rule (1.99.48, from the TV test): › means OK opens another screen
+       (submenu, list, panel or picker); no › means OK acts on this row itself;
+       ◀ ▶ adjusts a value on the row (slider, choice, toggle); ✓ is the chosen
+       option; ↗ leaves the launcher. Rows that open a panel say so with
+       item.opens (settings-tree.js), so they carry the chevron too. */
     function accessory(item) {
         if (needsVetro(item)) return "";
-        if (item.type === "menu" || item.type === "choice" || item.type === "tvmode" || (item.type === "native" && item.options && item.options.length > 2)) return APL.icon("chevron", 26, 2.4);
+        if (item.opens || item.type === "menu" || item.type === "choice" || item.type === "tvmode" || (item.type === "native" && item.options && item.options.length > 2)) return APL.icon("chevron", 26, 2.4);
         if (item.type === "nativeoption" && item.selected) return APL.icon("check", 28, 2.6);
         if (item.type === "samsung") return APL.icon("external", 24, 2);
         if ((item.type === "option" || item.type === "tvoption") && item.selected) return APL.icon("check", 28, 2.6);
@@ -223,13 +228,13 @@
         }
     }
 
-    function makeRow(item) {
+    function makeRow(item, noChevron) {
         var row = el("div", "srow" + (item.type === "info" ? " srow--info" : ""));
         row._item = item;
         row.appendChild(el("span", "srow__label", ""));
         row.firstChild.textContent = item.label;
         row.appendChild(el("span", "srow__value"));
-        row.appendChild(el("span", "srow__acc", accessory(item)));
+        row.appendChild(el("span", "srow__acc", noChevron ? "" : accessory(item)));
         fillValue(row);
         return row;
     }
@@ -439,7 +444,13 @@
                 // A value row that can be changed on some platforms (Android: the API keys, typed on the TV)
                 if (item.run) item.run(function () { refreshRow(row); });
                 break;
-            default: break;
+            case "volume":
+            case "tv":
+                APL.toast(APL.t("Use ◀ ▶ to adjust."));
+                break;
+            default:
+                if (item.type === "native" && !item.options) APL.toast(APL.t("Use ◀ ▶ to adjust."));
+                break;
         }
     }
 
@@ -457,6 +468,22 @@
             sys.tvAdjust(item.id, code === APL.KEY.RIGHT ? 1 : -1, function (nv) {
                 setValue(row.querySelector(".srow__value"), tvHtml(item, nv));
             }).catch(function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+            return true;
+        }
+        /* ◀ ▶ on a choice/toggle cycles it here, as in the Widgets menu:
+           OK still opens the list (choice) or flips it (toggle). */
+        if (row && (code === APL.KEY.LEFT || code === APL.KEY.RIGHT) &&
+            (row._item.type === "choice" || row._item.type === "toggle")) {
+            var it = row._item, dir = code === APL.KEY.RIGHT ? 1 : -1;
+            if (it.type === "toggle") sys.setPref(it.key, dir > 0);
+            else if (it.options && it.options.length) {
+                var at = 0, v = sys.pref(it.key);
+                it.options.forEach(function (o, k) { if (o[0] === v) at = k; });
+                var next = it.options[(at + dir + it.options.length) % it.options.length];
+                sys.setPref(it.key, next[0]);
+                if (it.apply) it.apply(next[0]);
+            }
+            refreshRow(row); describe(row);
             return true;
         }
         if (!row || row._item.type !== "volume") return false;
@@ -486,7 +513,10 @@
     var WM_TABS = ["Layout", "Font", "Color", "Options"];
     var WM_DOTS = { auto: "linear-gradient(135deg, #ffffff 50%, #23262e 50%)", light: "#ffffff", dark: "#23262e",
                     cyan: "#7cf5ea", green: "#8df58a", yellow: "#ffe46b", orange: "#ffb15c", pink: "#ff8fc2", violet: "#c4a1ff" };
-    var WM_OPTION_KEYS = ["Size", "Align", "VPos", "Opacity", "Date", "Weather", "WxPos", "Forecast", "Card"];
+    /* Position/disposition lives in Layout (the Position tile), not mixed into
+       Options (TV test 1.99.41): same items, same preference keys. */
+    var WM_OPTION_KEYS = ["Opacity", "Date", "Weather", "Forecast", "Card"];
+    var WM_POS_KEYS = ["Size", "Align", "VPos", "WxPos"];
 
     function wmBuild() {
         wmRoot = el("section", "wmenu");
@@ -499,7 +529,7 @@
         panel.appendChild(wmTabs); panel.appendChild(wmHint); panel.appendChild(wmBody);
         wmRoot.appendChild(wmTitle); wmRoot.appendChild(wmPreview); wmRoot.appendChild(panel);
         document.body.appendChild(wmRoot);
-        wmNav = new APL.Nav({ onFocus: wmFocus, onSelect: wmSelect, onBack: wmClose, onKey: wmKey });
+        wmNav = new APL.Nav({ onFocus: wmFocus, onSelect: wmSelect, onBack: wmBack, onKey: wmKey });
     }
 
     function wmItem(suffix) {
@@ -511,7 +541,9 @@
         if (!wm || !wm.preview) return;
         wm.preview.over = over || null;
         wm.preview.apply();
-        wmPreview.classList.toggle("is-off", wm.pre === "bigClock" && !sys.pref("bigClock"));
+        /* Choosing a colour shows the clock at full strength even when Widgets
+           are off, or the dark tone reads as an empty white card. */
+        wmPreview.classList.toggle("is-off", wm.pre === "bigClock" && !sys.pref("bigClock") && wm.tab !== 2);
     }
     /* A mini clock in a tile: the real clock, with the date, the weather and the card off and a
        light tone, so every tile reads the same way; scaled to fit its tile after it is drawn. */
@@ -548,7 +580,19 @@
         wm.minis = [];
         wm.optRows = [];
         var tiles = [], i, item, opts, cur;
-        if (wm.tab === 0 || wm.tab === 1) {
+        if (wm.tab === 0 && wm.posMode) {
+            /* Layout > Position: size and where the widgets/weather sit. */
+            var pwrap = el("div", "wmenu__opts"), plist = el("div", "wmenu__optslist");
+            wm.optsY = 0; wm.optsList = plist;
+            (wm.node.children || []).forEach(function (it) {
+                if (!it.key || it.key.indexOf(wm.pre) !== 0) return;
+                if (WM_POS_KEYS.indexOf(it.key.slice(wm.pre.length)) === -1) return;
+                var prow = makeRow(it, true);
+                prow._kind = "option";
+                plist.appendChild(prow); tiles.push(prow); wm.optRows.push(prow);
+            });
+            pwrap.appendChild(plist); wmBody.appendChild(pwrap);
+        } else if (wm.tab === 0 || wm.tab === 1) {
             item = wmItem(wm.tab === 0 ? "Theme" : "Font");
             opts = (item && item.options) || [];
             cur = sys.pref(wm.pre + (wm.tab === 0 ? "Theme" : "Font"));
@@ -573,6 +617,16 @@
                 }
                 wmMini(mini, over);
             });
+            if (wm.tab === 0) {
+                /* 12th tile: position/disposition, inside Layout as asked on the TV. */
+                var ptile = wmTile("position", "position", APL.t("Position"), false);
+                var pmini = el("div", "wmenu__mini wmenu__mini--icon");
+                pmini.innerHTML = APL.icon("arrows", 64, 1.6);
+                ptile.appendChild(pmini);
+                wmLabel(ptile, APL.t("Position"));
+                ptile._over = null;
+                grid.appendChild(ptile); tiles.push(ptile);
+            }
         } else if (wm.tab === 2) {
             item = wmItem("Tone");
             opts = (item && item.options) || [];
@@ -584,7 +638,13 @@
                 dot.style.background = WM_DOTS[o[0]] || "#ffffff";
                 tile.appendChild(dot);
                 wmLabel(tile, o[1]);
+                /* Normalised preview, like the mini clocks: centred, medium, full
+                   opacity, no card — the tone is what is being judged, and a small
+                   faint clock on the light card read as an empty white box. */
                 tile._over = {}; tile._over[wm.pre + "Tone"] = o[0];
+                tile._over[wm.pre + "Align"] = "center"; tile._over[wm.pre + "VPos"] = "standard";
+                tile._over[wm.pre + "WxPos"] = "below"; tile._over[wm.pre + "Size"] = "medium";
+                tile._over[wm.pre + "Opacity"] = 100; tile._over[wm.pre + "Card"] = "off";
                 cgrid.appendChild(tile);
                 tiles.push(tile);
             });
@@ -596,7 +656,7 @@
             (wm.node.children || []).forEach(function (it) {
                 var keep = it.key === "bigClock" || (it.key && WM_OPTION_KEYS.indexOf(it.key.slice(wm.pre.length)) !== -1 && it.key.indexOf(wm.pre) === 0);
                 if (!keep) return;
-                var row = makeRow(it);
+                var row = makeRow(it, true);   // ◀ ▶/OK cycle here: nothing opens, so no chevron
                 row._kind = "option";
                 list.appendChild(row);
                 tiles.push(row);
@@ -609,6 +669,7 @@
     }
 
     function wmShowTab(tab, focusMode) {
+        if (tab !== 0) wm.posMode = false;
         wm.tab = tab;
         wm.building = true;
         [].forEach.call(wmTabs.children, function (t, i) { t.classList.toggle("is-active", i === tab); });
@@ -630,8 +691,8 @@
     function wmHintText(txt) { wmHint.textContent = txt || ""; }
     function wmOptVisible(row) {
         var view = 348, top = row.offsetTop, h = row.offsetHeight;
-        if (top + wm.optsY < 8) wm.optsY = -top + 8;
-        else if (top + h + wm.optsY > view - 8) wm.optsY = view - 8 - top - h;
+        if (top + wm.optsY < 30) wm.optsY = -top + 30;
+        else if (top + h + wm.optsY > view - 36) wm.optsY = view - 36 - top - h;
         if (wm.optsList) wm.optsList.style.transform = "translateY(" + wm.optsY + "px)";
     }
 
@@ -650,7 +711,8 @@
             return;
         }
         wmPreviewShow(elm._over || null);
-        wmHintText(elm._label + " — " + APL.t("OK to apply."));
+        wmHintText(elm._kind === "position" ? APL.t("Size and where the widgets sit. OK to open.")
+                                            : elm._label + " — " + APL.t("OK to apply."));
     }
 
     function wmReselect(kind, id) {
@@ -693,6 +755,9 @@
             wmReselect("color", elm._id);
             wmPreviewShow(null);
             wmHintText(elm._label + " — " + APL.t("Applied."));
+        } else if (elm._kind === "position") {
+            wm.posMode = true;
+            wmShowTab(0, "first");
         } else if (elm._kind === "option") {
             wmChangeOption(elm, 0);
         }
@@ -716,7 +781,7 @@
 
     function openClockMenu(node) {
         if (!wmRoot) wmBuild();
-        wm = { pre: node.preview, node: node, tab: 0, preview: null, minis: [], content: [], optRows: [], optsY: 0, optsList: null, timer: null, building: false };
+        wm = { pre: node.preview, node: node, tab: 0, posMode: false, preview: null, minis: [], content: [], optRows: [], optsY: 0, optsList: null, timer: null, building: false };
         wmTitle.textContent = node.label;
         wmTabs.innerHTML = "";
         WM_TABS.forEach(function (label, i) {
@@ -735,6 +800,10 @@
         wmTick();
     }
 
+    function wmBack() {
+        if (wm && wm.posMode) { wm.posMode = false; wmShowTab(0, "selected"); return; }
+        wmClose();
+    }
     function wmClose() {
         if (!wm) return;
         global.clearTimeout(wm.timer);
@@ -836,7 +905,7 @@
                 var tile = gpTile(child.label, on && !isMenu);
                 tile._child = child;
                 gpArt(tile, child, child.token || child.id, child.label);
-                gpFinishTile(tile, child.label, isMenu ? APL.t("Choose") : on ? (child.type === "hide" ? APL.t("Visible") : APL.t("Show"))
+                gpFinishTile(tile, child.label, isMenu ? APL.t("Choose") + " ›" : on ? (child.type === "hide" ? APL.t("Visible") : APL.t("Show"))
                                                                                   : (child.type === "hide" ? APL.t("Hidden") : APL.t("Hide")));
                 grid.appendChild(tile); tiles.push(tile);
             });
@@ -863,8 +932,8 @@
     }
     function gpVisible(tile) {
         var view = gp.wrap ? gp.wrap.clientHeight : 348, top = tile.offsetTop, h = tile.offsetHeight;
-        if (top + gp.y < 8) gp.y = -top + 8;
-        else if (top + h + gp.y > view - 8) gp.y = view - 8 - top - h;
+        if (top + gp.y < 30) gp.y = -top + 30;
+        else if (top + h + gp.y > view - 36) gp.y = view - 36 - top - h;
         if (gp.grid) gp.grid.style.transform = "translateY(" + gp.y + "px)";
     }
     function gpFocus(i, tile) {

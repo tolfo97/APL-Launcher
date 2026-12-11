@@ -129,14 +129,14 @@
         } else if (node.label === t("General") && P.rooted && P.home && P.home.installed) {
             var at24 = 0;
             node.children.forEach(function (c, i) { if (c.type === "toggle" && c.key === "clock24") at24 = i + 1; });
-            node.children.splice(at24, 0, { type: "choice", label: t("Start on APL Launcher"), key: "lgHomeApl",
+            node.children.splice(at24, 0, { type: "choice", label: t("Start on Aurora"), key: "lgHomeApl",
                 options: [[true, t("On")], [false, t("Off")]],
-                desc: t("The Home button opens APL Launcher, and the TV starts on it. Off: LG's own Home, right away and at each start. The screen goes black a few seconds when it changes."),
+                desc: t("The Home button opens Aurora, and the TV starts on it. Off: LG's own Home, right away and at each start. The screen goes black a few seconds when it changes."),
                 apply: function (v) { P.setHome(v); } });
         } else if (node.label === t("Appearance")) {
             node.children.push({ type: "choice", label: t("Interface Resolution"), key: "webosRes",
                 options: [["1920x1080", t("1080p (Smooth)")], ["3840x2160", t("4K (Sharp)")]],
-                desc: t("4K: sharper text and glass, less smooth (the TV spends about 10 ms of each frame on the picture alone). The launcher rebuilds itself in the other one and opens again by itself, in about half a minute. Needs a rooted TV; otherwise run APL Launcher Setup again with Interface in 4K on or off."),
+                desc: t("4K: sharper text and glass, less smooth (the TV spends about 10 ms of each frame on the picture alone). The launcher rebuilds itself in the other one and opens again by itself, in about half a minute. Needs a rooted TV; otherwise run the launcher Setup again with Interface in 4K on or off."),
                 apply: function (v) { P.setResolution(v); } });
         } else if (node.label === t("About This Screen") && P.rooted) {
             node.children.push({ type: "info", label: t("Root Access"), get: function () { return t("On (Homebrew Channel)"); },

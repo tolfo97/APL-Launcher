@@ -1617,10 +1617,9 @@
         url.textContent = SUPPORT_PAGE.replace(/^https?:\/\//, "");
         qr.appendChild(url);
         var own = APL.sys.original;             // under another name (a fork), the support goes to the author of the original
-        APL.alert({ title: own ? APL.t("Support APL Launcher") : APL.t("Support the Original Author"),
+        APL.alert({ title: APL.t("Support the Original Author"),
                     message: !fromStart ? APL.t("Scan the code with your phone's camera. Thank you!")
-                           : own ? APL.t("APL Launcher is free and made by one person. If you like it and want it to keep going, you can buy me a coffee on Ko-fi: scan the code with your phone's camera. Thank you!")
-                                 : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it and want it to keep going, you can buy him a coffee on Ko-fi: scan the code with your phone's camera. Thank you!", { name: APL.sys.name }),
+                           : APL.t("Aurora is a fan-made version: Gustavo modified the original launcher to his taste. The master behind the original project is Knikt, who made it free. If you like it, please support him on Ko-fi: scan the code with your phone's camera. Thank you!"),
                     node: qr,
                     buttons: fromStart ? [{ label: APL.t("Close") },
                                           { label: APL.t("Don't Show at Start-Up"), run: function () { APL.sys.setPref("supportReminder", false); toast(APL.t("Settings › System brings it back")); } }]

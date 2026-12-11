@@ -606,7 +606,7 @@
     var TOKEN_KEY = "apl.remoteToken";
     function wsRemoteKey(key) {
         return new Promise(function (resolve, reject) {
-            var name = global.btoa("APL Launcher");
+            var name = global.btoa("Aurora");
             var token = "";
             try { token = global.localStorage.getItem(TOKEN_KEY) || ""; } catch (e) {}
             var urls = [
@@ -1115,9 +1115,20 @@
         // written, so OK only showed "…" on every screen (an S90F). The timeout covers the read back too.
         if (d.home) return withTimeout(homeAppSet(value).then(function (r) { return homeAppCheck(value, r); }), 20000);
         var write = d.vconf ? "vconftool set -f -t int " + d.vconf + " " + value + " 2>&1" : AVOC + d.set.replace("V", value) + " 2>&1";
-        return tvExec(write).then(function () { return nativeGet(id); }).then(function (back) {
-            if (back !== value) throw new Error(APL.t("The screen refused this setting for now"));
-            return back;
+        /* Keep the write's own answer and give the screen a moment before reading
+           back (Game Mode waits 1 s): a D-Bus error used to be discarded, so a
+           refusal and our own bad command looked identical (Auto Volume, TV test). */
+        return tvExec(write).then(function (w) {
+            return new Promise(function (resolve) { setTimeout(resolve, id === "autoVolume" ? 700 : 120); })
+                .then(function () { return nativeGet(id); })
+                .then(function (back) {
+                    if (back === value) return back;
+                    var said = String((w && w.output) || "").replace(/\s+/g, " ").trim().slice(0, 90);
+                    if (id === "autoVolume") {
+                        throw new Error(APL.t("The screen kept Auto Volume on {kept}. On recent Samsung TVs this is on/off only in Expert Settings, and a soundbar or Bluetooth output can lock it. Change it in the Samsung settings if it stays.", { kept: back }) + (said ? " " + said : ""));
+                    }
+                    throw new Error(APL.t("The screen refused this setting for now") + (said ? " " + said : ""));
+                });
         });
     }
     function withTimeout(p, ms) {

@@ -249,12 +249,16 @@ html, body {
 /* The city picker (weather.js): a field for the screen's keyboard, then the cities found */
 .wpick { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 900; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
 .wpick.is-open { display: flex; }
-.wpick__box { width: 760px; padding: 44px 48px; border-radius: 36px; background: #1c1c1e; color: #fff; }
+.wpick__box { width: 760px; max-height: 920px; box-sizing: border-box; padding: 44px 48px; border-radius: 36px; background: #1c1c1e; color: #fff; }
 .wpick__title { margin: 0 0 24px; font-size: 38px; font-weight: 600; }
 .wpick__field { box-sizing: border-box; width: 100%; height: 76px; padding: 0 26px; border: 3px solid transparent; border-radius: 18px; background: #2c2c2e; color: #fff; font: inherit; font-size: 30px; outline: none; }
 .wpick__field.is-focused { border-color: #fff; }
 .wpick__note { margin: 18px 4px 14px; font-size: 22px; color: rgba(255,255,255,0.6); }
-.wpick__list { display: flex; flex-direction: column; gap: 10px; }
+/* Long lists (YouTube channels, API keys, diagnostics) scroll inside the box:
+   the focused row is kept in view by translateY (liveshelf.js/weather.js),
+   with side room so the focused row's scale is never cut. */
+.wpick__list { display: flex; flex-direction: column; gap: 10px; max-height: 640px; overflow: hidden;
+    padding: 14px 24px; margin: -14px -24px; transition: transform 260ms ease; }
 .wpick__row { display: flex; flex-direction: column; padding: 16px 24px; border-radius: 18px; background: #2c2c2e; transition: transform 160ms ease; }
 .wpick__row.is-focused { background: #fff; color: #000; transform: scale(1.03); }
 .wpick__name { font-size: 28px; font-weight: 600; }
@@ -457,7 +461,7 @@ html, body {
     font-size: 23px;
     opacity: 0;
     transition: opacity 200ms ease;
-    z-index: 50;
+    z-index: 44;   /* under alerts (950): a toast never sits over a dialog */
 }
 .toast.is-visible { opacity: 1; }
 
@@ -613,7 +617,7 @@ html, body {
     width: 800px;
     height: 880px;
     overflow: hidden;
-    padding: 20px 20px 0;
+    padding: 20px 30px 0; margin-left: -10px; width: 820px; box-sizing: border-box;
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
 }
@@ -679,7 +683,9 @@ html, body {
 .wmenu__preview { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); width: 820px; height: 372px;
     border-radius: var(--lg-radius-panel); overflow: hidden; background: var(--lg-sheen), linear-gradient(160deg, #3b5080 0%, #172544 100%);
     box-shadow: var(--lg-shadow), var(--lg-rim); }
-.wmenu__preview.is-light { background: linear-gradient(160deg, #f2f5fb 0%, #c3cfe5 100%); }
+.wmenu__preview.is-light { background: linear-gradient(160deg, #e8edf7 0%, #b9c7e2 100%); }
+/* Dark tone on the light preview card: solid dark ink, never washed out */
+.wmenu__preview.is-light .bigclock { color: #181a20; }
 .wmenu__preview.is-off { opacity: 0.35; }
 .wmenu__panel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 28px; width: 1220px; box-sizing: border-box;
     padding: 20px 30px 18px; border-radius: var(--lg-radius-panel); background: var(--lg-sheen), var(--lg-panel);
@@ -721,14 +727,20 @@ html, body {
 .theme-light .wmenu__tile--color { background: none; }
 .wmenu__tile--color.is-focused { background: none; box-shadow: none; transform: scale(1.08); }
 .wmenu__tile--color.is-selected { box-shadow: none; }
-.wmenu__dot { width: 92px; height: 92px; margin: 10px auto 0; border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.25); }
+.wmenu__dot { width: 92px; height: 92px; margin: 10px auto 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.25); }
 .wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(0,0,0,0.25); }
 .theme-light .wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 8px 20px rgba(0,0,0,0.20); }
-.wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px rgba(255,255,255,0.55), 0 8px 20px rgba(0,0,0,0.25); }
+/* One ring language for every colour: focus = solid ring, selected = ring +
+   outer halo. No lone white border on Dark, nothing translucent-only. */
+.wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 8px 20px rgba(0,0,0,0.20); }
 .wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(255,255,255,0.45), 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 0 0 8px rgba(29,29,31,0.35), 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__mini--icon { display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.85); }
+.theme-light .wmenu__mini--icon { color: rgba(29,29,31,0.8); }
 .wmenu__tile--color .wmenu__tlabel { bottom: 8px; }
 /* Options: the usual Settings rows in one column, scrolled like the Settings list; ◀ ▶ change the value */
-.wmenu__opts { height: 100%; overflow: hidden; padding: 6px 14px 0;
+.wmenu__opts { height: 100%; overflow: hidden; padding: 6px 32px 0; margin: 0 -18px;
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
 .wmenu__optslist { transition: transform 300ms var(--ease); }
@@ -1043,11 +1055,11 @@ html, body {
 .aplalert {
     position: fixed;
     top: 0; right: 0; bottom: 0; left: 0;
-    z-index: 45;
+    z-index: 950;   /* over every panel (wpick is 900): a confirmation is never under its list */
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.72);
+    background: rgba(0, 0, 0, 0.82);
     opacity: 0;
     pointer-events: none;
     transition: opacity 220ms ease;
@@ -1056,6 +1068,11 @@ html, body {
 .aplalert.is-open { opacity: 1; pointer-events: auto; }
 .aplalert__box {
     width: 760px;
+    box-sizing: border-box;
+    padding: 52px 56px 46px;
+    border-radius: var(--lg-radius-panel);
+    background: var(--lg-sheen), linear-gradient(160deg, rgba(52,66,102,0.97) 0%, rgba(18,28,56,0.97) 100%);
+    box-shadow: var(--lg-shadow), var(--lg-rim);
     text-align: center;
     transform: scale(0.94);
     transition: transform 320ms var(--spring, cubic-bezier(.2,.9,.25,1.15));
@@ -1064,7 +1081,7 @@ html, body {
 .aplalert__title { margin: 0 0 18px; font-size: 46px; font-weight: 700; color: #fff; }
 .aplalert__msg { margin: 0 0 46px; font-size: 30px; line-height: 1.35; color: rgba(255, 255, 255, 0.62); white-space: pre-line; }
 .aplalert__buttons { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-/* A QR code under the message (Settings › Support › Support APL Launcher): dark modules on white, sharp */
+/* A QR code under the message (Settings › System › Support the Original Author): dark modules on white, sharp */
 .aplalert__qr { display: flex; flex-direction: column; align-items: center; margin: -14px 0 40px; }
 .aplalert__qr canvas { width: 300px; height: 300px; padding: 22px; border-radius: 34px; background: #fff; image-rendering: pixelated; box-shadow: 0 24px 60px rgba(0,0,0,0.45); }
 .aplalert__qrurl { margin-top: 20px; font-size: 26px; font-weight: 600; color: rgba(255,255,255,0.8); }
@@ -1380,7 +1397,7 @@ html, body {
 .theme-light .appmenu__item.is-focused.is-destructive { color: #ff3b30; }
 /* Alerts: the text sat directly on the dim in the dark theme; in the light one it kept its white (invisible) */
 .theme-light .aplalert, .theme-light.perf .aplalert { background: rgba(232, 233, 240, 0.74); }
-.theme-light .aplalert__box { background: none; color: #1d1d1f; }
+.theme-light .aplalert__box { background: rgba(250,250,253,0.97); color: #1d1d1f; }
 .theme-light .aplalert__title { color: #1d1d1f; }
 .theme-light .aplalert__msg { color: #55555b; }
 .theme-light .aplalert__qrurl { color: #3a3a3f; }
@@ -1974,7 +1991,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     font-size: 34px; font-weight: 700; letter-spacing: -0.5px; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,0.55); }
 .gpick__panel { bottom: 24px; }
 .gpick__body { height: 420px; }
-.gpick__wrap { position: relative; height: 100%; overflow: hidden; padding: 6px 14px 0;
+.gpick__wrap { position: relative; height: 100%; overflow: hidden; padding: 6px 30px 0; margin: 0 -16px;
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
     mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
 .gpick__grid { height: auto; transition: transform 300ms var(--ease); }
@@ -2019,7 +2036,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
 .brasil__box { width: 980px; max-height: 920px; overflow: hidden; }
 .brasil__note { white-space: pre-line; }
-.brasil__listwrap { max-height: 620px; overflow: hidden; }
+.brasil__listwrap { max-height: 620px; overflow: hidden; padding: 14px 24px; margin: -14px -24px; }
 .brasil__list { transition: transform 220ms var(--ease); }
 .brasil__row { flex-direction: row; align-items: center; gap: 22px; }
 .brasil__thumb { width: 72px; height: 72px; object-fit: contain; flex: none; }

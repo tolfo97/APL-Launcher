@@ -189,6 +189,13 @@
         });
 
         nav = new APL.Nav({
+            onFocus: function (i, row) {
+                if (!list || !row || row === field) return;
+                var top = row.offsetTop - list.offsetTop, y = list._y || 0;
+                if (top + y < 14) y = -top + 14;
+                else if (top + row.offsetHeight + y > 612) y = 612 - top - row.offsetHeight;
+                list._y = y; list.style.transform = "translateY(" + y + "px)";
+            },
             onSelect: function (i) {
                 if (i === 0) { type(); return; }
                 choose(found[i - 1]);
@@ -233,7 +240,7 @@
             return { name: String(r.name), region: [r.admin1, r.country].filter(Boolean).join(", "),
                      cc: String(r.country_code || "").toUpperCase(), lat: r.latitude, lon: r.longitude };
         });
-        list.innerHTML = "";
+        list.innerHTML = ""; list._y = 0; list.style.transform = "";
         var tiles = [field];
         found.forEach(function (f) {
             var row = el("div", "wpick__row");

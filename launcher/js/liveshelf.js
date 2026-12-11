@@ -1250,6 +1250,17 @@
         return on.length ? APL.t("Active: {list}", { list: on.map(kName).join(", ") }) : APL.t("No key active.");
     }
     function kTyped(id) { return !!savedKeys()[id]; }
+    /* Long wpick lists scroll inside their box (TV test: My Channels was cut
+       off-screen and looked static): keep the focused row in view. */
+    function wpickScroll(list, row) {
+        if (!list || !row || row === list) return;
+        var view = 612, top = row.offsetTop - list.offsetTop, h = row.offsetHeight, y = list._y || 0;
+        if (top + y < 14) y = -top + 14;
+        else if (top + h + y > view) y = view - top - h;
+        list._y = y;
+        list.style.transform = "translateY(" + y + "px)";
+    }
+    function wpickReset(list) { if (list) { list._y = 0; list.style.transform = ""; } }
     function kRow(label, sub) {
         var row = kEl("div", "wpick__row");
         row.appendChild(kEl("span", "wpick__name", label));
@@ -1287,6 +1298,7 @@
             else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); kField.blur(); kNav.focus(0); }
         });
         kNav = new APL.Nav({
+            onFocus: function (i, row) { if (kView === "list") wpickScroll(kListView, row); },
             onSelect: function (i) { if (kView === "list") kPickList(i); else kPickEdit(i); },
             onBack: function () { if (kView === "edit") kShowList(); else kClose(); }
         });
@@ -1297,7 +1309,7 @@
         kTitle.textContent = APL.t("API Keys");
         kEditView.style.display = "none";
         kListView.style.display = "";
-        kListView.innerHTML = "";
+        kListView.innerHTML = ""; wpickReset(kListView);
         kListRows = PROVIDERS.map(function (p) {
             var row = kRow(p.name, (KEYS[p.id] ? (kTyped(p.id) ? APL.t("Key active") : APL.t("Installer key")) : APL.t("No key")) + " · " + APL.t(p.use));
             kListView.appendChild(row);
@@ -1442,13 +1454,15 @@
         kRoot.classList.remove("is-open");
         APL.popNav(kNav);
     }
-    function openKeys() {
+    function openKeys(id) {
         if (kOpen) return;
         if (!kRoot) kBuild();
         kOpen = true;
         kRoot.classList.add("is-open");
         APL.pushNav(kNav);
-        kShowList();
+        var p = null;
+        if (id) PROVIDERS.forEach(function (x) { if (x.id === id) p = x; });
+        if (p) kShowEdit(p); else kShowList();
     }
     /* ---------- Smart Hub diagnostics (Settings > Appearance > Top Shelf > Online Services) ----------
        What each app publishes for Samsung's home: title, subtitle, section, picture and link, so a card that
@@ -1460,7 +1474,7 @@
     }
     function dRow(label, sub) { var r = kRow(label, sub); dList.appendChild(r); return r; }
     function dShowList() {
-        dView = "list"; dTitle.textContent = APL.t("Smart Hub Diagnostics"); dList.innerHTML = "";
+        dView = "list"; dTitle.textContent = APL.t("Smart Hub Diagnostics"); dList.innerHTML = ""; wpickReset(dList);
         var rows = [];
         hubApps().then(function (r) {
             dPkgs = r;
@@ -1470,7 +1484,7 @@
         }, function () { dNav.setTiles([dRow(APL.t("Back"))]); dNav.focus(0); });
     }
     function dShowApp(pkg) {
-        dView = "app"; dTitle.textContent = pkg; dList.innerHTML = "";
+        dView = "app"; dTitle.textContent = pkg; dList.innerHTML = ""; wpickReset(dList);
         hubTiles(pkg, 3).then(function (r) {
             var rows = [];
             r.forEach(function (x) {
@@ -1490,6 +1504,7 @@
             dTitle = kEl("h2", "wpick__title", ""); dList = kEl("div", "wpick__list");
             dBox.appendChild(dTitle); dBox.appendChild(dList); dRoot.appendChild(dBox); document.body.appendChild(dRoot);
             dNav = new APL.Nav({
+                onFocus: function (i, row) { wpickScroll(dList, row); },
                 onSelect: function (i) { if (dView === "list") { if (dPkgs[i]) dShowApp(dPkgs[i].pkg); else dClose(); } else if (i >= dList.children.length - 1) dShowList(); },
                 onBack: function () { if (dView === "app") dShowList(); else dClose(); }
             });
@@ -1500,16 +1515,16 @@
        The @handles whose newest videos TizenTube's Top Shelf shows: add one, OK on one removes it. */
     var cRoot = null, cTitle, cList, cField, cNav = null, cOpen = false, cRows = [];
     function cHandles() { return (APL.sys.pref("ytChannels") || []).slice(); }
-    function cShow() {
+    function cShow(at) {
         cField.blur(); cField.style.display = "none"; cList.style.display = "";
-        cTitle.textContent = APL.t("YouTube Channels");
-        cList.innerHTML = ""; cRows = [];
+        cTitle.textContent = APL.t("YouTube Channels") + " · " + cHandles().length;
+        cList.innerHTML = ""; wpickReset(cList); cRows = [];
         var add = kRow(APL.t("Add a Channel"), APL.t("Type its @handle, as on its YouTube page."));
         cList.appendChild(add); cRows.push(add);
         cHandles().forEach(function (h) {
-            var r = kRow("@" + h, APL.t("OK removes it")); r._h = h; cList.appendChild(r); cRows.push(r);
+            var r = kRow("@" + h, APL.t("OK to remove")); r._h = h; cList.appendChild(r); cRows.push(r);
         });
-        cNav.setTiles(cRows); cNav.focus(0);
+        cNav.setTiles(cRows); cNav.focus(Math.min(at || 0, cRows.length - 1));
     }
     function cAdd() {
         cList.style.display = "none"; cField.style.display = ""; cField.value = "";
@@ -1538,9 +1553,18 @@
                 else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); cShow(); }
             });
             cNav = new APL.Nav({
+                onFocus: function (i, row) { wpickScroll(cList, row); },
                 onSelect: function (i) {
                     if (i === 0) cAdd();
-                    else if (cRows[i] && cRows[i]._h) { var h = cRows[i]._h; APL.sys.setPref("ytChannels", cHandles().filter(function (x) { return x !== h; })); cDrop(); cShow(); cNav.focus(Math.min(i, cRows.length - 1)); }
+                    else if (cRows[i] && cRows[i]._h) {
+                        var h = cRows[i]._h;
+                        APL.alert({ title: "@" + h, message: APL.t("Remove this channel from My Channels?"), focus: 0,
+                            buttons: [{ label: APL.t("Cancel") },
+                                      { label: APL.t("Remove"), destructive: true, run: function () {
+                                          APL.sys.setPref("ytChannels", cHandles().filter(function (x) { return x !== h; }));
+                                          cDrop(); cShow(i);
+                                      } }] });
+                    }
                 },
                 onBack: cClose
             });
