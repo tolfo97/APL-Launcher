@@ -1264,7 +1264,8 @@
             : (item.type ? APL.live.metaOf(item) : (item.sub || ""));
         shelfInfo._want = item.title || "";
         shelfProviders(item);
-        /* A short description under the title, in full screen only (#56): TMDB's overview of the film or series */
+        /* A short description under the title (#56; on the Top Shelf too since 1.99.44):
+           the overview the shelf data already carries, no request of its own */
         if (dom.shelfDesc) {
             dom.shelfDesc.textContent = item.overview || "";
             dom.shelfInfo.classList.toggle("has-desc", !!item.overview);
