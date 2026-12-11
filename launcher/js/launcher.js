@@ -180,6 +180,7 @@
            kilobytes from TMDB: it fades in when it is there instead of popping
            in half drawn. */
         im.onload = function () { im.classList.add("is-in"); };
+        im.onerror = function () { if (t.contains(im)) titleWords(text); };
         im.src = logo;
         t.appendChild(im);
         if (im.complete && im.naturalWidth) im.classList.add("is-in");
@@ -213,6 +214,8 @@
         APL.live.logoOf(title, year).then(function (url) {
             url = url || "";
             logoCache[key] = url;
+            var logoKeys = Object.keys(logoCache);
+            while (logoKeys.length > 64) { var oldLogo = logoKeys.shift(); if (oldLogo !== key) delete logoCache[oldLogo]; }
             /* Another title went up while this answer was coming: leave it alone. */
             if (logoWanted !== key) return;
             if (url) titleShow(title, url); else titleWords(title);
@@ -328,6 +331,8 @@
        picture looks frosted through the glass. A static image, drawn once when the picture changes.
        Not the small copy of live content: enlarged 6 times without a blur, it showed as big pixels in
        the dock (seen on the M8); the dock is then clear glass over the picture. */
+    /* A URL inside url("...") or url('...'): a quote in it ends the string, so " and ' become %22 / %27. */
+    function escUrl(u) { return String(u || "").replace(/"/g, "%22").replace(/'/g, "%27"); }
     var frostSrc, frostToken = 0;
     function frost(src) {
         /* LG: the dock's pane is always on and opaque, so this picture under it was never seen, and each
@@ -409,7 +414,11 @@
         pic.src = quick;
         layer.appendChild(pic);
         var called = false;
-        function done() { if (called) return; called = true; if (pic.naturalWidth) seenPics[quick] = true; if (then) then(pic); }
+        function done() { if (called) return; called = true;
+            if (pic.naturalWidth) { seenPics[quick] = true;
+                var seenKeys = Object.keys(seenPics);
+                while (seenKeys.length > 64) { var oldSeen = seenKeys.shift(); if (oldSeen !== quick) delete seenPics[oldSeen]; } }
+            if (then) then(pic); }
         /* A bitmap that has already been decoded once (preloaded for the title
            that comes next, or painted a moment ago) is on screen at once: asking
            for its decode again was a frame of the old picture. One frame later, so
@@ -562,6 +571,8 @@
             var src = queue.shift();
             if (!src) return;
             warmed[src] = true;
+            var warmedKeys = Object.keys(warmed);
+            while (warmedKeys.length > 32) { var oldWarmed = warmedKeys.shift(); if (oldWarmed !== src) delete warmed[oldWarmed]; }
             APL.glass.prefetch(src);
             global.setTimeout(next, 70);
         })();
@@ -797,12 +808,12 @@
         var chosen = iconOf(app);
         if (chosen) {
             // Change Icon (hold OK): the picture chosen for this app
-            card.style.background = "#111 center / cover no-repeat url('" + asset(chosen) + "')";
+            card.style.background = "#111 center / cover no-repeat url('" + escUrl(asset(chosen)) + "')";
         } else if (app.tileHtml) {
             card.innerHTML = app.tileHtml;
         } else if (app.tile) {
             // inline style: a url() inside a CSS variable would be resolved from css/
-            card.style.background = "#111 center / cover no-repeat url('" + app.tile + "')";
+            card.style.background = "#111 center / cover no-repeat url('" + escUrl(app.tile) + "')";
         } else if (app.icon) {
             // No logo in the catalog: the app's real, sharp icon, until
             // genart.js makes its tile.
@@ -991,8 +1002,10 @@
         }
         if (warmItems._items === items) return;                 // this shelf is already being warmed
         warmItems._items = items;
-        var i = 0;
+        warmItems._gen = (warmItems._gen || 0) + 1;
+        var gen = warmItems._gen, i = 0;
         function next() {
+            if (gen !== warmItems._gen) return;                 // another shelf started since: stop this chain
             while (i < items.length) {
                 var it = items[i++];
                 if (!it || !it.bg || it.ok || it.bad || it._warm) continue;
@@ -1122,7 +1135,7 @@
         if (!layer.querySelector(".bg__blur")) {
             var back = document.createElement("div");
             back.className = "bg__blur";
-            back.style.backgroundImage = 'url("' + url + '")';
+            back.style.backgroundImage = 'url("' + escUrl(url) + '")';
             layer.insertBefore(back, layer.firstChild);
         }
         pic.className = "bg__fit";
@@ -1324,7 +1337,7 @@
                 warmNext(items, n + 1);
                 warmItems(items, app);
                 liveRotate = setInterval(function () {
-                    if (mode === "grid" || mode === "full") return;  // paused under the grid and in full screen
+                    if (mode === "grid" || mode === "full") { stopLive(); return; }  // stopped under the grid and in full screen
                     if (document.hidden) return;                     // and behind an app: nobody sees it
                     if (apps[nav.index] !== app) { stopLive(); return; }
                     n = (n + 1) % items.length;
@@ -1338,6 +1351,7 @@
 
     var bgTimer = null, lastFocus = 0;
     function onFocus(i, el) {
+        if (!apps[i] || !el) return;
         lastFocus = i;
         rotN = 0;
         var app = apps[i], inDock = el.dataset.row === "0", fromGrid = mode === "grid";
@@ -1392,6 +1406,7 @@
     }
 
     function launch(i) {
+        if (!apps[i] || !tiles[i]) return;
         var el = tiles[i];
         el.classList.add("is-pressed");
         setTimeout(function () { el.classList.remove("is-pressed"); }, 160);
@@ -1472,7 +1487,7 @@
     APL.freeMemory = function () {
         return APL.sys.runningApps().then(function (ids) {
             var known = allApps.filter(function (a) { return !a.virtual; }).map(function (a) { return a.id; }).concat(VIDEO_APPS);   // not Samsung's YouTube: it comes back by itself within 25 s
-            var open = ids.filter(function (id) { return known.indexOf(id) !== -1 && !KEEP_OPEN.test(id); });
+            var open = ids.filter(function (id) { return /^[A-Za-z0-9._-]+$/.test(id) && known.indexOf(id) !== -1 && !KEEP_OPEN.test(id); });
             if (!open.length) { toast(APL.t("No apps to close"), true); return; }
             return memoryLeft().then(function (before) {
                 var cmd = open.map(function (id) { return "app_launcher -k " + id + " >/dev/null 2>&1"; }).join("; ") + "; sleep 1";
@@ -1514,7 +1529,7 @@
         bootCleaned = true;
         var frame = /LS03/i.test(APL.sys.product().model || "");      // The Frame: Art Mode needs art-app
         var ids = BOOT_CLOSE.filter(function (id) { return !(frame && id === "org.tizen.art-app"); })
-                            .concat(Object.keys(APL.sys.pref("servicesCut") || {}));
+                            .concat(Object.keys(APL.sys.pref("servicesCut") || {}).filter(function (id) { return /^[A-Za-z0-9._-]+$/.test(id); }));
         whenVetro("[ -f /tmp/apl-cleaned ] || { touch /tmp/apl-cleaned; (" + ids.map(function (id) {
             return "app_launcher -k " + id;
         }).join("; ") + ") >/dev/null 2>&1 & }; true", 0, function (ok) {
@@ -2083,6 +2098,9 @@
             setTimeout(function () {
                 APL.isInstalled(app.id).then(function (still) {
                     if (!still) { dropApp(app.id); toast(APL.t("“{name}” was deleted", { name: app.name })); return; }
+                    if (++tries < 8) { check(); return; }
+                    toast(APL.t("Couldn't delete “{name}” (system app, or Vetro stopped). You can hide it.", { name: app.name }));
+                }, function () {
                     if (++tries < 8) { check(); return; }
                     toast(APL.t("Couldn't delete “{name}” (system app, or Vetro stopped). You can hide it.", { name: app.name }));
                 });

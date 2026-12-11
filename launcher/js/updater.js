@@ -145,11 +145,12 @@
 
     /* Restarts only on the Home Screen, with nothing open, after a few seconds. */
     function restartWhenIdle() {
+        var tries = 0;
         setTimeout(function wait() {
             var open = (APL.settings && APL.settings.isOpen()) || (APL.controlCenter && APL.controlCenter.isOpen()) ||
                        (APL.contextMenu && APL.contextMenu.isOpen()) || (APL.sources && APL.sources.isOpen()) || (APL.search && APL.search.isOpen()) || (APL.screensaver && APL.screensaver.isActive()) ||
                        document.hidden;
-            if (open) { setTimeout(wait, 20000); return; }
+            if (open) { if (++tries >= 30) return; setTimeout(wait, 20000); return; }   // ~10 minutes, then give up quietly
             global.location.reload();
         }, 4000);
     }
@@ -163,6 +164,7 @@
     function channel() { return U.CHANNEL || "stable"; }
     function hasChannels() { return !!U.CHANNELS && !!U.CHANNELS.test && !APL.ccOverlay && !(APL.platform && !APL.platform.updates); }
     function setChannel(c) {
+        if (busy) return;   // a check in progress would save the old channel's bundle afterwards
         if (!hasChannels() || !U.CHANNELS.hasOwnProperty(c) || c === channel()) return;
         try {
             global.localStorage.setItem("apl.channel", c);

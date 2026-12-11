@@ -224,7 +224,7 @@
             // Apple's real Settings icon (fallback: the drawn version)
             var src = global.APL_ASSET ? global.APL_ASSET("images/settings-icon.png") : "images/settings-icon.png";
             cardEl.innerHTML = '<img class="settings__appicon" alt="" src="' + src + '">';
-            cardEl.firstChild.onerror = function () { cardEl.innerHTML = APL.settingsArt(430); };
+            if (cardEl.firstChild) cardEl.firstChild.onerror = function () { cardEl.innerHTML = APL.settingsArt(430); };
         } else {
             cardEl.innerHTML = APL.icon(node.icon || "gear", 250, 1.3);
         }

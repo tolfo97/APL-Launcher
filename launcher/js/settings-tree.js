@@ -42,7 +42,7 @@
     function flag(label, token, desc) { return { type: "flag", label: label, token: token, desc: desc }; }
     function aerialPlaces() {
         var seen = {};
-        (global.APL_AERIALS || []).forEach(function (a) { seen[a[0]] = true; });
+        (global.APL_AERIALS || []).forEach(function (a) { if (a && a[0]) seen[a[0]] = true; });
         return Object.keys(seen).map(function (p) { return flag(APL.t(p), p); })
             .sort(function (a, b) { return a.label.localeCompare(b.label, APL.locale); });
     }
@@ -206,7 +206,7 @@
                 /* The weather in the clock pill (weather.js), for a city typed with the screen's keyboard */
                 menu(APL.t("Weather"), "sun", [
                     toggle(APL.t("Show the Weather"), "weather", APL.t("The temperature and the sky next to the clock, from Open-Meteo (no key, no account).")),
-                    info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }),   // the city and its country: the region did not fit (M8)
+                    info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (typeof p.region === "string" && p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }),   // the city and its country: the region did not fit (M8)
                     action(APL.t("Choose the City"), function () { if (APL.weather) APL.weather.pickCity(); },
                         APL.t("Type the city with the screen's keyboard, then pick it in the list."), "search")
                 ], APL.t("The weather next to the clock."))
@@ -381,7 +381,7 @@
             menu(APL.t("General & Privacy"), "sliders", [
                 choice(APL.t("Language"), "language", [["auto", APL.t("Automatic")], ["en", "English"], ["fr", "Français"], ["ms", "Bahasa Melayu"], ["pl", "Polski"], ["tr", "Türkçe"], ["pt", "Português (Brasil)"]],
                     APL.t("Automatic follows the screen's language. The launcher restarts to apply it."),
-                    function (v) { if (v !== language) setTimeout(function () { global.location.reload(); }, 400); }),
+                    function (v) { if (v !== language) setTimeout(function () { if (APL.settings && APL.settings.isOpen && !APL.settings.isOpen()) return; global.location.reload(); }, 400); }),
                 toggle(APL.t("24-Hour Time"), "clock24", APL.t("Time format on the Home Screen and in Control Center.")),
                 n("homeApp", APL.t("Start on APL Launcher"), APL.t("The screen opens APL Launcher at power-on, about a second after the picture, instead of the TV input. Off: the screen starts as before."), ON_OFF),
                 vetro(toggle(APL.t("Close Apps at Start-Up"), "bootCleanup", APL.t("Once per full power-on, closes what the system opens on its own: Netflix, TV Plus, Disney+, Samsung Internet, Art Mode, the pieces of the Samsung home screen and the blocked services. Frees about 350 MB."))),

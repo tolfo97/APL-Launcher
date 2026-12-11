@@ -19,7 +19,7 @@
     /* The screen's keyboard: Done and Cancel (Tizen IME), besides OK/Enter and Back/Esc. */
     var IME_DONE = 65376, IME_CANCEL = 65385, BACK = 10009, ESC = 27;
     var root, fieldEl, resultsEl, emptyEl, titlesEl, titlesHead, nav;
-    var isOpen = false, found = [], titleTimer = null, titleSeq = 0, appTiles = [], titleTiles = [], openTimer = null;
+    var isOpen = false, found = [], titleTimer = null, appTimer = null, titleSeq = 0, appTiles = [], titleTiles = [], openTimer = null;
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -74,7 +74,7 @@
         root.appendChild(titlesHead); root.appendChild(titlesEl);
         document.body.appendChild(root);
 
-        fieldEl.addEventListener("input", refresh);
+        fieldEl.addEventListener("input", function () { clearTimeout(appTimer); appTimer = setTimeout(refresh, 120); });
         fieldEl.addEventListener("keydown", function (e) {
             var c = e.keyCode;
             if (c === K.ENTER || c === IME_DONE || (c === K.DOWN && found.length)) { e.preventDefault(); e.stopPropagation(); done(); }
@@ -153,7 +153,7 @@
             titlesEl.innerHTML = "";
             titleTiles = list.slice(0, 6).map(function (t) {
                 var c = el("div", "search__title");
-                c.style.backgroundImage = 'url("' + t.image + '")';
+                c.style.backgroundImage = /^https?:\/\//.test(String(t.image || "")) ? 'url("' + String(t.image).replace(/"/g, "%22") + '")' : "none";
                 if (t.poster) c.classList.add("is-poster");
                 var cap = el("div", "search__titlecap");
                 cap.appendChild(el("span", "search__titlename", t.title));
@@ -177,7 +177,14 @@
         APL.toast(APL.t("Looking for where to watch…"));
         APL.live.watch(t).then(function (names) {
             var apps = candidates(), hit = null;
+            /* Exact first ("Star" must not beat "Starz" to the app called Star), substring only when
+               no service matches exactly ("HBO Max" still finds the app called "Max"). */
             names.some(function (n) {
+                var f = flat(n);
+                if (f.length < 3) return false;
+                return apps.some(function (a) { if (flat(a.name) === f) { hit = a; return true; } return false; });
+            });
+            if (!hit) names.some(function (n) {
                 var f = flat(n);
                 if (f.length < 3) return false;
                 return apps.some(function (a) { var g = flat(a.name); if (g.length >= 3 && (g.indexOf(f) !== -1 || f.indexOf(g) !== -1)) { hit = a; return true; } return false; });
