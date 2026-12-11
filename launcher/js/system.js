@@ -41,7 +41,7 @@
         sleepTimer: 0,              // minutes, 0 = off
         sleepAt: 0,                 // timestamp of the scheduled sleep
         screensaverDelay: 5,        // minutes, 0 = never
-        screensaverStyle: "aerial", // "aerial" (Apple videos) | "art" (app artwork) | "dark"
+        screensaverStyle: "aerial", // "aerial" (Apple videos) | "shuffle" | "photos" | "art" (app artwork) | "clock" | "dark"
         screensaverClockMove: 0,    // minutes between two corners of the screen saver's clock, 0 = it stays put
         uiSounds: true,             // small navigation clicks, like on Apple TV
         hiddenApps: [],
@@ -106,6 +106,11 @@
         footballTeamName: "",
         anilistOn: false,           // AniList trending on Home (opt-in: public API, no key; token adds Watching)
         newsOn: false,              // g1/ge headlines on Home (opt-in: public RSS, no key)
+        saverShuffleAerial: true,   // Shuffle screen saver (1.99.46): which sources mix
+        saverShuffleArt: true,
+        saverShufflePhotos: true,
+        saverPhotoUrl: "",          // Photos: one image address, or a JSON list of image addresses (no account)
+        saverPhotoSecs: 14,         // seconds per still (artwork, photos, Shuffle stills)
         language: "pt"              // "auto" (screen language) | "en" | "fr" | "ms" | "pl" | "tr" | "pt": read at start-up by i18n.js
     };
     /* OLED panels, told by the model the screen reports: the S8x / S9x TVs from 2022 on, whatever the
@@ -120,7 +125,8 @@
     /* Screen settings (shared) and the settings of each profile in the household:
        Home Screen layout, hidden apps, preferences, recent apps. */
     var PROFILE_KEYS = { hiddenApps: 1, appOrder: 1, clock24: 1, showHint: 1, reduceMotion: 1, dnd: 1,
-                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
+                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1,
+                         saverShuffleAerial: 1, saverShuffleArt: 1, saverShufflePhotos: 1, saverPhotoUrl: 1, saverPhotoSecs: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
                          appearance: 1, folders: 1, aerialHidden: 1, smartHubTileSet: 1 };
     DEFAULTS.recentApps = [];
     var COLORS = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];

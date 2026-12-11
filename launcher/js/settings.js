@@ -754,7 +754,7 @@
        tvOS list. Tiles are drawn from data already here (wallpaper pictures/gradients, app
        icons, line icons): nothing is fetched to draw the grid. */
     var gp = null, gpRoot = null, gpTitle = null, gpPreview = null, gpHint = null, gpBody = null, gpNav = null;
-    var GP_ICONS = { aerial: "photo", art: "apps", clock: "timer", dark: "moon",
+    var GP_ICONS = { aerial: "photo", shuffle: "shuffle", photos: "photo", art: "apps", clock: "timer", dark: "moon",
                      cityscape: "display", space: "sparkle", underwater: "drop", landscape: "photo" };
     function gpBuild() {
         gpRoot = el("section", "wmenu gpick");

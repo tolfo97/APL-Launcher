@@ -890,6 +890,11 @@ html, body {
 @keyframes panA { from { transform: scale(1.02) translate(-1.5%, 0); } to { transform: scale(1.12) translate(1.5%, -1%); } }
 @keyframes panB { from { transform: scale(1.12) translate(1%, 1%); } to { transform: scale(1.02) translate(-1%, -1%); } }
 .saver.no-motion .saver__img { animation: none; }
+/* 1.99.46 Photos/Shuffle: a Memories-style still — full picture, a soft inner
+   frame baked as shadow (no live blur), and the caption already at the left.
+   Reduce Motion: no pan (above) and a short crossfade instead of the long one. */
+.saver.is-photos .saver__img { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14), inset 0 0 180px rgba(0,0,0,0.35); }
+.saver.no-motion .saver__img, .saver.no-motion .saver__video { transition-duration: 400ms; }
 .saver__shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.45)); }
 .saver__time {
     position: absolute;

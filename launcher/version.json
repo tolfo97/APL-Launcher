@@ -1,8 +1,8 @@
 {
- "version": "1.99.45",
+ "version": "1.99.46",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Review fixes for 1.99.41-1.99.44: Android settings tree, Spotify/Trakt QR login, token refresh and cache that survive offline, panels that respect Cancel, Top Shelf geometry.",
+ "notes": "",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

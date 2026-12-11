@@ -347,8 +347,8 @@
                 choice(APL.t("Start After"), "screensaverDelay",
                     [[0, APL.t("Never")], [2, APL.t("2 minutes")], [5, APL.t("5 minutes")], [10, APL.t("10 minutes")], [15, APL.t("15 minutes")], [30, APL.t("30 minutes")]],
                     APL.t("Idle time on the Home Screen before the screen saver starts.")),
-                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
-                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork.")), "saverType"),
+                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["shuffle", APL.t("Shuffle")], ["photos", APL.t("Photos")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
+                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork. Shuffle mixes Aerial, app artwork and photos, like tvOS. Photos shows the launcher wallpapers and your photo album, if you pasted one below.")), "saverType"),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
@@ -363,6 +363,18 @@
                     flag(APL.t("Landscapes"), "landscape", APL.t("China, Hawaii, Grand Canyon, Iceland, Yosemite…")),
                     menu(APL.t("Choose Places"), "photo", aerialPlaces(), APL.t("Hides the places you don't want to see."))
                 ], APL.t("Choose what the screen saver shows.")),
+                menu(APL.t("Shuffle"), "shuffle", [
+                    toggle(APL.t("Aerial Videos"), "saverShuffleAerial", APL.t("Apple's flyover videos in the mix, respecting the themes and places above. Without a network they drop out and the rest carries on.")),
+                    toggle(APL.t("App Artwork"), "saverShuffleArt", APL.t("The artwork of your apps in the mix.")),
+                    toggle(APL.t("Photos"), "saverShufflePhotos", APL.t("The launcher wallpapers and your photo album in the mix."))
+                ], APL.t("What Shuffle mixes, like tvOS: one thing at a time, shuffled, never the same twice in a row.")),
+                menu(APL.t("Photos"), "photo", [
+                    action(APL.t("Photo Album Address"), function () { if (APL.screensaver && APL.screensaver.editPhotoUrl) APL.screensaver.editPhotoUrl(); },
+                        APL.t("Paste one image address, or the address of a JSON list of image addresses (a list of addresses, or of {url, title}). No account needed. Empty keeps only the launcher wallpapers."), "photo"),
+                    choice(APL.t("Time per Photo"), "saverPhotoSecs",
+                        [[10, APL.t("10 seconds")], [14, APL.t("14 seconds")], [20, APL.t("20 seconds")], [30, APL.t("30 seconds")]],
+                        APL.t("How long each photo and artwork stays. Aerial videos in Shuffle play a short segment."))
+                ], APL.t("Memories-style photos, with the clock over them. Google Photos and Immich are not connected yet.")),
                 action(APL.t("Preview"), function () { APL.settings.close(); if (APL.screensaver) APL.screensaver.start(); }, APL.t("Starts the screen saver now. Press any button to exit."))
             ], APL.t("Apple TV–style screen saver.")),
 

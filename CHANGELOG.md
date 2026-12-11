@@ -7,6 +7,14 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.46 · 11/12/2026
+
+- **Protetor de tela: Aleatório (Shuffle) e Fotos**, como no tvOS 27.2, em *Ajustes › Protetores de Tela › Tipo*. **Ninguém muda de tipo sozinho**: quem já tinha um escolhido continua nele; Aleatório e Fotos são opções novas na grade visual.
+- **Aleatório** mistura as fontes que já existiam — um trecho de vídeo aéreo (respeitando temas e locais escolhidos), a arte dos aplicativos e as fotos — embaralhado, **nunca o mesmo item duas vezes seguidas**, com crossfade suave. Cada fonte liga/desliga em *Protetores de Tela › Aleatório*. Sem rede, os vídeos saem da mistura e o resto continua; o relógio e o clima seguem a preferência de sempre.
+- **Fotos** no estilo Memórias: os papéis de parede do launcher e, se você colar em *Protetores de Tela › Fotos › Endereço do Álbum de Fotos*, um endereço de imagem ou de uma **lista JSON** de endereços de imagens (lista de endereços ou de `{url, title}`, até 60 fotos, guardada na TV por um dia). **Sem conta nova** — Google Fotos e Immich continuam fora, para um patch próprio com login de verdade. Endereço quebrado é pulado, nunca trava o protetor numa tela preta.
+- **Tempo por foto** configurável (10/14/20/30 s, vale também para a arte e para as fotos do Aleatório). Uma imagem ou vídeo de cada vez, só a próxima foto é pré-carregada, todos os timers morrem ao sair e *Reduzir movimento* desliga o pan e encurta o crossfade.
+- Não testado na TV ainda: fluidez do crossfade vídeo↔foto e o trecho aéreo de 45 s só o teste na Samsung confirma.
+
 ## 1.99.45 · 11/12/2026
 
 - **Correções da revisão das 1.99.41–1.99.44** (quatro frentes, com harness de fetch simulado). Nada de função nova: o que a revisão achou quebrado, corrigido de forma mínima.
