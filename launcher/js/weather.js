@@ -519,7 +519,10 @@
            sit. The switch has a margin (to dark above 0.25, back to light under 0.19, in linear luminance: white and
            black digits read the same near 0.22) so a picture at the edge does not flip the clock at every rotation.
            When the picture cannot be read (a host with no CORS header, a generated card) the theme decides, as before.
-           Only the Home Screen's clock: the screen saver's is over videos, with its own shade. */
+           Only the Home Screen's clock: the screen saver's is over videos, with its own shade. That is deliberate,
+           not a gap: reading the brightness of a moving video would mean sampling frames (the glass module only
+           reads the still picture on the wall), which is not light work for the TV. So in Automatic the saver's
+           clock stays white, and its dark variant (bc-tone-auto.is-dark) only ever applies on the Home Screen. */
         function bounds() {
             var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
             [time, date, wx, fc, card].forEach(function (n) {
