@@ -69,7 +69,10 @@
     function save(bundle) {
         var text = JSON.stringify(bundle);
         try { global.localStorage.setItem("apl.bundle", text); return; } catch (e) {}
-        // Not enough space: clear the caches (Top Shelf, artwork) then try again
+        // Not enough space: clear the caches (Top Shelf, artwork) then try
+        // again — but the old bundle is only removed once the new one is
+        // proven to fit (written to a temporary key first), so a failed
+        // save keeps the previous downloaded version as a rollback.
         try {
             var del = [];
             for (var i = 0; i < global.localStorage.length; i++) {
@@ -77,9 +80,17 @@
                 if (/^apl\.(live|art)\./.test(k)) del.push(k);
             }
             del.forEach(function (k) { global.localStorage.removeItem(k); });
+            global.localStorage.setItem("apl.bundle.tmp", text);
             global.localStorage.removeItem("apl.bundle");
             global.localStorage.setItem("apl.bundle", text);
-        } catch (e2) { throw new Error(APL.t("not enough space on the screen")); }
+            global.localStorage.removeItem("apl.bundle.tmp");
+        } catch (e2) {
+            try { global.localStorage.removeItem("apl.bundle.tmp"); } catch (e3) {}
+            // Last resort: the temporary copy did not fit either, so only
+            // removing the old bundle can make room for the new one.
+            try { global.localStorage.removeItem("apl.bundle"); global.localStorage.setItem("apl.bundle", text); }
+            catch (e4) { throw new Error(APL.t("not enough space on the screen")); }
+        }
     }
 
     /* manual: true when requested from Settings (visible messages) */
@@ -157,7 +168,7 @@
             global.localStorage.setItem("apl.channel", c);
             global.localStorage.removeItem("apl.bundle");
             global.localStorage.setItem("apl.checkNow", "1");
-        } catch (e) { APL.toast(APL.t("Update failed: {error}. Try again later.", { error: e.message })); return; }
+        } catch (e) { APL.toast(APL.t("Update failed: {error}. Try again later.", { error: (e && e.message) || APL.t("no network") })); return; }
         APL.toast(c === "test" ? APL.t("Test channel: the launcher is restarting…") : APL.t("Stable channel: the launcher is restarting…"));
         setTimeout(function () { global.location.reload(); }, 1400);
     }

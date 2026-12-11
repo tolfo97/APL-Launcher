@@ -104,6 +104,7 @@
         // The 4K in HEVC, otherwise the same video in 1080p. The screen decodes only one 4K at a time: during
         // the crossfade, the old one stops on its last frame while the new one plays.
         var sources = [a[3], a[4]].filter(Boolean);
+        if (!sources.length) { aerialFailed(); return; }
         next.onerror = function () {
             sources.shift();
             if (!sources.length || !active) { aerialFailed(); return; }
@@ -116,7 +117,7 @@
 
     /* Over http: over https, Apple's certificate is recognized neither by the screen nor by a browser, and
        no video starts. These are public videos, with no account or personal data. */
-    function http(url) { return url.replace(/^https:/, "http:"); }
+    function http(url) { return url ? url.replace(/^https:/, "http:") : ""; }
 
     function stopVideos() {
         clearTimeout(watchdog);

@@ -458,7 +458,7 @@
     function dropLayers() {
         Object.keys(layers).forEach(function (id) {
             var l = layers[id];
-            if (l === bgActive) l._stale = true; else l.parentNode.removeChild(l);
+            if (l === bgActive) l._stale = true; else if (l.parentNode) l.parentNode.removeChild(l);
         });
         layers = {};
     }

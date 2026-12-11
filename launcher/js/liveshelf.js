@@ -504,9 +504,11 @@
                   REGION + (cat ? "&videoCategoryId=" + cat : "") + "&key=" + KEYS.youtube;
         return getJson(url).then(function (j) {
             return (j.items || []).map(function (v) {
-                var t = v.snippet.thumbnails || {};
+                var sn = v.snippet || {};
+                if (!sn.title) return null;
+                var t = sn.thumbnails || {};
                 var best = t.maxres || t.standard || t.high;
-                return best ? { bg: best.url, bgSmall: (t.medium || t.default || best).url, logo: null, title: v.snippet.title, sub: v.snippet.channelTitle } : null;
+                return best ? { bg: best.url, bgSmall: (t.medium || t.default || best).url, logo: null, title: sn.title, sub: sn.channelTitle } : null;
             }).filter(Boolean);
         });
     }
@@ -1243,7 +1245,7 @@
                     var sw = { tmdb: cand.fanart, fanart: cand.tmdb };
                     kCheck("tmdb", sw.tmdb, function (a) {
                         kCheck("fanart", sw.fanart, function (b) {
-                            if (a !== "bad" && b !== "bad") { cand.tmdb = sw.tmdb; cand.fanart = sw.fanart; res.tmdb = a; res.fanart = b; }
+                            if (a === "ok" && b === "ok") { cand.tmdb = sw.tmdb; cand.fanart = sw.fanart; res.tmdb = a; res.fanart = b; }
                             done(cand, res);
                         });
                     });

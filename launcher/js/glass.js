@@ -377,11 +377,17 @@
         if (rendering[src]) { rendering[src].push(cb); return; }
         rendering[src] = [cb];
         function finish(data) {
+            if (!rendering[src]) return;                       // already answered (or timed out below)
             var list = rendering[src] || [], i;
             delete rendering[src];
+            clearTimeout(renderTimer);
             if (data) remember(src, data);
             for (i = 0; i < list.length; i++) { try { list[i](data); } catch (e) {} }
         }
+        /* 20 s: a render whose fetch or picture never settles used to leave
+           rendering[src] pending for ever, so later calls only queued
+           callbacks that never fired. The timeout answers "" and frees it. */
+        var renderTimer = global.setTimeout(function () { finish(""); }, 20000);
         var img = null, started = false, objectUrl = "";
         /* The launcher hands over the <img> it has already decoded and put on
            screen (launcher.js passes it from whenDecoded / showPicture). Drawing
@@ -418,9 +424,14 @@
                it away from the page (createImageBitmap), and the sample is drawn from that. */
             var file = img.currentSrc || img.src || "";
             if (global.createImageBitmap && global.fetch && file && (/^(data:|blob:)/i.test(file) || !img.crossOrigin)) {
-                global.fetch(file).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
+                var pc = null, pt = 0;
+                if (typeof global.AbortController !== "undefined") {
+                    pc = new global.AbortController();
+                    pt = global.setTimeout(function () { try { pc.abort(); } catch (e) {} }, 10000);
+                }
+                global.fetch(file, { signal: pc ? pc.signal : undefined }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.blob(); })
                     .then(function (blob) { return global.createImageBitmap(blob, { resizeWidth: TINY_W * 5, resizeHeight: TINY_H * 5, resizeQuality: "medium" }); })
-                    .then(function (bmp) { bake(bmp); if (bmp.close) bmp.close(); }, function () { bake(img); });
+                    .then(function (bmp) { clearTimeout(pt); bake(bmp); if (bmp.close) bmp.close(); }, function () { clearTimeout(pt); bake(img); });
                 return;
             }
             bake(img);
@@ -470,14 +481,20 @@
            original was a 4K decode on the page's own thread */
         var from = remote && APL.artSize ? APL.artSize(src, "w300") : src;
         if (remote && global.fetch && global.URL && global.URL.createObjectURL) {
-            global.fetch(from, { mode: "cors", credentials: "omit" }).then(function (r) {
+            var bc = null, bt = 0;
+            if (typeof global.AbortController !== "undefined") {
+                bc = new global.AbortController();
+                bt = global.setTimeout(function () { try { bc.abort(); } catch (e) {} }, 10000);
+            }
+            global.fetch(from, { mode: "cors", credentials: "omit", signal: bc ? bc.signal : undefined }).then(function (r) {
                 if (!r.ok) throw new Error("http " + r.status);
                 return r.blob();
             }).then(function (blob) {
+                clearTimeout(bt);
                 if ((blob.type || "").indexOf("image/") !== 0) throw new Error("not an image");
                 objectUrl = global.URL.createObjectURL(blob);
                 useImage(objectUrl, false);
-            }).catch(function () { useImage(from, true); });
+            }).catch(function () { clearTimeout(bt); useImage(from, true); });
         } else {
             useImage(from, remote);
         }

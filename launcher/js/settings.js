@@ -77,19 +77,20 @@
             case "toggle": return onOff(sys.pref(item.key));
             case "choice":
                 var v = sys.pref(item.key);
-                for (var i = 0; i < item.options.length; i++) if (item.options[i][0] === v) return item.options[i][1];
+                var opts = item.options || [];
+                for (var i = 0; i < opts.length; i++) if (opts[i][0] === v) return opts[i][1];
                 return String(v);
             case "volume":
                 var vol = Number(sys.audio.getVolume()) || 0;
                 return '<span class="srow__bar"><i style="width:' + vol + '%"></i></span>' + vol;
             case "mute": return onOff(sys.audio.isMute());
-            case "hide": return (sys.pref("hiddenApps").indexOf(item.id) === -1) ? APL.t("Visible") : APL.t("Hidden");
+            case "hide": return ((sys.pref("hiddenApps") || []).indexOf(item.id) === -1) ? APL.t("Visible") : APL.t("Hidden");
             case "tvmode":
                 return sys.tvItem("pictureMode").then(function (it) { return it ? sys.pictureModeName(it.value) : APL.t("Unavailable"); },
                                                       function () { return APL.t("Unavailable"); });
             case "game":
-                return sys.game.get().then(function (g) { return onOff(g.on); }, function () { return APL.t("Unavailable"); });
-            case "flag": return sys.pref("aerialHidden").indexOf(item.token) === -1 ? APL.t("Show") : APL.t("Hide");
+                return sys.game.get().then(function (g) { return onOff(g && g.on); }, function () { return APL.t("Unavailable"); });
+            case "flag": return (sys.pref("aerialHidden") || []).indexOf(item.token) === -1 ? APL.t("Show") : APL.t("Hide");
             case "service": return APL.services.isCut(item.group) ? APL.t("Blocked") : APL.t("Active");
             case "native":
                 return sys.native.get(item.id).then(function (n) { return nativeText(item, n); }, function () { return APL.t("Unavailable"); });
@@ -103,7 +104,7 @@
             for (var i = 0; i < item.options.length; i++) if (item.options[i][0] === n) return item.options[i][1];
             return String(n);
         }
-        var d = sys.native.info(item.id);
+        var d = sys.native.info(item.id) || { min: 0, max: 1 };
         var pct = Math.round(100 * (n - d.min) / Math.max(1, d.max - d.min));
         return '<span class="srow__bar"><i style="width:' + pct + '%"></i></span>' + escHtml(item.format ? item.format(n) : n);
     }
@@ -111,7 +112,7 @@
         var L = cur();
         sys.native.get(item.id).then(function (n) {
             // Two values: OK switches straight from one to the other
-            if (item.options.length === 2) {
+            if ((item.options || []).length === 2) {
                 var next = item.options[0][0] === n ? item.options[1] : item.options[0];
                 // The other screen settings of the menu too: one switch can change another (Start on APL Launcher, Autorun)
                 var slot = row.querySelector(".srow__value");
@@ -129,19 +130,21 @@
             });
             levels.push({ node: { label: item.label, icon: L.node.icon, children: opts }, index: at });
             render("fwd");
-        }, function (e) { APL.toast(e.message); });
+        }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
     }
-    /* Slider: the value shown changes right away, the write goes out after the last key press. */
-    var nativeTimer = null;
+    /* Slider: the value shown changes right away, the write goes out after
+       the last key press. One timer per item: with a single shared timer,
+       adjusting slider A and then slider B within 350 ms cancelled A's
+       write (the shown value stayed, but it was never saved). */
     function nativeSlide(item, row, direction) {
-        var d = sys.native.info(item.id), slot = row.querySelector(".srow__value");
+        var d = sys.native.info(item.id) || { min: 0, max: 1, step: 1 }, slot = row.querySelector(".srow__value");
         function step(steps) {
             item._value = Math.max(d.min, Math.min(d.max, item._value + steps * (d.step || 1)));
             setValue(slot, nativeText(item, item._value));
-            clearTimeout(nativeTimer);
-            nativeTimer = setTimeout(function () {
+            clearTimeout(item._timer);
+            item._timer = setTimeout(function () {
                 sys.native.set(item.id, item._value).catch(function (e) {
-                    APL.toast(e.message);
+                    APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
                     item._value = undefined;
                     fillValue(row);
                 });
@@ -158,7 +161,7 @@
             item._steps = 0;
             item._value = v;
             step(steps);
-        }, function (e) { item._reading = false; item._steps = 0; APL.toast(e.message); });
+        }, function (e) { item._reading = false; item._steps = 0; APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
     }
 
     function accessory(item) {
@@ -340,7 +343,7 @@
                 refreshRow(row);
                 break;
             case "flag":
-                var off = sys.pref("aerialHidden").slice(), at = off.indexOf(item.token);
+                var off = (sys.pref("aerialHidden") || []).slice(), at = off.indexOf(item.token);
                 if (at === -1) off.push(item.token); else off.splice(at, 1);
                 sys.setPref("aerialHidden", off);
                 refreshRow(row);
@@ -350,7 +353,7 @@
                 refreshRow(row);
                 break;
             case "hide":
-                var hidden = sys.pref("hiddenApps").slice();
+                var hidden = (sys.pref("hiddenApps") || []).slice();
                 var k = hidden.indexOf(item.id);
                 if (k === -1) hidden.push(item.id); else hidden.splice(k, 1);
                 sys.setPref("hiddenApps", hidden);
@@ -358,7 +361,7 @@
                 if (APL.reloadApps) APL.reloadApps();
                 break;
             case "samsung":
-                sys.openSamsungSettings().catch(function (e) { APL.toast(e.message); });
+                sys.openSamsungSettings().catch(function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
                 break;
             case "tvmode":
                 L.index = i;
@@ -370,13 +373,13 @@
                     });
                     levels.push({ node: { label: item.label, icon: L.node.icon, children: modes }, index: at });
                     render("fwd");
-                }, function (e) { APL.toast(e.message); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
                 break;
             case "tvoption":
                 sys.setPictureMode(item.v).then(function () {
                     APL.toast(APL.t("Picture Mode: {mode}", { mode: item.label }), true);
                     back();
-                }, function (e) { APL.toast(e.message); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
                 break;
             case "game":
                 sys.game.get().then(function (g) {
@@ -385,17 +388,18 @@
                     APL.toast(g.pending ? APL.t("Game Mode requested: it will turn on as soon as you switch to HDMI or USB-C")
                                         : (g.on ? APL.t("Game Mode on") : APL.t("Game Mode off")), true);
                     refreshRow(row);
-                }, function (e) { APL.toast(e.message); });
+                }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
                 break;
             case "native":
                 L.index = i;
                 if (item.options) nativeChoice(item, row);
                 break;
             case "nativeoption":
-                sys.native.set(item.id, item.v).then(function () { back(); }, function (e) { APL.toast(e.message); });
+                sys.native.set(item.id, item.v).then(function () { back(); }, function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
                 break;
             case "service":
-                APL.services.toggle(item.group).then(function () { refreshRow(row); });
+                APL.services.toggle(item.group).then(function () { refreshRow(row); },
+                    function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); refreshRow(row); });
                 break;
             case "action":
                 // done(): the rows of this page show their new values (Android: the keys removed)
@@ -425,7 +429,7 @@
             var item = row._item;
             sys.tvAdjust(item.id, code === APL.KEY.RIGHT ? 1 : -1, function (nv) {
                 setValue(row.querySelector(".srow__value"), tvHtml(item, nv));
-            }).catch(function (e) { APL.toast(e.message); });
+            }).catch(function (e) { APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
             return true;
         }
         if (!row || row._item.type !== "volume") return false;
@@ -471,6 +475,11 @@
 
     function close() {
         if (!root) return;
+        // A slider write pending when Settings closes must not fire later
+        // for a row that is gone: clear every per-item timer we can reach.
+        levels.forEach(function (L) {
+            (L.node.children || []).forEach(function (it) { clearTimeout(it._timer); it._timer = null; });
+        });
         root.classList.remove("is-open");
         document.body.classList.remove("has-settings");
         APL.popNav(nav);
