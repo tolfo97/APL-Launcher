@@ -1,5 +1,7 @@
 # APL Launcher on Android TV and Google TV
 
+> **Fork note:** this guide comes from the original APL Launcher. In this fork, downloads come from the [tolfo97/APL-Launcher releases](https://github.com/tolfo97/APL-Launcher/releases) and the fork's versions are **1.99.x**. Links in the body that still point to `Knikt/APL-Launcher` are the original project's.
+
 APL Launcher also runs on Android TV and Google TV, as a real launcher app: the same Home Screen, Settings, Control Center, Search, profiles and screen saver as on Samsung, from the same code. No root needed.
 
 > **Status: released since 1.1.0.** Tried in the Android TV 14 emulator only (`AOSP TV on x86`): not yet on a real box, TV or on Google TV.

@@ -49,7 +49,7 @@ Versão por versão: [CHANGELOG.md](CHANGELOG.md).
 2. Instale com o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), que assina o pacote para a sua TV. Ou use o **APL Launcher Setup** (`APL-Launcher-Setup.exe`, na mesma release): ele faz tudo no Windows e fala português. Se o Windows avisar que o app não é assinado: *Mais informações › Executar assim mesmo*.
 3. Abra o APL Launcher e, com o Vetro, vá em *Ajustes › Controle e Dispositivos › Configurar os Botões do Controle*.
 
-LG e Android TV: o código é o do [original](README.upstream.md), que explica a instalação. Lá os links de download são do repositório do Knikt; aqui, use as releases deste.
+LG e Android TV: o código é o do [original](README.upstream.md), que explica a instalação. Lá os links de download são do repositório do Knikt; aqui, use as releases deste. O instalador também continua apontando quem tem LG para o repositório do original (Homebrew Channel e script de root): este fork não publica uma versão webOS, então apontar para cá daria 404 em vez de instalar.
 
 **Depois disso, a TV se atualiza sozinha.** Ao abrir, o launcher consulta `launcher/version.json` na branch do canal atual deste repositório e baixa a versão nova se ela for maior que a instalada. Aqui no laboratório só existe o canal Estável (branch `main`); na Aurora há também o canal Teste (branch `teste`), com as versões ainda em teste antes de serem aprovadas — troque de canal em *Ajustes › Suporte › Atualização do launcher*, onde ele existir. Se a versão baixada travar ou não mostrar nada em 15 segundos, ela é descartada e a instalada volta. Mudanças nas permissões (`config.xml`) ou no loader (`boot.js`) não chegam pela rede: a TV avisa que é preciso instalar de novo com o Setup.
 
@@ -86,7 +86,7 @@ python3 -m http.server 8765
 
 Use as setas, Enter (segure para o menu do app), Esc e C. A prévia não abre apps e usa filmes de demonstração.
 
-**O original:** a base é a 1.3.11 (conferido até a 1.3.12). O histórico do fork não tem commits em comum com o dele, então o que ele publica entra **por patch, escolhido a dedo** (`git show <commit> -- <arquivos> | git apply`). Já vieram o `cce2464` e o `9d91e5e`. O remoto é `git remote add upstream https://github.com/Knikt/APL-Launcher`.
+**O original:** a base é a 1.3.11 (conferido até a 1.3.11; o `CHANGELOG.upstream.md` termina nela). O histórico do fork não tem commits em comum com o dele, então o que ele publica entra **por patch, escolhido a dedo** (`git show <commit> -- <arquivos> | git apply`). Já vieram o `cce2464` e o `9d91e5e`. O remoto é `git remote add upstream https://github.com/Knikt/APL-Launcher`.
 
 **Regras do fork:**
 

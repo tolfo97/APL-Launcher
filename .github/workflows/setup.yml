@@ -25,6 +25,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # The checks (node --check on the scripts, the release manifest, the loader, the changelog):
+      # no artifact from a broken tree. python, not python3: the Windows runner has no python3 alias.
+      - name: Check
+        run: python tools/check.py
       - name: Build
         shell: powershell
         run: |

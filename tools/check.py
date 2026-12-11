@@ -4,6 +4,9 @@
 
 - every launcher script parses (node --check);
 - version.json and js/build.js match launcher/config.xml and list existing files;
+- the loader (LOADER) agrees in js/boot.js, tools/make-build.py and version.json;
+- CHANGELOG.md has an entry for the current version, and version.json body and
+  js/build.js scripts match index.html and version.json;
 - every image referenced by the catalogs exists;
 - no private file (keys, certificates, local avatars) is tracked by git.
 """
@@ -73,6 +76,37 @@ index = open(os.path.join(L, "index.html"), encoding="utf-8").read()
 for s in ("js/build.js", "js/boot.js"):
     if s not in index:
         fail("index.html must load " + s)
+
+# 2b. the loader: boot.js, make-build.py and version.json must agree. boot.js is the copy that
+# runs on the screen and never changes through an automatic update, so a version built with a
+# different loader would either be refused or installed by a loader that does not know it.
+boot = open(os.path.join(L, "js", "boot.js"), encoding="utf-8").read()
+boot_loader = re.search(r"var LOADER = (\d+);", boot).group(1)
+build_py = open(os.path.join(ROOT, "tools", "make-build.py"), encoding="utf-8").read()
+py_loader = re.search(r"^LOADER = (\d+)", build_py, re.M).group(1)
+if boot_loader != py_loader:
+    fail("loader mismatch: js/boot.js LOADER=%s but tools/make-build.py LOADER=%s" % (boot_loader, py_loader))
+if str(manifest["loader"]) != boot_loader:
+    fail("loader mismatch: version.json loader=%s but js/boot.js LOADER=%s: run tools/make-build.py" % (manifest["loader"], boot_loader))
+
+# 2c. the changelog must have an entry for the version being released.
+changelog = open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8").read()
+if "## %s " % version not in changelog:
+    fail("CHANGELOG.md has no entry for version %s" % version)
+
+# 2d. version.json body must be what index.html has now (make-build.py copies it verbatim).
+html = open(os.path.join(L, "index.html"), encoding="utf-8").read()
+body = html[html.index("<body"):]
+body = body[body.index(">") + 1:]
+body = body[:body.index("<!-- Samsung API")].strip()
+if manifest["body"] != body:
+    fail("version.json body does not match index.html: run tools/make-build.py")
+
+# 2e. js/build.js must list the same scripts as version.json (the screen trusts build.js for
+# what the installed version contains, and version.json for what the update brings).
+built = json.loads(re.search(r"window\.APL_BUILD = (\{.*\});", build, re.S).group(1))
+if built["scripts"] != manifest["scripts"]:
+    fail("js/build.js scripts do not match version.json scripts: run tools/make-build.py")
 
 # 3. catalog images
 for cat in ("catalog.js", "devices.js"):

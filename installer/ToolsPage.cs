@@ -74,6 +74,9 @@ namespace APL.Setup
 
     internal sealed class AboutPage : Page
     {
+        // Deliberately the original project's: the launcher is Knikt's work ("Created by Knikt (Gero Corp.)"
+        // just below), so its GitHub page, compatibility guide and license are his. The fork's own notes
+        // live in this repository's README.md and docs/ instead.
         internal const string GitHub = "https://github.com/Knikt/APL-Launcher";
 
         internal AboutPage(MainWindow main) : base(main, "about", "AboutPage.xaml")

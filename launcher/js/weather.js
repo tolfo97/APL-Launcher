@@ -289,6 +289,9 @@
        The Home Screen has one ("bigClock…" settings), the screen saver another ("saverClock…"), and the card of Settings
        draws a third that shows the look of the row under the cursor (preview). */
     var BC_SIZE = { tiny: 0.3, small: 0.7, medium: 1, large: 1.3, huge: 1.6, giant: 2.3 };
+    /* "light" has no .bc-tone-light rule in css/launcher.css on purpose: the clock's default variables already
+       are the light tone (white digits), so it falls through to them, as the bright tones fall through to the
+       dark card. Only the tones that differ from the default get a rule. */
     var BC_TONES = ["auto", "light", "dark", "cyan", "green", "yellow", "orange", "pink", "violet"];
     var BC_FACES = ["ticks", "dots", "numbers", "roman", "plain"];
     var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "Opacity", "Tone", "Date", "Weather", "Forecast", "Card"];
