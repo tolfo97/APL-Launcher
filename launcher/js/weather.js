@@ -1,7 +1,7 @@
 /* ============================================================
    weather.js — the weather next to the clock.
 
-   Settings › Appearance › Weather (asked on Reddit, "with the choice of
+   Settings › General › Weather (asked on Reddit, "with the choice of
    the place"): a city typed with the screen's keyboard, found by
    Open-Meteo's geocoding, then its temperature and sky in the clock pill.
    Open-Meteo needs no key and no account; the answer is kept for half an
@@ -149,7 +149,7 @@
         load(false);
         timer = global.setInterval(function () { if (!document.hidden) load(false); }, EVERY);
         document.addEventListener("visibilitychange", function () { if (!document.hidden) load(false); });
-        // Settings › Appearance › Weather › Show the Weather: on or off at once
+        // Settings › General › Weather › Show the Weather: on or off at once
         if (sys.onPref) sys.onPref("weather", function () { load(true); });
     }
 
