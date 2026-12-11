@@ -611,6 +611,76 @@ html, body {
 .srow.is-focused .srow__bar { background: rgba(0,0,0,0.15); }
 .srow.is-focused .srow__bar i { background: #1d1d1f; }
 
+/* ===================== WIDGETS MENU (settings.js, the phone's widget picker on the TV) =====================
+   A live preview on top, then Layout | Font | Color | Options in a panel below, as in the phone's
+   lock-screen widget settings. No blur and no filter: flat gradients and translucent panels only,
+   so the TV stays smooth. The mini clocks in the Layout/Font tiles are the real clock (weather.js,
+   makeClock) drawn small, not pictures. */
+.wmenu { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 31; display: none; color: #fff;
+    background: linear-gradient(160deg, #2c4476 0%, #101d3d 100%); }
+.wmenu.is-open { display: block; }
+.theme-light .wmenu { color: #1d1d1f; background: linear-gradient(160deg, #eef0f5 0%, #cfd6e4 100%); }
+.wmenu__title { position: absolute; top: 34px; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 700; letter-spacing: -0.5px; }
+.wmenu__preview { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); width: 820px; height: 372px;
+    border-radius: 48px; overflow: hidden; background: linear-gradient(160deg, #3b5080 0%, #172544 100%);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255,255,255,0.25); }
+.wmenu__preview.is-light { background: linear-gradient(160deg, #f2f5fb 0%, #c3cfe5 100%); }
+.wmenu__preview.is-off { opacity: 0.35; }
+.wmenu__panel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 28px; width: 1220px; box-sizing: border-box;
+    padding: 20px 30px 18px; border-radius: 44px; background: rgba(18, 22, 34, 0.78);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.16); }
+.theme-light .wmenu__panel { background: rgba(255, 255, 255, 0.82); color: #1d1d1f; }
+.wmenu__tabs { display: flex; gap: 14px; }
+.wmenu__tab { flex: 1; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 31px;
+    background: rgba(255, 255, 255, 0.12); font-size: 28px; font-weight: 600; color: rgba(255,255,255,0.72);
+    transition: transform 200ms var(--ease), background 200ms ease, color 200ms ease; }
+.theme-light .wmenu__tab { background: rgba(29,29,31,0.08); color: rgba(29,29,31,0.66); }
+.wmenu__tab.is-active { background: rgba(255, 255, 255, 0.30); color: #fff; }
+.theme-light .wmenu__tab.is-active { background: rgba(29,29,31,0.20); color: #1d1d1f; }
+.wmenu__tab.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.04); }
+.wmenu__hint { height: 34px; margin-top: 12px; text-align: center; font-size: 23px; font-weight: 500;
+    color: rgba(255,255,255,0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-light .wmenu__hint { color: rgba(29,29,31,0.62); }
+.wmenu__body { height: 348px; margin-top: 8px; }
+.wmenu__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; height: 100%; align-content: start; }
+.wmenu__tile { position: relative; height: 106px; border-radius: 28px; background: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); overflow: hidden;
+    transition: transform 200ms var(--ease), background 200ms ease, box-shadow 200ms ease; }
+.theme-light .wmenu__tile { background: rgba(29,29,31,0.08); }
+.wmenu__tile.is-focused { background: rgba(255, 255, 255, 0.30); transform: scale(1.05); box-shadow: 0 14px 32px rgba(0,0,0,0.30); }
+.theme-light .wmenu__tile.is-focused { background: #fff; }
+.wmenu__tile.is-selected { box-shadow: inset 0 0 0 3px #fff; }
+.theme-light .wmenu__tile.is-selected { box-shadow: inset 0 0 0 3px #1d1d1f; }
+.wmenu__tile.is-selected.is-focused { box-shadow: inset 0 0 0 3px #fff, 0 14px 32px rgba(0,0,0,0.30); }
+.wmenu__mini { position: absolute; left: 0; right: 0; top: 0; bottom: 28px; overflow: hidden; }
+.wmenu__tlabel { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font-size: 21px; font-weight: 600;
+    color: rgba(255,255,255,0.80); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.theme-light .wmenu__tlabel { color: rgba(29,29,31,0.78); }
+/* Font tiles: one row, taller, the time itself in that font */
+.wmenu__grid--font { align-content: center; }
+.wmenu__grid--font .wmenu__tile { height: 180px; }
+.wmenu__grid--font .wmenu__mini { bottom: 36px; }
+/* Color tiles: a circle of the tone, its name under it, a ring on the one in use */
+.wmenu__grid--color { grid-template-columns: repeat(5, 1fr); align-content: center; }
+.wmenu__tile--color { height: 158px; background: none; box-shadow: none; overflow: visible; }
+.theme-light .wmenu__tile--color { background: none; }
+.wmenu__tile--color.is-focused { background: none; box-shadow: none; transform: scale(1.08); }
+.wmenu__tile--color.is-selected { box-shadow: none; }
+.wmenu__dot { width: 92px; height: 92px; margin: 10px auto 0; border-radius: 50%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.25); }
+.wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px rgba(255,255,255,0.55), 0 8px 20px rgba(0,0,0,0.25); }
+.wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(255,255,255,0.45), 0 8px 20px rgba(0,0,0,0.25); }
+.wmenu__tile--color .wmenu__tlabel { bottom: 8px; }
+/* Options: the usual Settings rows in one column, scrolled like the Settings list; ◀ ▶ change the value */
+.wmenu__opts { height: 100%; overflow: hidden; padding: 6px 14px 0;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
+.wmenu__optslist { transition: transform 300ms var(--ease); }
+.wmenu__opts .srow { height: 64px; margin-bottom: 10px; }
+.theme-light .wmenu__opts .srow { background: rgba(29,29,31,0.07); color: #1d1d1f; box-shadow: none; }
+.theme-light .wmenu__opts .srow.is-focused { background: #fff; }
+
 /* ===================== CONTROL CENTER (tvOS 26 / 27) =====================
    Glass tiles floating at the top right, over the dimmed Home Screen.
    Selected tile: white, dark text, slightly enlarged. */
@@ -1603,7 +1673,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .theme-light .wpick__row, .theme-light .wpick__qr { background: #e6e7ee; color: #1d1d1f; }
 .theme-light .wpick__row.is-focused { background: #1d1d1f; color: #fff; }
 
-/* The clocks (weather.js; Settings > Appearance > Big Clock, Settings > Screen Saver > Clock): the time, the date and the weather,
+/* The clocks (weather.js; Settings > Home Screen > Widgets, Settings > Screen Saver > Clock): the time, the date and the weather,
    in glass. The digits are a translucent sheet clipped to the letters, lit from the top, with a thin rim: gradients and a
    stroke only, no filter and no blur (the halo a drop-shadow left around the digits is gone). The user sets the style (digits or
    an analog face), the orientation, the font, a detail (lines or a frame), the size (--bcs), the side, the opacity and the color.
@@ -1664,6 +1734,9 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock.is-home.bc-right { right: 64px; }
 .bigclock.is-home.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
 .bigclock.is-home.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */
+/* Vertical Position "top": right at the top of the screen, whatever the side (after the rules above, so it wins on equal weight) */
+.bigclock.is-home.bc-vpos-top { top: 24px; }
+.bigclock.is-saver.bc-vpos-top { top: 24px; }   /* the dark / clock-on-black saver stays centered: its rule has more weight */
 /* The screen saver's: at the top (the middle of the screen for the clock on black and the large clock), on the side chosen */
 .bigclock.is-saver { position: absolute; top: 60px; z-index: 3; }
 .bigclock.is-saver.bc-right { right: 90px; }
@@ -1696,14 +1769,27 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 1px var(--bc-line); }
 .bigclock__ap { font-size: 0.24em; font-weight: 600; letter-spacing: 0; margin-left: 0.2em; }
 /* the font: thin glass, or only the outline of the digits */
+.bc-font-regular .bigclock__time { font-weight: 500; letter-spacing: calc(-2px * var(--bcs)); }
 .bc-font-thin .bigclock__time { font-weight: 300; letter-spacing: calc(-2px * var(--bcs)); }
 .bc-font-outline .bigclock__time { background: none; -webkit-text-stroke: calc(2.5px * var(--bcs)) var(--bc-line); }
-/* the orientation: the hour over the minutes (vertical), or the minutes pushed to the other side (diagonal) */
+/* the orientation: the hour over the minutes (vertical), or the hour at the top left and the minutes at
+   the bottom right, overlapping in a cascade (diagonal, as in the phone's widget picker: the "20 / 35"
+   tile). The diagonal's own alignment is always hour-left / minutes-right, whatever side the widget sits
+   on; the negative margin pulls the minutes up into the hour's line so the two overlap on the diagonal
+   instead of merely stacking. room() (weather.js) measures the box as laid out, overlap included. */
 .bc-vertical .bigclock__time, .bc-diagonal .bigclock__time { font-size: calc(170px * var(--bcs)); line-height: 0.88; }
 .bc-vertical .bc-h, .bc-vertical .bc-m, .bc-diagonal .bc-h, .bc-diagonal .bc-m { display: block; }
-.bc-diagonal .bc-m { margin-left: 0.55em; }
-.bc-diagonal.bc-right .bc-m { margin-left: 0; }
-.bc-diagonal.bc-right .bc-h, .bc-diagonal.bc-center .bc-h { margin-right: 0.55em; }
+.bc-diagonal .bigclock__time { text-align: left; }
+.bc-diagonal .bc-m { margin-left: 0.62em; margin-top: -0.20em; }
+/* the weather beside the time: the time stays on the left and the date, the weather and the forecast stack
+   in a column on its right, instead of all three sitting under the time. The weather card stays below the
+   whole widget, as before. Only the line moves, not the card. */
+.bc-wx-beside .bigclock__box { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: calc(28px * var(--bcs)); }
+.bc-wx-beside .bigclock__main { grid-column: 1; grid-row: 1 / span 3; }
+.bc-wx-beside .bigclock__date, .bc-wx-beside .bigclock__wx, .bc-wx-beside .bigclock__fc { grid-column: 2; margin-top: 0; }
+.bc-wx-beside .bigclock__date { grid-row: 1; }
+.bc-wx-beside .bigclock__wx { grid-row: 2; }
+.bc-wx-beside .bigclock__fc { grid-row: 3; }
 .bc-analog .bigclock__time { font-size: 0; line-height: 0; background: none; -webkit-text-stroke: 0; }
 .bigclock__face { display: block; width: calc(200px * var(--bcs)); height: calc(200px * var(--bcs)); }
 .bigclock__face .bc-rim { fill: var(--bc-fill); stroke: var(--bc-line); stroke-width: 3; }
@@ -1738,7 +1824,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock__fc { margin-top: calc(2px * var(--bcs)); font-size: calc(24px * var(--bcs)); font-weight: 500; }
 .bigclock__date:empty, .bigclock__wx:empty, .bigclock__fc:empty { display: none; }
 
-/* The weather cards (weather.js; Settings > Big Clock / Screen Saver > Clock > Weather Card): under the time, "hours" (the city, the sky, the
+/* The weather cards (weather.js; Settings > Home Screen > Widgets / Screen Saver > Clock > Weather Card): under the time, "hours" (the city, the sky, the
    temperature, then the next hours with their chance of rain) or "days" (the temperature, the sky and the air quality, then the next days).
    A translucent card in the clock's own color: text and line icons only, no filter. --wxs sizes it (the clock's size, kept between small and large). */
 .bigclock__card { display: none; box-sizing: border-box; width: calc(500px * var(--wxs)); margin-top: calc(28px * var(--wxs));

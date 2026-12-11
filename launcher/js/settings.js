@@ -320,6 +320,8 @@
         switch (item.type) {
             case "menu":
                 L.index = i;
+                /* Widgets / the screen saver's Clock: the visual picker (above), not the list */
+                if (item.preview && APL.weather && APL.weather.makeClock) { openClockMenu(item); break; }
                 levels.push({ node: item, index: 0 });
                 render("fwd");
                 break;
@@ -446,6 +448,278 @@
         else close();
     }
 
+    /* ---------- the Widgets menu: the phone's widget picker, on the TV ----------
+       Settings > Home Screen > Widgets and Settings > Screen Saver > Clock open this instead of the
+       list: a live preview on top, then Layout | Font | Color | Options below, as in the phone's
+       lock-screen widget settings the owner sent. The tiles are the real clock drawn small
+       (weather.js, makeClock in preview mode), never pictures. Focusing a tile shows it in the
+       preview; OK applies it and stays here, so several looks can be tried in a row. Options are
+       the usual Settings rows (the same items, so the same preferences and apply hooks), changed
+       with ◀ ▶ or OK. Up from the first row goes back to the tabs; Back leaves. Its own Nav sits
+       on top of Settings' in the stack, so no other screen's navigation changes. */
+    var wm = null, wmRoot = null, wmTitle = null, wmPreview = null, wmTabs = null, wmHint = null, wmBody = null, wmNav = null;
+    var WM_TABS = ["Layout", "Font", "Color", "Options"];
+    var WM_DOTS = { auto: "linear-gradient(135deg, #ffffff 50%, #23262e 50%)", light: "#ffffff", dark: "#23262e",
+                    cyan: "#7cf5ea", green: "#8df58a", yellow: "#ffe46b", orange: "#ffb15c", pink: "#ff8fc2", violet: "#c4a1ff" };
+    var WM_OPTION_KEYS = ["Size", "Align", "VPos", "Opacity", "Date", "Weather", "WxPos", "Forecast", "Card"];
+
+    function wmBuild() {
+        wmRoot = el("section", "wmenu");
+        wmTitle = el("h1", "wmenu__title");
+        wmPreview = el("div", "wmenu__preview");
+        var panel = el("div", "wmenu__panel");
+        wmTabs = el("div", "wmenu__tabs");
+        wmHint = el("p", "wmenu__hint");
+        wmBody = el("div", "wmenu__body");
+        panel.appendChild(wmTabs); panel.appendChild(wmHint); panel.appendChild(wmBody);
+        wmRoot.appendChild(wmTitle); wmRoot.appendChild(wmPreview); wmRoot.appendChild(panel);
+        document.body.appendChild(wmRoot);
+        wmNav = new APL.Nav({ onFocus: wmFocus, onSelect: wmSelect, onBack: wmClose, onKey: wmKey });
+    }
+
+    function wmItem(suffix) {
+        var kids = wm.node.children || [];
+        for (var i = 0; i < kids.length; i++) if (kids[i].key === wm.pre + suffix) return kids[i];
+        return null;
+    }
+    function wmPreviewShow(over) {
+        if (!wm || !wm.preview) return;
+        wm.preview.over = over || null;
+        wm.preview.apply();
+        wmPreview.classList.toggle("is-off", wm.pre === "bigClock" && !sys.pref("bigClock"));
+    }
+    /* A mini clock in a tile: the real clock, with the date, the weather and the card off and a
+       light tone, so every tile reads the same way; scaled to fit its tile after it is drawn. */
+    function wmMini(host, over) {
+        var o = {}, k;
+        for (k in over) if (Object.prototype.hasOwnProperty.call(over, k)) o[k] = over[k];
+        o[wm.pre + "Align"] = "center"; o[wm.pre + "VPos"] = "standard"; o[wm.pre + "WxPos"] = "below";
+        o[wm.pre + "Size"] = "medium"; o[wm.pre + "Tone"] = "light"; o[wm.pre + "Opacity"] = 100;
+        o[wm.pre + "Date"] = false; o[wm.pre + "Weather"] = false; o[wm.pre + "Forecast"] = false; o[wm.pre + "Card"] = "off";
+        var c = APL.weather.makeClock(wm.pre, "preview", host);
+        c.over = o;
+        c.apply();
+        var w = c.el.offsetWidth, h = c.el.offsetHeight;
+        if (w && h) {
+            var s = Math.min((host.clientWidth - 18) / w, (host.clientHeight - 8) / h);
+            c.el.style.transform = "translate(-50%, -50%) scale(" + s.toFixed(3) + ")";
+        }
+        wm.minis.push(c);
+        return c;
+    }
+    function wmTile(kind, id, label, selected) {
+        var t = el("div", "wmenu__tile" + (kind === "color" ? " wmenu__tile--color" : "") + (selected ? " is-selected" : ""));
+        t._kind = kind; t._id = id; t._label = label;
+        return t;
+    }
+    function wmLabel(tile, label) {
+        var l = el("div", "wmenu__tlabel");
+        l.textContent = label;
+        tile.appendChild(l);
+    }
+
+    function wmContent() {
+        wmBody.innerHTML = "";
+        wm.minis = [];
+        wm.optRows = [];
+        var tiles = [], i, item, opts, cur;
+        if (wm.tab === 0 || wm.tab === 1) {
+            item = wmItem(wm.tab === 0 ? "Theme" : "Font");
+            opts = (item && item.options) || [];
+            cur = sys.pref(wm.pre + (wm.tab === 0 ? "Theme" : "Font"));
+            if (wm.tab === 0 && !opts.some(function (o) { return o[0] === cur; })) cur = "custom";
+            var grid = el("div", "wmenu__grid" + (wm.tab === 1 ? " wmenu__grid--font" : ""));
+            wmBody.appendChild(grid);          // in the page before the mini clocks are measured to fit
+            opts.forEach(function (o) {
+                var tile = wmTile(wm.tab === 0 ? "layout" : "font", o[0], o[1], o[0] === cur);
+                var mini = el("div", "wmenu__mini");
+                tile.appendChild(mini);
+                wmLabel(tile, o[1]);
+                grid.appendChild(tile);
+                tiles.push(tile);
+                var over = {};
+                if (wm.tab === 0) {
+                    over = (o[0] === "custom" ? {} : APL.weather.previewOver(wm.pre, wm.pre + "Theme", o[0])) || {};
+                    tile._over = o[0] === "custom" ? null : over;
+                } else {
+                    over[wm.pre + "Style"] = "digital"; over[wm.pre + "Orient"] = "horizontal";
+                    over[wm.pre + "Detail"] = "none"; over[wm.pre + "Font"] = o[0];
+                    tile._over = {}; tile._over[wm.pre + "Font"] = o[0];
+                }
+                wmMini(mini, over);
+            });
+        } else if (wm.tab === 2) {
+            item = wmItem("Tone");
+            opts = (item && item.options) || [];
+            cur = sys.pref(wm.pre + "Tone");
+            var cgrid = el("div", "wmenu__grid wmenu__grid--color");
+            opts.forEach(function (o) {
+                var tile = wmTile("color", o[0], o[1], o[0] === cur);
+                var dot = el("div", "wmenu__dot");
+                dot.style.background = WM_DOTS[o[0]] || "#ffffff";
+                tile.appendChild(dot);
+                wmLabel(tile, o[1]);
+                tile._over = {}; tile._over[wm.pre + "Tone"] = o[0];
+                cgrid.appendChild(tile);
+                tiles.push(tile);
+            });
+            wmBody.appendChild(cgrid);
+        } else {
+            var wrap = el("div", "wmenu__opts"), list = el("div", "wmenu__optslist");
+            wm.optsY = 0;
+            wm.optsList = list;
+            (wm.node.children || []).forEach(function (it) {
+                var keep = it.key === "bigClock" || (it.key && WM_OPTION_KEYS.indexOf(it.key.slice(wm.pre.length)) !== -1 && it.key.indexOf(wm.pre) === 0);
+                if (!keep) return;
+                var row = makeRow(it);
+                row._kind = "option";
+                list.appendChild(row);
+                tiles.push(row);
+                wm.optRows.push(row);
+            });
+            wrap.appendChild(list);
+            wmBody.appendChild(wrap);
+        }
+        return tiles;
+    }
+
+    function wmShowTab(tab, focusMode) {
+        wm.tab = tab;
+        wm.building = true;
+        [].forEach.call(wmTabs.children, function (t, i) { t.classList.toggle("is-active", i === tab); });
+        var content = wmContent();
+        var all = [].slice.call(wmTabs.children).concat(content);
+        wm.content = content;
+        wmNav.setTiles(all);
+        var at = tab;
+        if (focusMode === "selected" || focusMode === "first") {
+            at = 4;
+            if (focusMode === "selected") {
+                for (var i = 0; i < content.length; i++) if (content[i].classList.contains("is-selected")) { at = 4 + i; break; }
+            }
+        }
+        wm.building = false;
+        wmNav.focus(Math.min(at, all.length - 1));
+    }
+
+    function wmHintText(txt) { wmHint.textContent = txt || ""; }
+    function wmOptVisible(row) {
+        var view = 348, top = row.offsetTop, h = row.offsetHeight;
+        if (top + wm.optsY < 8) wm.optsY = -top + 8;
+        else if (top + h + wm.optsY > view - 8) wm.optsY = view - 8 - top - h;
+        if (wm.optsList) wm.optsList.style.transform = "translateY(" + wm.optsY + "px)";
+    }
+
+    function wmFocus(i, elm) {
+        if (!wm || wm.building) return;
+        if (elm._tab !== undefined) {
+            if (elm._tab !== wm.tab) { wmShowTab(elm._tab, "tab"); return; }
+            wmPreviewShow(null);
+            wmHintText(APL.t("▼ to choose, ◀ ▶ for the other tabs, Back to leave."));
+            return;
+        }
+        if (elm._kind === "option") {
+            wmPreviewShow(null);
+            wmOptVisible(elm);
+            wmHintText(elm._item.desc || elm._item.label);
+            return;
+        }
+        wmPreviewShow(elm._over || null);
+        wmHintText(elm._label + " — " + APL.t("OK to apply."));
+    }
+
+    function wmReselect(kind, id) {
+        (wm.content || []).forEach(function (t) {
+            if (t._kind === kind) t.classList.toggle("is-selected", t._id === id);
+        });
+    }
+    function wmChangeOption(row, dir) {
+        var item = row._item;
+        if (item.type === "toggle") {
+            sys.setPref(item.key, dir > 0 ? true : dir < 0 ? false : !sys.pref(item.key));
+        } else if (item.type === "choice" && item.options && item.options.length) {
+            var at = 0, v = sys.pref(item.key);
+            item.options.forEach(function (o, k) { if (o[0] === v) at = k; });
+            var next = item.options[(at + (dir || 1) + item.options.length) % item.options.length];
+            sys.setPref(item.key, next[0]);
+            if (item.apply) item.apply(next[0]);
+        } else return;
+        refreshRow(row);
+        wmPreviewShow(null);
+        wmHintText(item.desc || item.label);
+    }
+
+    function wmSelect(i, elm) {
+        if (!wm) return;
+        if (elm._tab !== undefined) { wmShowTab(elm._tab, "selected"); return; }
+        if (elm._kind === "layout") {
+            if (elm._id !== "custom" && APL.weather.setTheme) APL.weather.setTheme(wm.pre, elm._id);
+            wmReselect("layout", elm._id);
+            wmPreviewShow(null);
+            wmHintText(elm._label + " — " + APL.t("Applied."));
+        } else if (elm._kind === "font") {
+            sys.setPref(wm.pre + "Font", elm._id);
+            sys.setPref(wm.pre + "Theme", "custom");
+            wmReselect("font", elm._id);
+            wmPreviewShow(null);
+            wmHintText(elm._label + " — " + APL.t("Applied."));
+        } else if (elm._kind === "color") {
+            sys.setPref(wm.pre + "Tone", elm._id);
+            wmReselect("color", elm._id);
+            wmPreviewShow(null);
+            wmHintText(elm._label + " — " + APL.t("Applied."));
+        } else if (elm._kind === "option") {
+            wmChangeOption(elm, 0);
+        }
+    }
+
+    function wmKey(code) {
+        var elm = wmNav && wmNav.current();
+        if (elm && elm._kind === "option" && (code === APL.KEY.LEFT || code === APL.KEY.RIGHT)) {
+            wmChangeOption(elm, code === APL.KEY.RIGHT ? 1 : -1);
+            return true;
+        }
+        return false;
+    }
+
+    function wmTick() {
+        if (!wm) return;
+        if (wm.preview) wm.preview.tick();
+        wm.minis.forEach(function (c) { c.tick(); });
+        wm.timer = global.setTimeout(wmTick, 60000 - (Date.now() % 60000) + 80);
+    }
+
+    function openClockMenu(node) {
+        if (!wmRoot) wmBuild();
+        wm = { pre: node.preview, node: node, tab: 0, preview: null, minis: [], content: [], optRows: [], optsY: 0, optsList: null, timer: null, building: false };
+        wmTitle.textContent = node.label;
+        wmTabs.innerHTML = "";
+        WM_TABS.forEach(function (label, i) {
+            var t = el("div", "wmenu__tab");
+            t.textContent = APL.t(label);
+            t._tab = i;
+            wmTabs.appendChild(t);
+        });
+        wmPreview.innerHTML = "";
+        wmPreview.classList.remove("is-light", "is-off");
+        wmRoot.classList.add("is-open");       // shown first: the preview and the tiles are measured to fit
+        wm.preview = APL.weather.makeClock(wm.pre, "preview", wmPreview);
+        wmPreviewShow(null);
+        APL.pushNav(wmNav);
+        wmShowTab(0, "selected");
+        wmTick();
+    }
+
+    function wmClose() {
+        if (!wm) return;
+        global.clearTimeout(wm.timer);
+        wm = null;
+        wmRoot.classList.remove("is-open");
+        APL.popNav(wmNav);
+        var row = nav && nav.current();
+        if (row && isOpen) describe(row);
+    }
+
     /* ---------- open / close ---------- */
     /* sectionLabel: the English name of a top-level menu ("Connection"), translated or not. */
     function open(sectionLabel) {
@@ -474,6 +748,7 @@
     }
 
     function close() {
+        if (wm) wmClose();
         if (!root) return;
         // A slider write pending when Settings closes must not fire later
         // for a row that is gone: clear every per-item timer we can reach.

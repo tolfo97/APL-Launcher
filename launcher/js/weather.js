@@ -282,19 +282,20 @@
         APL.popNav(nav);
     }
 
-    /* ---------- the clocks (Settings > Appearance > Big Clock, Settings > Screen Saver > Clock) ----------
-       The time as digits (on one line, the hour over the minutes, or staggered on a diagonal) or as an analog face, then
+    /* ---------- the clocks (Settings > Home Screen > Widgets, Settings > Screen Saver > Clock) ----------
+       The time as digits (on one line, the hour over the minutes, or in a diagonal cascade) or as an analog face, then
        the date and the weather, in glass, where and as large as chosen. Only text and one small SVG, drawn again once a
        minute, on the minute: no filters, no blur, nothing that costs the screen anything between two minutes.
        The Home Screen has one ("bigClock…" settings), the screen saver another ("saverClock…"), and the card of Settings
-       draws a third that shows the look of the row under the cursor (preview). */
+       draws a third that shows the look of the row under the cursor (preview). The preference keys keep their old
+       "bigClock"/"saverClock" names: renaming them would lose what users already set. */
     var BC_SIZE = { tiny: 0.3, small: 0.7, medium: 1, large: 1.3, huge: 1.6, giant: 2.3 };
     /* "light" has no .bc-tone-light rule in css/launcher.css on purpose: the clock's default variables already
        are the light tone (white digits), so it falls through to them, as the bright tones fall through to the
        dark card. Only the tones that differ from the default get a rule. */
     var BC_TONES = ["auto", "light", "dark", "cyan", "green", "yellow", "orange", "pink", "violet"];
     var BC_FACES = ["ticks", "dots", "numbers", "roman", "plain"];
-    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "Opacity", "Tone", "Date", "Weather", "Forecast", "Card"];
+    var BC_KEYS = ["Style", "Orient", "Face", "Font", "Detail", "Size", "Align", "VPos", "Opacity", "Tone", "Date", "Weather", "WxPos", "Forecast", "Card"];
     var BC_PREVIEW = 0.62;      // the clock in the card of Settings, against its real size
     /* The themes: a whole look in one choice. Each one sets these settings of a clock (after its prefix: "bigClock" + "Style"…). */
     var BC_THEMES = [
@@ -472,10 +473,12 @@
                 style: style === "analog" ? "analog" : "digital",
                 orient: pick(orient, ["horizontal", "vertical", "diagonal"], "horizontal"),
                 face: pick(val("Face"), BC_FACES, "ticks"),
-                font: pick(val("Font"), ["bold", "thin", "outline"], "bold"),
+                font: pick(val("Font"), ["bold", "regular", "thin", "outline"], "bold"),
                 detail: pick(val("Detail"), ["none", "underline", "lines", "frame"], "none"),
                 size: BC_SIZE[size] || 1,
                 align: c.side || pick(align, ["left", "center", "right"], "right"),
+                vpos: pick(val("VPos"), ["standard", "top"], "standard"),
+                wxPos: pick(val("WxPos"), ["below", "beside"], "below"),
                 tone: pick(val("Tone"), BC_TONES, "auto"),
                 op: typeof op === "number" && op >= 20 && op <= 100 ? op / 100 : 1,
                 date: !!val("Date"), wx: !!val("Weather"), fc: !!val("Forecast"), card: pick(val("Card"), ["off", "hours", "days"], "off")
@@ -584,9 +587,10 @@
         /* in the card of Settings: smaller than life, to fit, on a dark card (a light one for the dark tone) */
         function fit() {
             var s = BC_PREVIEW, room = (host && host.clientWidth ? host.clientWidth : 560) - 90;
+            var roomH = host && host.clientHeight ? host.clientHeight - 60 : room;
             var w = c.el.offsetWidth * s, h = c.el.offsetHeight * s;
             if (w > room) s *= room / w;
-            if (h > room) s *= room / h;
+            if (h > roomH) s *= roomH / h;
             c.el.style.transform = "translate(-50%, -50%) scale(" + s.toFixed(3) + ")";
             if (host) host.classList.toggle("is-light", L.tone === "dark");
         }
@@ -606,6 +610,7 @@
             L = look();
             var det = L.style === "analog" && L.detail !== "frame" ? "none" : L.detail;
             c.el.className = "bigclock is-" + mode + " bc-" + L.style + (L.style === "digital" ? " bc-" + L.orient : "") + " bc-" + L.align +
+                             (L.vpos === "top" ? " bc-vpos-top" : "") + (L.wxPos === "beside" ? " bc-wx-beside" : "") +
                              " bc-font-" + L.font + " bc-det-" + det + " bc-tone-" + L.tone +
                              (L.op >= 1 ? " bc-solid" : "") + (L.tone === "auto" && known ? " is-known" : "") + (L.tone === "auto" && dark ? " is-dark" : "");
             c.el.style.setProperty("--bcs", String(L.size));
@@ -673,6 +678,7 @@
         refresh: function () { start(); load(true); },
         makeClock: makeClock,                   // the screen saver's clock (screensaver.js)
         themes: BC_THEMES.map(function (t) { return t[0]; }),
+        tones: BC_TONES.slice(),
         setTheme: setTheme,
         preview: preview,
         previewOver: previewOver

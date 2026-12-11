@@ -1,8 +1,8 @@
 {
- "version": "1.99.38",
+ "version": "1.99.39",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Minor cleanup from the 1.99.31 review: bounded caches, guards, dead code removed",
+ "notes": "Widgets: visual menu like the phone (Layout, Font, Color, Options), diagonal cascade, weather beside or below, top position",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
