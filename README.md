@@ -51,7 +51,7 @@ Versão por versão: [CHANGELOG.md](CHANGELOG.md).
 
 LG e Android TV: o código é o do [original](README.upstream.md), que explica a instalação. Lá os links de download são do repositório do Knikt; aqui, use as releases deste.
 
-**Depois disso, a TV se atualiza sozinha.** Ao abrir, o launcher consulta `launcher/version.json` na branch `main` deste repositório e baixa a versão nova se ela for maior que a instalada. Se a versão baixada travar ou não mostrar nada em 15 segundos, ela é descartada e a instalada volta. Mudanças nas permissões (`config.xml`) ou no loader (`boot.js`) não chegam pela rede: a TV avisa que é preciso instalar de novo com o Setup.
+**Depois disso, a TV se atualiza sozinha.** Ao abrir, o launcher consulta `launcher/version.json` na branch do canal atual deste repositório e baixa a versão nova se ela for maior que a instalada. Aqui no laboratório só existe o canal Estável (branch `main`); na Aurora há também o canal Teste (branch `teste`), com as versões ainda em teste antes de serem aprovadas — troque de canal em *Ajustes › Suporte › Atualização do launcher*, onde ele existir. Se a versão baixada travar ou não mostrar nada em 15 segundos, ela é descartada e a instalada volta. Mudanças nas permissões (`config.xml`) ou no loader (`boot.js`) não chegam pela rede: a TV avisa que é preciso instalar de novo com o Setup.
 
 ## Chaves de API
 

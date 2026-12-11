@@ -853,7 +853,7 @@ window.APL_LANG_PT = {
     "Version {v} available: run APL Launcher Setup again on the PC (just once)": "Versão {v} disponível: execute o APL Launcher Setup novamente no PC (apenas uma vez)",
     "Update {v} installed — {notes}": "Atualização {v} instalada: {notes}",
     "new launcher features": "novos recursos do launcher",
-    "Update failed: the launcher's GitHub repository is private (it must be public).": "Falha na atualização: o repositório do launcher no GitHub é privado (precisa ser público).",
+    "Update failed: the update was not found.": "Falha na atualização: a atualização não foi encontrada.",
     "Update failed: {error}. Try again later.": "Falha na atualização: {error}. Tente novamente mais tarde.",
     "the update file is invalid": "o arquivo da atualização é inválido",
     "timed out": "tempo esgotado",

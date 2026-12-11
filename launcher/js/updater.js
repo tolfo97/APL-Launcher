@@ -125,7 +125,9 @@
         }).catch(function (e) {
             if (!manual) return;
             if (isTimeout(e)) APL.toast(APL.t("Update failed: {error}. Try again later.", { error: APL.t("timed out") }));
-            else if (/HTTP 404/.test(e.message || "")) APL.toast(APL.t("Update failed: the launcher's GitHub repository is private (it must be public)."));
+            /* A 404 from raw.githubusercontent.com only says the file was not found: it cannot tell a
+               missing branch apart from a private repository, so the message must not claim either. */
+            else if (/HTTP 404/.test(e.message || "")) APL.toast(APL.t("Update failed: the update was not found."));
             else APL.toast(APL.t("Update failed: {error}. Try again later.", { error: (e && e.message) || APL.t("no network") }));
         }).then(function () { busy = false; });
     }
@@ -142,10 +144,13 @@
     }
 
     /* The update channel (boot.js): "stable" follows the approved versions, "test" the ones still being tried.
-       Only a loader that knows channels (U.CHANNELS) has them. Changing it forgets the downloaded version,
-       restarts, and the first check of the new channel runs a few seconds after the start. */
+       Only a loader that knows channels (U.CHANNELS) has them, and only Aurora has a Test channel
+       (boot.js: CHANNELS has "test" only when REPO is tolfo97/Aurora). In the laboratory there is
+       nothing to switch to, so the channel rows stay hidden and setChannel() refuses everything.
+       Changing it forgets the downloaded version, restarts, and the first check of the new channel
+       runs a few seconds after the start. */
     function channel() { return U.CHANNEL || "stable"; }
-    function hasChannels() { return !!U.CHANNELS && !APL.ccOverlay && !(APL.platform && !APL.platform.updates); }
+    function hasChannels() { return !!U.CHANNELS && !!U.CHANNELS.test && !APL.ccOverlay && !(APL.platform && !APL.platform.updates); }
     function setChannel(c) {
         if (!hasChannels() || !U.CHANNELS.hasOwnProperty(c) || c === channel()) return;
         try {

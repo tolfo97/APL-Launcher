@@ -21,8 +21,14 @@
     var REPO = "tolfo97/APL-Launcher";   // this fork: the screen updates itself from here (the author's releases would replace our changes)
     /* Update channels: the branch each one follows. Stable is what has been approved; Test comes first, to be
        tried on the screen before the approval (Settings › Support › Launcher Update). The choice is kept
-       in "apl.channel" because this file runs before the settings are read. */
-    var CHANNELS = { stable: "main", test: "teste" };
+       in "apl.channel" because this file runs before the settings are read.
+       The Test channel only exists in Aurora (tolfo97/Aurora), which has a `teste` branch; the laboratory
+       (this repository) has no `teste` branch, so here only Stable is offered. The repository is the
+       distinction: tools/aurora/export.py rewrites REPO to tolfo97/Aurora when it builds Aurora, so the
+       same code gets both channels there. A screen that had Test stored ("apl.channel") falls back to
+       Stable here, because "test" is not in CHANNELS, and any download kept from `teste` is dropped
+       below (its branch no longer matches). */
+    var CHANNELS = REPO === "tolfo97/Aurora" ? { stable: "main", test: "teste" } : { stable: "main" };
     var CHANNEL = (function () {
         try { var c = global.localStorage.getItem("apl.channel"); return CHANNELS.hasOwnProperty(c) ? c : "stable"; } catch (e) { return "stable"; }
     })();

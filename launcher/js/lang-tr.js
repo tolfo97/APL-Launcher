@@ -653,7 +653,7 @@ window.APL_LANG_TR = {
     "Version {v} available: run APL Launcher Setup again on the PC (just once)": "Sürüm {v} kullanılabilir: PC'de APL Launcher Setup'ı yeniden çalıştır (yalnızca bir kez)",
     "Update {v} installed — {notes}": "{v} güncellemesi yüklendi — {notes}",
     "new launcher features": "yeni launcher özellikleri",
-    "Update failed: the launcher's GitHub repository is private (it must be public).": "Güncelleme başarısız: launcher'ın GitHub deposu özel (herkese açık olmalı).",
+    "Update failed: the update was not found.": "Güncelleme başarısız: güncelleme bulunamadı.",
     "Update failed: {error}. Try again later.": "Güncelleme başarısız: {error}. Daha sonra yeniden dene.",
     "no network": "ağ yok",
     "Going back to the installed version…": "Yüklü sürüme dönülüyor…",
