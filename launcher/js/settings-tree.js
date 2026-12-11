@@ -49,8 +49,9 @@
 
     /* A menu whose card shows a clock (weather.js, preview): the look of the row under the cursor. */
     function previewing(pre, m) { m.preview = pre; return m; }
-    /* The settings of a clock (weather.js): the Big Clock of the Home Screen and the clock of the screen saver have the same ones. A theme
-       sets several at once; changing one by hand makes the theme Custom. */
+    /* The settings of a clock (weather.js): the Widgets of the Home Screen and the clock of the screen saver have the same ones. A theme
+       sets several at once; changing one by hand makes the theme Custom. The preference keys keep their old "bigClock"/"saverClock"
+       names on purpose: renaming them would lose what users already set. Only the words on screen changed. */
     function clockItems(pre) {
         var saver = pre === "saverClock", W = APL.weather || {};
         function custom() { sys.setPref(pre + "Theme", "custom"); }
@@ -70,12 +71,12 @@
                 APL.t("A digital clock, or an analog one with hands."), custom),
             choice(APL.t("Orientation"), pre + "Orient",
                 [["horizontal", APL.t("Horizontal")], ["vertical", APL.t("Vertical")], ["diagonal", APL.t("Diagonal")]],
-                APL.t("The digits on one line, the hour over the minutes, or staggered on a diagonal. Digital clock only."), custom),
+                APL.t("The digits on one line, the hour over the minutes, or the hour at the top left and the minutes at the bottom right. Digital clock only."), custom),
             choice(APL.t("Dial"), pre + "Face",
                 [["ticks", APL.t("Marks")], ["dots", APL.t("Dots")], ["numbers", APL.t("Numbers")], ["roman", APL.t("Roman Numerals")], ["plain", APL.t("Plain")]],
                 APL.t("The marks around the analog clock. Analog clock only."), custom),
-            choice(APL.t("Font"), pre + "Font", [["bold", APL.t("Bold")], ["thin", APL.t("Thin")], ["outline", APL.t("Outline")]],
-                APL.t("The weight of the digits: bold glass, thin glass, or only an outline."), custom),
+            choice(APL.t("Font"), pre + "Font", [["bold", APL.t("Bold")], ["regular", APL.t("Regular")], ["thin", APL.t("Thin")], ["outline", APL.t("Outline")]],
+                APL.t("The weight of the digits: bold, regular or thin glass, or only an outline."), custom),
             choice(APL.t("Detail"), pre + "Detail",
                 [["none", APL.t("None")], ["underline", APL.t("Underline")], ["lines", APL.t("Two Lines")], ["frame", APL.t("Frame")]],
                 APL.t("A line under the time, two lines, or a glass frame around everything."), custom),
@@ -83,7 +84,10 @@
                 saver ? APL.t("Automatic: small over the videos and the artwork, larger for the clock on black.") : APL.t("The size of the clock and of what is under it.")),
             choice(APL.t("Alignment"), pre + "Align",
                 auto.concat([["left", APL.t("Align Left")], ["center", APL.t("Align Center")], ["right", APL.t("Align Right")]]),
-                saver ? APL.t("Where the clock sits on the screen saver. Automatic: the top right, or the center for the clock on black.") : APL.t("Where the clock sits at the top of the Home Screen.")),
+                saver ? APL.t("Where the clock sits on the screen saver. Automatic: the top right, or the center for the clock on black.") : APL.t("Where the widgets sit across the Home Screen: left, center or right.")),
+            choice(APL.t("Vertical Position"), pre + "VPos",
+                [["standard", APL.t("Standard")], ["top", APL.t("Top")]],
+                saver ? APL.t("The clock at the top of the screen saver, or in its usual place.") : APL.t("The widgets at the top of the Home Screen, or in their usual place."), custom),
             choice(APL.t("Opacity"), pre + "Opacity",
                 [[100, "100%"], [90, "90%"], [80, "80%"], [70, "70%"], [60, "60%"], [50, "50%"], [40, "40%"], [30, "30%"]],
                 APL.t("How much of the picture shows through the clock.")),
@@ -92,6 +96,9 @@
             toggle(APL.t("Date"), pre + "Date", APL.t("The day of the week and the date under the time.")),
             toggle(APL.t("Weather"), pre + "Weather",
                 APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in Appearance › Weather.")),
+            choice(APL.t("Weather Position"), pre + "WxPos",
+                [["below", APL.t("Below")], ["beside", APL.t("Beside")]],
+                APL.t("The weather line under the time, or beside it."), custom),
             toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather.")),
             choice(APL.t("Weather Card"), pre + "Card", [["off", APL.t("Off")], ["hours", APL.t("Hourly")], ["days", APL.t("Next Days")]],
                 APL.t("A card under the time: hour by hour with the chance of rain, or the next days with their high and low and the air quality. Needs the weather on, with a city, in Appearance › Weather."),
@@ -159,10 +166,6 @@
             menu(APL.t("Appearance"), "sun", [
                 choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
                     APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
-                /* The big clock (weather.js): digits or an analog face, with the date and the weather; the card shows it */
-                previewing("bigClock", menu(APL.t("Big Clock"), "timer",
-                    [toggle(APL.t("Show the Big Clock"), "bigClock", APL.t("The time in large glass digits on the Home Screen, with the date and the weather."))].concat(clockItems("bigClock")),
-                    APL.t("The time, the date and the weather in glass, on the Home Screen."))),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [
@@ -214,6 +217,11 @@
 
             /* -------- Home Screen -------- */
             menu(APL.t("Home Screen"), "grid", [
+                /* The widgets (weather.js): digits or an analog face, with the date and the weather; the card shows it.
+                   Moved here from Appearance in 1.99.39: they belong to the Home Screen, not to how it looks. */
+                previewing("bigClock", menu(APL.t("Widgets"), "timer",
+                    [toggle(APL.t("Show Widgets"), "bigClock", APL.t("The widgets on the Home Screen: the time in large glass digits, with the date and the weather."))].concat(clockItems("bigClock")),
+                    APL.t("Widgets on the Home Screen: the time, the date and the weather in glass."))),
                 menu(APL.t("Show on Home Screen"), "apps", [
                     // The launcher's own Smart Hub tile first: the way out to Samsung's home
                     { type: "hide", label: "Smart Hub", id: "apl.samsunghome",
@@ -233,7 +241,7 @@
                     APL.t("Search also finds the apps hidden from the Home Screen. Off: only what the Home Screen and its folders show.")),
                 toggle(APL.t("Full Screen Hint"), "showHint", APL.t("Shows “Press ▲ for full screen” on the Home Screen.")),
                 toggle(APL.t("Return to the Launcher"), "homeReturn", APL.t("When an app closes, the screen comes back here instead of the Samsung home screen."))
-            ], APL.t("The apps shown, their order, and coming back here.")),
+            ], APL.t("The widgets, the apps shown, their order, and coming back here.")),
 
             /* -------- Remote and Devices -------- */
             menu(APL.t("Remote and Devices"), "remote", [
@@ -317,13 +325,13 @@
                 choice(APL.t("Start After"), "screensaverDelay",
                     [[0, APL.t("Never")], [2, APL.t("2 minutes")], [5, APL.t("5 minutes")], [10, APL.t("10 minutes")], [15, APL.t("15 minutes")], [30, APL.t("30 minutes")]],
                     APL.t("Idle time on the Home Screen before the screen saver starts.")),
-                choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Large clock over the artwork")], ["dark", APL.t("Clock on black")]],
+                choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
                     APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork.")),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
                     (APL.sys.isOled && APL.sys.isOled() ? " " + APL.t("This screen is an OLED: it's on unless you turn it off.") : "")),
-                /* The clock of the screen saver (weather.js): the same settings as the Big Clock */
+                /* The clock of the screen saver (weather.js): the same settings as the Widgets */
                 previewing("saverClock", menu(APL.t("Clock"), "timer", clockItems("saverClock"),
                     APL.t("The clock of the screen saver: its look, its size and where it sits."))),
                 menu(APL.t("Aerial Themes"), "photo", [
