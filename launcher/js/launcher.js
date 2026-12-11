@@ -2319,7 +2319,7 @@
             else if (APL.switcher && !APL.switcher.isOpen()) APL.switcher.open();
         }
         else if (action === "settings") APL.settings.open();
-        else if (action === "connexions") APL.settings.open(APL.t("Connection"));
+        else if (action === "connexions") APL.settings.open(APL.t("Network"));
         // The Control Center drawn over the apps (LG, webos.js) asks for the launcher's own pages
         else if (action.indexOf("settings:") === 0) APL.settings.open(action.substr(9));
         else if (action === "sources") APL.openSources();

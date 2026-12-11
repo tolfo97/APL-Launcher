@@ -1,8 +1,8 @@
 {
- "version": "1.99.40",
+ "version": "1.99.41",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "warmDock duplicate fixed: the glass panes of the dock are baked at start-up again (warmDockGlass), the art cache warming keeps its name",
+ "notes": "tvOS 27 reformulation: Liquid Glass everywhere, Settings in tvOS order (General, Video and Audio, AirPlay and Devices, Apps, Network, Accessibility, Screen Savers, System), visual grids for wallpaper/theme/language/screen saver/apps, reorganized Control Center, incremental Settings render, slider state out of the tree",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

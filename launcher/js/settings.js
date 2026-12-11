@@ -136,32 +136,36 @@
        the last key press. One timer per item: with a single shared timer,
        adjusting slider A and then slider B within 350 ms cancelled A's
        write (the shown value stayed, but it was never saved). */
+    /* Slider state lives here, keyed by the setting's id — not on the tree item, so rebuilding
+       or reorganising the tree can never carry a stale value, step count or timer with it. */
+    var sliderState = {};
     function nativeSlide(item, row, direction) {
         var d = sys.native.info(item.id) || { min: 0, max: 1, step: 1 }, slot = row.querySelector(".srow__value");
+        var st = sliderState[item.id] || (sliderState[item.id] = {});
         function step(steps) {
-            item._value = Math.max(d.min, Math.min(d.max, item._value + steps * (d.step || 1)));
-            setValue(slot, nativeText(item, item._value));
-            clearTimeout(item._timer);
-            item._timer = setTimeout(function () {
-                sys.native.set(item.id, item._value).catch(function (e) {
+            st.value = Math.max(d.min, Math.min(d.max, st.value + steps * (d.step || 1)));
+            setValue(slot, nativeText(item, st.value));
+            clearTimeout(st.timer);
+            st.timer = setTimeout(function () {
+                sys.native.set(item.id, st.value).catch(function (e) {
                     APL.toast((e && e.message) || APL.t("The screen refused this setting for now"));
-                    item._value = undefined;
+                    st.value = undefined;
                     fillValue(row);
                 });
             }, 350);
         }
-        if (item._value !== undefined) { step(direction); return; }
+        if (st.value !== undefined) { step(direction); return; }
         // Value not read yet: key presses add up while waiting for the screen's answer
-        item._steps = (item._steps || 0) + direction;
-        if (item._reading) return;
-        item._reading = true;
+        st.steps = (st.steps || 0) + direction;
+        if (st.reading) return;
+        st.reading = true;
         sys.native.get(item.id).then(function (v) {
-            var steps = item._steps;
-            item._reading = false;
-            item._steps = 0;
-            item._value = v;
+            var steps = st.steps;
+            st.reading = false;
+            st.steps = 0;
+            st.value = v;
             step(steps);
-        }, function (e) { item._reading = false; item._steps = 0; APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
+        }, function (e) { st.reading = false; st.steps = 0; APL.toast((e && e.message) || APL.t("The screen refused this setting for now")); });
     }
 
     function accessory(item) {
@@ -247,7 +251,12 @@
                 listEl.appendChild(h);
                 return;
             }
-            var r = makeRow(item);
+            /* Incremental render: a row already built for this item is reused (its value is
+               read again), instead of rebuilding every row on every entry. Long lists
+               (apps, Aerial places) then cost a refresh, not dozens of new nodes. */
+            var r = item._srow;
+            if (r) { r.classList.remove("is-focused"); refreshRow(r); }
+            else { r = makeRow(item); item._srow = r; }
             listEl.appendChild(r);
             rows.push(r);
         });
@@ -322,11 +331,13 @@
                 L.index = i;
                 /* Widgets / the screen saver's Clock: the visual picker (above), not the list */
                 if (item.preview && APL.weather && APL.weather.makeClock) { openClockMenu(item); break; }
+                if (item.visual) { openGridPicker(item); break; }
                 levels.push({ node: item, index: 0 });
                 render("fwd");
                 break;
             case "choice":
                 L.index = i;
+                if (item.visual) { openGridPicker(item); break; }
                 var sel = sys.pref(item.key), selIndex = 0;
                 var opts = item.options.map(function (o, k) {
                     if (o[0] === sel) selIndex = k;
@@ -720,6 +731,179 @@
         if (row && isOpen) describe(row);
     }
 
+
+    /* ---------- the visual grid picker (tvOS 27) ----------
+       One reusable picker for everything whose content is visual, in the spirit of the Widgets
+       menu above: a preview on top, a grid of real tiles below, focus previews, OK applies and
+       stays, Back leaves. Used by Wallpaper, Theme, Language, the screen saver Type, the Aerial
+       Themes/Places and Show on Home Screen (apps with their icons). Everything else stays a
+       tvOS list. Tiles are drawn from data already here (wallpaper pictures/gradients, app
+       icons, line icons): nothing is fetched to draw the grid. */
+    var gp = null, gpRoot = null, gpTitle = null, gpPreview = null, gpHint = null, gpBody = null, gpNav = null;
+    var GP_ICONS = { aerial: "photo", art: "apps", clock: "timer", dark: "moon",
+                     cityscape: "display", space: "sparkle", underwater: "drop", landscape: "photo" };
+    function gpBuild() {
+        gpRoot = el("section", "wmenu gpick");
+        gpTitle = el("h1", "wmenu__title");
+        gpPreview = el("div", "wmenu__preview gpick__preview");
+        var panel = el("div", "wmenu__panel gpick__panel");
+        gpHint = el("p", "wmenu__hint");
+        gpBody = el("div", "wmenu__body gpick__body");
+        panel.appendChild(gpHint); panel.appendChild(gpBody);
+        gpRoot.appendChild(gpTitle); gpRoot.appendChild(gpPreview); gpRoot.appendChild(panel);
+        document.body.appendChild(gpRoot);
+        gpNav = new APL.Nav({ onFocus: gpFocus, onSelect: gpSelect, onBack: gpBack, onKey: function () { return false; } });
+    }
+    function gpWallpaper(id) {
+        var all = APL.wallpapers ? APL.wallpapers.list() : [], i;
+        for (i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+        return null;
+    }
+    function gpArt(tile, item, value, label) {
+        var art = el("div", "gpick__art"), kind = gp.kind;
+        if (kind === "wallpaper") {
+            var w = gpWallpaper(value);
+            if (w && w.url) art.style.backgroundImage = "url(" + w.url + ")";
+            else if (w && w.css) art.style.background = w.css;
+        } else if (kind === "theme") {
+            art.style.background = value === "light" ? "linear-gradient(160deg,#f5f5f7,#cfd6e4)"
+                : value === "dark" ? "linear-gradient(160deg,#3b5080,#101d3d)"
+                : "linear-gradient(90deg,#f5f5f7 50%,#172544 50%)";
+        } else if (kind === "language") {
+            var big = el("div", "gpick__big"); big.textContent = label; art.appendChild(big);
+        } else if (kind === "apps") {
+            if (item && item.icon) {
+                var img = el("img", "gpick__icon"); img.alt = ""; img.src = item.icon;
+                img.onerror = function () { img.style.display = "none"; };
+                art.appendChild(img);
+            } else {
+                var letter = el("div", "gpick__big"); letter.textContent = (label || "?").charAt(0); art.appendChild(letter);
+            }
+        } else {
+            art.innerHTML = APL.icon(GP_ICONS[value] || (item && item.icon) || "photo", 72, 1.5);
+        }
+        tile.appendChild(art);
+    }
+    function gpTile(label, selected, state) {
+        var t = el("div", "wmenu__tile gpick__tile" + (selected ? " is-selected" : ""));
+        t._label = label;
+        return t;
+    }
+    function gpFinishTile(tile, label, state) {
+        var l = el("div", "wmenu__tlabel"); l.textContent = label; tile.appendChild(l);
+        if (state !== undefined) {
+            var st = el("div", "gpick__state"); st.textContent = state; tile.appendChild(st); tile._state = st;
+        }
+    }
+    function gpShow(item) {
+        gp.item = item; gp.kind = item.visual;
+        gpTitle.textContent = item.label;
+        gpBody.innerHTML = "";
+        var wrap = el("div", "gpick__wrap"), grid = el("div", "wmenu__grid gpick__grid");
+        gp.wrap = wrap; gp.grid = grid; gp.y = 0;
+        wrap.appendChild(grid); gpBody.appendChild(wrap);
+        var tiles = [], selAt = 0;
+        if (item.type === "choice") {
+            var cur = sys.pref(item.key);
+            (item.options || []).forEach(function (o, i) {
+                var tile = gpTile(o[1], o[0] === cur);
+                tile._value = o[0];
+                gpArt(tile, item, o[0], o[1]);
+                gpFinishTile(tile, o[1]);
+                grid.appendChild(tile); tiles.push(tile);
+                if (o[0] === cur) selAt = i;
+            });
+        } else {
+            (item.children || []).forEach(function (child, i) {
+                var isMenu = child.type === "menu";
+                var on = isMenu ? false
+                    : child.type === "hide" ? (sys.pref("hiddenApps") || []).indexOf(child.id) === -1
+                    : (sys.pref("aerialHidden") || []).indexOf(child.token) === -1;
+                var tile = gpTile(child.label, on && !isMenu);
+                tile._child = child;
+                gpArt(tile, child, child.token || child.id, child.label);
+                gpFinishTile(tile, child.label, isMenu ? APL.t("Choose") : on ? (child.type === "hide" ? APL.t("Visible") : APL.t("Show"))
+                                                                                  : (child.type === "hide" ? APL.t("Hidden") : APL.t("Hide")));
+                grid.appendChild(tile); tiles.push(tile);
+            });
+        }
+        gp.tiles = tiles;
+        gpNav.setTiles(tiles);
+        gpNav.focus(Math.min(selAt, tiles.length - 1));
+    }
+    function gpPreviewShow(tile) {
+        gpPreview.innerHTML = "";
+        gpPreview.style.background = "";
+        var label = el("div", "gpick__prevlabel");
+        label.textContent = tile._label || "";
+        if (gp.kind === "wallpaper") {
+            var w = gpWallpaper(tile._value);
+            if (w && w.url) gpPreview.style.backgroundImage = "url(" + w.url + ")";
+            else if (w && w.css) gpPreview.style.background = w.css;
+        } else if (gp.kind === "theme") {
+            gpPreview.style.background = tile._value === "light" ? "linear-gradient(160deg,#f5f5f7,#cfd6e4)"
+                : tile._value === "dark" ? "linear-gradient(160deg,#3b5080,#101d3d)"
+                : "linear-gradient(90deg,#f5f5f7 50%,#172544 50%)";
+        }
+        gpPreview.appendChild(label);
+    }
+    function gpVisible(tile) {
+        var view = gp.wrap ? gp.wrap.clientHeight : 348, top = tile.offsetTop, h = tile.offsetHeight;
+        if (top + gp.y < 8) gp.y = -top + 8;
+        else if (top + h + gp.y > view - 8) gp.y = view - 8 - top - h;
+        if (gp.grid) gp.grid.style.transform = "translateY(" + gp.y + "px)";
+    }
+    function gpFocus(i, tile) {
+        if (!gp || !tile) return;
+        gpVisible(tile);
+        gpPreviewShow(tile);
+        var child = tile._child;
+        gpHint.textContent = (child && child.desc) || gp.item.desc || (tile._label + " — " + APL.t("OK to apply."));
+    }
+    function gpSelect(i, tile) {
+        if (!gp || !tile) return;
+        if (gp.item.type === "choice") {
+            sys.setPref(gp.item.key, tile._value);
+            if (gp.item.apply) gp.item.apply(tile._value);
+            gp.tiles.forEach(function (t) { t.classList.toggle("is-selected", t === tile); });
+            gpHint.textContent = tile._label + " — " + APL.t("Applied.");
+            return;
+        }
+        var child = tile._child;
+        if (!child) return;
+        if (child.type === "menu") { gp.stack.push(gp.item); gpShow(child); return; }
+        var key = child.type === "hide" ? "hiddenApps" : "aerialHidden";
+        var id = child.type === "hide" ? child.id : child.token;
+        var off = (sys.pref(key) || []).slice(), at = off.indexOf(id);
+        if (at === -1) off.push(id); else off.splice(at, 1);
+        sys.setPref(key, off);
+        var on = at !== -1;
+        tile.classList.toggle("is-selected", on);
+        if (tile._state) tile._state.textContent = on ? (child.type === "hide" ? APL.t("Visible") : APL.t("Show"))
+                                                      : (child.type === "hide" ? APL.t("Hidden") : APL.t("Hide"));
+        if (child.type === "hide" && APL.reloadApps) APL.reloadApps();
+    }
+    function openGridPicker(item) {
+        if (!gpRoot) gpBuild();
+        gp = { item: null, kind: null, tiles: [], stack: [], y: 0, wrap: null, grid: null };
+        gpRoot.classList.add("is-open");
+        APL.pushNav(gpNav);
+        gpShow(item);
+    }
+    function gpBack() {
+        if (!gp) return;
+        if (gp.stack.length) { gpShow(gp.stack.pop()); return; }
+        gpCloseAll();
+        var row = nav && nav.current();
+        if (row && isOpen) { refreshRow(row); describe(row); }
+    }
+    function gpCloseAll() {
+        if (!gp) return;
+        gp = null;
+        gpRoot.classList.remove("is-open");
+        APL.popNav(gpNav);
+    }
+
     /* ---------- open / close ---------- */
     /* sectionLabel: the English name of a top-level menu ("Connection"), translated or not. */
     function open(sectionLabel) {
@@ -739,7 +923,7 @@
         // Performance mode: background = pre-blurred artwork of the selected app (no live blur).
         var bl = document.getElementById("bgBlur"), bgEl = root.firstChild;
         bgEl.style.background = (document.body.classList.contains("perf") && bl && bl.style.background)
-            ? "linear-gradient(160deg, rgba(36,84,168,0.62), rgba(10,26,66,0.86)), " + bl.style.background
+            ? "linear-gradient(160deg, rgba(44,68,118,0.72), rgba(13,23,52,0.90)), " + bl.style.background
             : "";
         root.classList.add("is-open");
         document.body.classList.add("has-settings");
@@ -749,12 +933,11 @@
 
     function close() {
         if (wm) wmClose();
+        if (gp) gpCloseAll();
         if (!root) return;
         // A slider write pending when Settings closes must not fire later
-        // for a row that is gone: clear every per-item timer we can reach.
-        levels.forEach(function (L) {
-            (L.node.children || []).forEach(function (it) { clearTimeout(it._timer); it._timer = null; });
-        });
+        // for a row that is gone: clear every slider timer.
+        Object.keys(sliderState).forEach(function (id) { clearTimeout(sliderState[id].timer); sliderState[id].timer = null; });
         root.classList.remove("is-open");
         document.body.classList.remove("has-settings");
         APL.popNav(nav);

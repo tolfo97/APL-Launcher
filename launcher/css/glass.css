@@ -88,7 +88,7 @@ body.glass .bg.is-slide > img { animation: none; }
     height: 1px;
     border-radius: 1px;
     pointer-events: none;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.42) 18%, rgba(255, 255, 255, 0.42) 82%, rgba(255, 255, 255, 0));
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.62) 18%, rgba(255, 255, 255, 0.62) 82%, rgba(255, 255, 255, 0));
 }
 /* The clock pill is round at both ends: a straight hairline sat above its curves like a stray reflection
    (an LG G5, drawn twice as thick in 4K). Its rim, which follows the curve, is its light instead. */
@@ -112,9 +112,10 @@ body.glass .search-hint::before { z-index: 1; }
     top: 0; right: 0; bottom: 0; left: 0;
     border-radius: inherit;
     background:
+        linear-gradient(165deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04) 42%, rgba(255, 255, 255, 0) 68%),
         linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0.01) 100%),
         linear-gradient(rgba(0, 0, 0, var(--glass-shade, 0)), rgba(0, 0, 0, var(--glass-shade, 0)));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 .cg__glass--direct::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0.01) 100%); }
 /* The light theme has dark text: a pale veil instead (--glass-veil), measured the same way,

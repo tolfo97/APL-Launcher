@@ -1,5 +1,5 @@
 /* ============================================================
-   APL Launcher — a reproduction of the tvOS 17/18 Home Screen
+   APL Launcher — a reproduction of the tvOS 27 Home Screen (Liquid Glass)
    1920x1080 surface. Measurements taken from Apple TV screenshots:
      dock      : x 42→1878, y 783→1008, radius 46, light glass
      icons     : 250x150, gap 50, radius 20, focus x1.2 with no outline
@@ -42,7 +42,46 @@
     --dock-top: 783px;
     --dock-h: 225px;
     --gap-x: 50px;
-    --radius: 20px;
+    --radius: 24px;
+    /* tvOS 27 Liquid Glass tokens (Lot 1, 1.99.41). One set of values for every glass surface:
+       Settings, Control Center, dock/row, cards and the Widgets menu. The glass itself is baked
+       once per picture (glass.js/glass.css); these tokens are only static gradients, specular
+       rims and shadows, so nothing filters or blurs live on the TV. */
+    --lg-ink: #fff;
+    --lg-ink-2: rgba(255,255,255,0.68);
+    --lg-ink-3: rgba(255,255,255,0.50);
+    --lg-fill: rgba(255,255,255,0.13);
+    --lg-fill-strong: rgba(255,255,255,0.22);
+    --lg-panel: rgba(24,27,38,0.80);
+    --lg-panel-solid: #1c1e28;
+    --lg-rim: inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1px 0 rgba(255,255,255,0.06), inset 0 0 0 1px rgba(255,255,255,0.10);
+    --lg-rim-soft: inset 0 1px 0 rgba(255,255,255,0.20), inset 0 0 0 1px rgba(255,255,255,0.07);
+    --lg-sheen: linear-gradient(165deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 42%, rgba(255,255,255,0) 68%);
+    --lg-focus-bg: #f5f5f7;
+    --lg-focus-ink: #1d1d1f;
+    --lg-focus-ink-2: #6e6e73;
+    --lg-focus-shadow: 0 22px 48px rgba(0,0,0,0.38), 0 4px 14px rgba(0,0,0,0.22);
+    --lg-shadow: 0 24px 56px rgba(0,0,0,0.34);
+    --lg-radius-panel: 48px;
+    --lg-radius-card: 36px;
+    --lg-radius-row: 999px;
+    --lg-spring: cubic-bezier(0.34, 1.28, 0.64, 1);
+}
+/* Light appearance: the same tokens, pale glass and dark ink (tvOS light mode). */
+body.theme-light {
+    --lg-ink: #1d1d1f;
+    --lg-ink-2: rgba(29,29,31,0.68);
+    --lg-ink-3: rgba(29,29,31,0.50);
+    --lg-fill: rgba(255,255,255,0.55);
+    --lg-fill-strong: rgba(255,255,255,0.82);
+    --lg-panel: rgba(248,248,252,0.86);
+    --lg-panel-solid: #f2f2f7;
+    --lg-rim: inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(29,29,31,0.05), inset 0 0 0 1px rgba(29,29,31,0.07);
+    --lg-rim-soft: inset 0 1px 0 rgba(255,255,255,0.85), inset 0 0 0 1px rgba(29,29,31,0.06);
+    --lg-sheen: linear-gradient(165deg, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.18) 42%, rgba(255,255,255,0) 68%);
+    --lg-focus-bg: #fff;
+    --lg-focus-shadow: 0 22px 48px rgba(0,0,0,0.24), 0 4px 14px rgba(0,0,0,0.12);
+    --lg-shadow: 0 24px 56px rgba(0,0,0,0.18);
 }
 
 html, body {
@@ -193,11 +232,9 @@ html, body {
     display: flex;
     align-items: center;
     gap: 16px;
-    border-radius: 30px;
-    background: rgba(40, 40, 46, 0.45);
-    -webkit-backdrop-filter: blur(30px) saturate(1.6);
-    backdrop-filter: blur(30px) saturate(1.6);
-    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    border-radius: var(--lg-radius-row);
+    background: var(--lg-sheen), rgba(40, 40, 46, 0.62);
+    box-shadow: var(--lg-rim), 0 10px 28px rgba(0,0,0,0.24);
     z-index: 10;
     transition: opacity 400ms ease;
 }
@@ -306,11 +343,9 @@ html, body {
     top: var(--dock-top);
     width: 1836px;
     height: var(--dock-h);
-    border-radius: 46px;
-    background: rgba(118, 118, 128, 0.24);           /* tvOS light glass */
-    -webkit-backdrop-filter: blur(50px) saturate(1.8);
-    backdrop-filter: blur(50px) saturate(1.8);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 0 0 1px rgba(255,255,255,0.05);
+    border-radius: 54px;                              /* tvOS 27: a rounder Liquid Glass dock */
+    background: var(--lg-sheen), rgba(118, 118, 128, 0.24);
+    box-shadow: var(--lg-rim), var(--lg-shadow);
 }
 .row0, .rows {
     display: grid;
@@ -342,7 +377,7 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.30);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), inset 0 0 0 1px rgba(255,255,255,0.06), 0 6px 16px rgba(0,0,0,0.30);
     transition: box-shadow 300ms var(--ease);
 }
 /* Light sheen that appears on focus */
@@ -352,7 +387,7 @@ html, body {
     top: 0; right: 0; bottom: 0; left: 0;
     border-radius: inherit;
     background:
-        linear-gradient(165deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.06) 38%, rgba(255,255,255,0) 60%);
+        linear-gradient(165deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.10) 34%, rgba(255,255,255,0) 62%), linear-gradient(0deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 22%);
     opacity: 0;
     transition: opacity 300ms var(--ease);
     pointer-events: none;
@@ -384,7 +419,7 @@ html, body {
 
 /* Focus: elevation (Z axis) — no outline, as on tvOS */
 .tile.is-focused { transform: scale(1.2); z-index: 3; }
-.tile.is-focused .tile__card { box-shadow: 0 30px 40px -6px rgba(0,0,0,0.65), 0 10px 18px rgba(0,0,0,0.35); }
+.tile.is-focused .tile__card { box-shadow: inset 0 1px 0 rgba(255,255,255,0.42), inset 0 0 0 1px rgba(255,255,255,0.12), 0 34px 48px -6px rgba(0,0,0,0.65), 0 10px 20px rgba(0,0,0,0.35); }
 .tile.is-focused .tile__card::after { opacity: 1; }
 .mode-grid .tile.is-focused .tile__label { opacity: 1; }
 .tile.is-pressed { transform: scale(1.1); }
@@ -399,11 +434,10 @@ html, body {
     left: 50%;
     top: 640px;
     transform: translateX(-50%);
-    padding: 16px 30px;
-    border-radius: 18px;
-    background: rgba(40,40,46,0.7);
-    -webkit-backdrop-filter: blur(30px);
-    backdrop-filter: blur(30px);
+    padding: 16px 34px;
+    border-radius: var(--lg-radius-row);
+    background: var(--lg-sheen), var(--lg-panel);
+    box-shadow: var(--lg-rim), var(--lg-shadow);
     font-size: 23px;
     opacity: 0;
     transition: opacity 200ms ease;
@@ -490,9 +524,11 @@ html, body {
 .settings__bg {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;
-    background: linear-gradient(160deg, rgba(36, 84, 168, 0.62), rgba(10, 26, 66, 0.82));
-    -webkit-backdrop-filter: blur(70px) saturate(1.5);
-    backdrop-filter: blur(70px) saturate(1.5);
+    /* No live blur (tvOS 27 foundation): a static Liquid Glass wash. The picture no longer
+       shows through blurred, which also keeps large previews from competing with a filter. */
+    background:
+        radial-gradient(110% 80% at 12% 0%, rgba(120,170,255,0.28) 0%, rgba(120,170,255,0) 55%),
+        linear-gradient(160deg, #2c4476 0%, #14234a 58%, #0d1734 100%);
 }
 .settings__title {
     position: absolute;
@@ -511,13 +547,13 @@ html, body {
 .settings__card {
     width: 560px;
     height: 560px;
-    border-radius: 120px;
-    background: rgba(255, 255, 255, 0.55);
+    border-radius: 140px;
+    background: var(--lg-sheen), rgba(255, 255, 255, 0.55);
     color: rgba(45, 55, 75, 0.78);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255,255,255,0.6);
+    box-shadow: var(--lg-shadow), var(--lg-rim);
 }
 /* Settings start page: the large Settings icon itself */
 .settings__card.is-app { background: none; box-shadow: none; }
@@ -577,13 +613,13 @@ html, body {
     height: 72px;
     margin-bottom: 11px;
     padding: 0 30px 0 34px;
-    border-radius: 36px;                     /* pill, as in tvOS 26 / 27 */
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    border-radius: var(--lg-radius-row);     /* pill, as in tvOS 27 */
+    background: var(--lg-sheen), var(--lg-fill);
+    box-shadow: var(--lg-rim-soft);
     font-size: 30px;
     font-weight: 500;
     color: #fff;
-    transition: transform 250ms var(--ease), background 200ms ease, box-shadow 250ms ease;
+    transition: transform 250ms var(--lg-spring), background 200ms ease, box-shadow 250ms ease;
 }
 .srow__label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow__value {
@@ -602,12 +638,12 @@ html, body {
 .srow__bar { width: 180px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.3); overflow: hidden; display: inline-block; }
 .srow__bar i { display: block; height: 100%; background: #fff; border-radius: 4px; }
 .srow.is-focused {
-    background: #fff;
-    color: #1d1d1f;
-    transform: scale(1.04);
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+    background: var(--lg-focus-bg);
+    color: var(--lg-focus-ink);
+    transform: scale(1.045);
+    box-shadow: var(--lg-focus-shadow);
 }
-.srow.is-focused .srow__value, .srow.is-focused .srow__acc { color: #6e6e73; }
+.srow.is-focused .srow__value, .srow.is-focused .srow__acc { color: var(--lg-focus-ink-2); }
 .srow.is-focused .srow__bar { background: rgba(0,0,0,0.15); }
 .srow.is-focused .srow__bar i { background: #1d1d1f; }
 
@@ -617,37 +653,37 @@ html, body {
    so the TV stays smooth. The mini clocks in the Layout/Font tiles are the real clock (weather.js,
    makeClock) drawn small, not pictures. */
 .wmenu { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 31; display: none; color: #fff;
-    background: linear-gradient(160deg, #2c4476 0%, #101d3d 100%); }
+    background: radial-gradient(110% 80% at 12% 0%, rgba(120,170,255,0.26) 0%, rgba(120,170,255,0) 55%), linear-gradient(160deg, #2c4476 0%, #101d3d 100%); }
 .wmenu.is-open { display: block; }
 .theme-light .wmenu { color: #1d1d1f; background: linear-gradient(160deg, #eef0f5 0%, #cfd6e4 100%); }
 .wmenu__title { position: absolute; top: 34px; left: 0; right: 0; text-align: center; font-size: 44px; font-weight: 700; letter-spacing: -0.5px; }
 .wmenu__preview { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); width: 820px; height: 372px;
-    border-radius: 48px; overflow: hidden; background: linear-gradient(160deg, #3b5080 0%, #172544 100%);
-    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255,255,255,0.25); }
+    border-radius: var(--lg-radius-panel); overflow: hidden; background: var(--lg-sheen), linear-gradient(160deg, #3b5080 0%, #172544 100%);
+    box-shadow: var(--lg-shadow), var(--lg-rim); }
 .wmenu__preview.is-light { background: linear-gradient(160deg, #f2f5fb 0%, #c3cfe5 100%); }
 .wmenu__preview.is-off { opacity: 0.35; }
 .wmenu__panel { position: absolute; left: 50%; transform: translateX(-50%); bottom: 28px; width: 1220px; box-sizing: border-box;
-    padding: 20px 30px 18px; border-radius: 44px; background: rgba(18, 22, 34, 0.78);
-    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.16); }
+    padding: 20px 30px 18px; border-radius: var(--lg-radius-panel); background: var(--lg-sheen), var(--lg-panel);
+    box-shadow: var(--lg-shadow), var(--lg-rim); }
 .theme-light .wmenu__panel { background: rgba(255, 255, 255, 0.82); color: #1d1d1f; }
 .wmenu__tabs { display: flex; gap: 14px; }
-.wmenu__tab { flex: 1; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 31px;
-    background: rgba(255, 255, 255, 0.12); font-size: 28px; font-weight: 600; color: rgba(255,255,255,0.72);
+.wmenu__tab { flex: 1; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: var(--lg-radius-row);
+    background: var(--lg-fill); box-shadow: var(--lg-rim-soft); font-size: 28px; font-weight: 600; color: rgba(255,255,255,0.72);
     transition: transform 200ms var(--ease), background 200ms ease, color 200ms ease; }
 .theme-light .wmenu__tab { background: rgba(29,29,31,0.08); color: rgba(29,29,31,0.66); }
 .wmenu__tab.is-active { background: rgba(255, 255, 255, 0.30); color: #fff; }
 .theme-light .wmenu__tab.is-active { background: rgba(29,29,31,0.20); color: #1d1d1f; }
-.wmenu__tab.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.04); }
+.wmenu__tab.is-focused { background: var(--lg-focus-bg); color: var(--lg-focus-ink); transform: scale(1.045); box-shadow: var(--lg-focus-shadow); }
 .wmenu__hint { height: 34px; margin-top: 12px; text-align: center; font-size: 23px; font-weight: 500;
     color: rgba(255,255,255,0.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .theme-light .wmenu__hint { color: rgba(29,29,31,0.62); }
 .wmenu__body { height: 348px; margin-top: 8px; }
 .wmenu__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; height: 100%; align-content: start; }
-.wmenu__tile { position: relative; height: 106px; border-radius: 28px; background: rgba(255, 255, 255, 0.13);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.14); overflow: hidden;
+.wmenu__tile { position: relative; height: 106px; border-radius: var(--lg-radius-card); background: var(--lg-sheen), var(--lg-fill);
+    box-shadow: var(--lg-rim-soft); overflow: hidden;
     transition: transform 200ms var(--ease), background 200ms ease, box-shadow 200ms ease; }
 .theme-light .wmenu__tile { background: rgba(29,29,31,0.08); }
-.wmenu__tile.is-focused { background: rgba(255, 255, 255, 0.30); transform: scale(1.05); box-shadow: 0 14px 32px rgba(0,0,0,0.30); }
+.wmenu__tile.is-focused { background: var(--lg-fill-strong); transform: scale(1.05); box-shadow: var(--lg-rim), var(--lg-focus-shadow); }
 .theme-light .wmenu__tile.is-focused { background: #fff; }
 .wmenu__tile.is-selected { box-shadow: inset 0 0 0 3px #fff; }
 .theme-light .wmenu__tile.is-selected { box-shadow: inset 0 0 0 3px #1d1d1f; }
@@ -678,7 +714,7 @@ html, body {
     mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
 .wmenu__optslist { transition: transform 300ms var(--ease); }
 .wmenu__opts .srow { height: 64px; margin-bottom: 10px; }
-.theme-light .wmenu__opts .srow { background: rgba(29,29,31,0.07); color: #1d1d1f; box-shadow: none; }
+.theme-light .wmenu__opts .srow { background: rgba(29,29,31,0.07); color: #1d1d1f; box-shadow: var(--lg-rim-soft); }
 .theme-light .wmenu__opts .srow.is-focused { background: #fff; }
 
 /* ===================== CONTROL CENTER (tvOS 26 / 27) =====================
@@ -741,10 +777,8 @@ html, body {
     display: flex;
     align-items: center;
     color: #fff;
-    background: rgba(118, 126, 146, 0.30);
-    -webkit-backdrop-filter: blur(30px) saturate(1.6);
-    backdrop-filter: blur(30px) saturate(1.6);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.20), inset 0 0 0 1.5px rgba(255,255,255,0.07), 0 14px 30px rgba(0,0,0,0.22);
+    background: var(--lg-sheen), rgba(118, 126, 146, 0.42);
+    box-shadow: var(--lg-rim), 0 16px 34px rgba(0,0,0,0.24);
     transition: transform 220ms var(--spring, ease), background 150ms ease, color 150ms ease;
 }
 .cc__t--big {
@@ -800,7 +834,7 @@ html, body {
 .cc__sheethead svg { transform: rotate(180deg); opacity: 0.7; }
 .cc__section { padding: 14px 24px 0; font-size: 19px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: rgba(255,255,255,0.55); }
 
-.cc__t.is-focused { background: #f5f5f7; color: #1c1c1e; transform: scale(1.06); box-shadow: 0 20px 44px rgba(0,0,0,0.38); z-index: 1; }
+.cc__t.is-focused { background: var(--lg-focus-bg); color: var(--lg-focus-ink); transform: scale(1.06); box-shadow: var(--lg-focus-shadow); z-index: 1; }
 .cc__t--round.is-focused { transform: scale(1.1); }
 .cc__t.is-focused .cc__sub { color: #6e6e73; }
 .cc__t.is-focused .cc__ico { background: rgba(0,0,0,0.07); }
@@ -945,11 +979,9 @@ html, body {
     min-width: 560px;
     padding: 12px;
     box-sizing: border-box;
-    border-radius: 30px;
-    background: rgba(58, 58, 64, 0.72);
-    -webkit-backdrop-filter: blur(40px) saturate(170%);
-    backdrop-filter: blur(40px) saturate(170%);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    border-radius: var(--lg-radius-card);
+    background: var(--lg-sheen), var(--lg-panel);
+    box-shadow: var(--lg-rim), var(--lg-shadow);
     opacity: 0;
     transform: scale(0.9);
     transform-origin: 30% 0;
@@ -964,7 +996,7 @@ html, body {
     gap: 40px;
     height: 78px;
     padding: 0 26px 0 30px;
-    border-radius: 18px;
+    border-radius: var(--lg-radius-row);
     color: #fff;
     font-size: 31px;
     font-weight: 600;
@@ -972,7 +1004,7 @@ html, body {
 }
 .appmenu__icon { display: flex; opacity: 0.9; }
 .appmenu__item.is-destructive { color: #ff453a; }
-.appmenu__item.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.03); }
+.appmenu__item.is-focused { background: var(--lg-focus-bg); color: var(--lg-focus-ink); transform: scale(1.035); box-shadow: var(--lg-focus-shadow); }
 .appmenu__item.is-focused.is-destructive { color: #ff3b30; }
 .perf .appmenu__panel { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(40, 40, 46, 0.97); }
 
@@ -984,9 +1016,7 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0.62);
-    -webkit-backdrop-filter: blur(30px);
-    backdrop-filter: blur(30px);
+    background: rgba(0, 0, 0, 0.72);
     opacity: 0;
     pointer-events: none;
     transition: opacity 220ms ease;
@@ -1011,15 +1041,16 @@ html, body {
     width: 600px;
     height: 86px;
     line-height: 86px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.14);
+    border-radius: var(--lg-radius-row);
+    background: var(--lg-sheen), var(--lg-fill);
+    box-shadow: var(--lg-rim-soft);
     color: #fff;
     font-size: 32px;
     font-weight: 600;
     transition: background 160ms ease, color 160ms ease, transform 240ms var(--spring, ease);
 }
 .aplalert__btn.is-destructive { color: #ff453a; }
-.aplalert__btn.is-focused { background: #fff; color: #1d1d1f; transform: scale(1.06); }
+.aplalert__btn.is-focused { background: var(--lg-focus-bg); color: var(--lg-focus-ink); transform: scale(1.06); box-shadow: var(--lg-focus-shadow); }
 .aplalert__btn.is-focused.is-destructive { color: #ff3b30; }
 
 /* ===================== EDIT HOME SCREEN ===================== */
@@ -1062,9 +1093,7 @@ html, body {
 .sources.is-open { opacity: 1; pointer-events: auto; }
 .sources__dim {
     position: absolute; top: 0; right: 0; bottom: 0; left: 0;
-    background: rgba(6, 8, 14, 0.7);
-    -webkit-backdrop-filter: blur(40px) saturate(1.4);
-    backdrop-filter: blur(40px) saturate(1.4);
+    background: rgba(6, 8, 14, 0.84);
 }
 .perf .sources__dim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(6, 8, 14, 0.9); }
 /* White in both themes, like the cards: Sources keeps its dark veil in the light theme too,
@@ -1083,7 +1112,7 @@ html, body {
 }
 .scard__art {
     position: relative;
-    width: 100%; aspect-ratio: 5 / 3; border-radius: 36px;
+    width: 100%; aspect-ratio: 5 / 3; border-radius: 40px;
     background: #222 center / cover no-repeat;
     box-shadow: 0 14px 30px rgba(0,0,0,0.3);
     transition: transform 260ms var(--spring, ease), box-shadow 260ms ease;
@@ -1108,7 +1137,7 @@ html, body {
 /* ===================== SEARCH (search.js) ===================== */
 .search { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 36; opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
 .search.is-open { opacity: 1; pointer-events: auto; }
-.search__dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(6, 8, 14, 0.82); -webkit-backdrop-filter: blur(40px) saturate(1.4); backdrop-filter: blur(40px) saturate(1.4); }
+.search__dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(6, 8, 14, 0.90); }
 .perf .search__dim { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(6, 8, 14, 0.94); }
 .search__field { position: absolute; top: 96px; left: 70px; width: 1100px; height: 96px; padding: 0 20px; box-sizing: border-box; border: 0; border-radius: 22px; outline: none;
     background: transparent; color: #fff; caret-color: #fff; font: inherit; font-size: 64px; font-weight: 600; letter-spacing: -0.5px; transition: background 150ms ease, transform 150ms var(--ease); }
@@ -1121,9 +1150,9 @@ html, body {
 .search.no-apps .search__titlehead { top: 340px; }
 .search.no-apps .search__titles { top: 390px; }
 .search__titles { position: absolute; top: 660px; left: 85px; display: flex; gap: 28px; }
-.search__title { position: relative; flex: none; width: 270px; height: 152px; border-radius: 18px; background: #1c1c1e center / cover no-repeat; overflow: hidden; transition: transform 160ms ease; }
+.search__title { position: relative; flex: none; width: 270px; height: 152px; border-radius: 24px; background: #1c1c1e center / cover no-repeat; overflow: hidden; transition: transform 160ms ease; }
 .search__title.is-poster { background-size: contain; }
-.search__title.is-focused { transform: scale(1.1); box-shadow: 0 0 0 5px #fff, 0 18px 40px rgba(0, 0, 0, 0.5); z-index: 2; }
+.search__title.is-focused { transform: scale(1.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.40), inset 0 0 0 1px rgba(255,255,255,0.14), 0 24px 48px rgba(0, 0, 0, 0.55); z-index: 2; }
 .search__titlecap { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; display: flex; flex-direction: column; background: linear-gradient(transparent, rgba(0, 0, 0, 0.82)); color: #fff; }
 .search__titlename { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search__titleyear { font-size: 16px; opacity: 0.7; }
@@ -1141,7 +1170,7 @@ html, body {
 .mode-grid .search-hint, .has-wdg .search-hint, .has-cc .search-hint, .has-sources .search-hint, .has-search .search-hint,
 .has-settings .search-hint, .has-profiles .search-hint { opacity: 0; }
 .theme-light .search-hint { background: rgba(236, 238, 244, 0.7); color: #1c1c1e; }
-.scard.is-focused .scard__art { transform: scale(1.1); box-shadow: 0 34px 60px rgba(0,0,0,0.55); }
+.scard.is-focused .scard__art { transform: scale(1.1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 36px 64px rgba(0,0,0,0.55); }
 .scard.is-focused .scard__art--glass { background: #f5f5f7; color: #1c1c1e; }
 .scard.is-focused .scard__art--glass .scard__ico { background: rgba(0,0,0,0.07); }
 .scard--small { flex: 0 0 240px; width: 240px; gap: 6px; }                     /* six a row: the 16 cards fit in three rows */
@@ -1305,8 +1334,8 @@ html, body {
 /* Settings */
 .theme-light .settings, .theme-light .settings__title { color: #1d1d1f; }
 .theme-light .settings__bg, .theme-light.perf .settings__bg { background: linear-gradient(160deg, #eef0f5 0%, #d6d9e2 100%); }
-.theme-light .srow { background: rgba(255, 255, 255, 0.62); box-shadow: none; color: #1d1d1f; }
-.theme-light .srow.is-focused { background: #fff; }
+.theme-light .srow { background: var(--lg-sheen), var(--lg-fill); box-shadow: var(--lg-rim-soft); color: #1d1d1f; }
+.theme-light .srow.is-focused { background: var(--lg-focus-bg); box-shadow: var(--lg-focus-shadow); }
 .theme-light .srow__value, .theme-light .srow__acc { color: #6e6e73; }
 .theme-light .srow__bar { background: rgba(0, 0, 0, 0.13); }
 .theme-light .srow__bar i { background: #1d1d1f; }
@@ -1344,8 +1373,8 @@ html, body {
 .wdg__heading { height: 58px; font-size: 28px; font-weight: 600; color: rgba(255, 255, 255, 0.82); }
 .wdg__item.is-out .wdg__heading { opacity: 0; }      /* a card cut by the screen's edge: no heading under the clock (widgets.js markOut) */
 .wdg__heading { transition: opacity 200ms ease; }
-.wdg__card { position: relative; flex: none; width: 800px; height: 450px; border-radius: 26px; overflow: hidden; background: #14161c; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); transition: transform 240ms var(--spring, ease), box-shadow 240ms ease; will-change: transform; }
-.wdg__card.is-focused { transform: scale(1.05); box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55); }
+.wdg__card { position: relative; flex: none; width: 800px; height: 450px; border-radius: 32px; overflow: hidden; background: #14161c; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35); transition: transform 240ms var(--spring, ease), box-shadow 240ms ease; will-change: transform; }
+.wdg__card.is-focused { transform: scale(1.05); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.10), 0 34px 72px rgba(0, 0, 0, 0.55); }
 .wdg__pic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; padding-bottom: 90px; color: rgba(255, 255, 255, 0.4); background: center / cover no-repeat; }
 .wdg__card--channel { background: radial-gradient(70% 80% at 50% 36%, #3a3e4a 0%, #16181f 100%); }
 .wdg__card--channel .wdg__pic { box-sizing: border-box; padding: 54px 150px 130px; background-origin: content-box; background-size: contain; background-position: center; }
@@ -1886,3 +1915,26 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .reduce-motion .boot__icon, .boot--slow .boot__icon { animation: none; opacity: 1; transform: none; }
 .reduce-motion .boot__halo, .boot--slow .boot__halo { animation: none; opacity: 1; transform: none; }
 .reduce-motion .boot__word, .reduce-motion .boot__sub, .boot--slow .boot__word, .boot--slow .boot__sub { animation: none; opacity: 0.92; transform: none; }
+
+/* ===================== VISUAL GRID PICKER (settings.js, tvOS 27) =====================
+   The Widgets menu's shell, reused for wallpaper, theme, language, screen saver
+   type/themes/places and apps with their icons. Same Liquid Glass tokens, no live blur. */
+.gpick__preview { height: 300px; background-size: cover; background-position: center; }
+.gpick__prevlabel { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center;
+    font-size: 34px; font-weight: 700; letter-spacing: -0.5px; color: #fff; text-shadow: 0 2px 18px rgba(0,0,0,0.55); }
+.gpick__panel { bottom: 24px; }
+.gpick__body { height: 420px; }
+.gpick__wrap { height: 100%; overflow: hidden; padding: 6px 14px 0;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%); }
+.gpick__grid { height: auto; transition: transform 300ms var(--ease); }
+.gpick__tile { height: 150px; }
+.gpick__art { position: absolute; left: 12px; right: 12px; top: 12px; bottom: 52px; border-radius: 24px;
+    background: var(--lg-sheen), var(--lg-fill); background-size: cover; background-position: center;
+    box-shadow: var(--lg-rim-soft); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--lg-ink); }
+.gpick__icon { max-width: 82%; max-height: 88%; object-fit: contain; border-radius: 22%; }
+.gpick__big { font-size: 40px; font-weight: 700; letter-spacing: -0.5px; text-align: center; padding: 0 10px; }
+.gpick__state { position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
+    font-size: 19px; font-weight: 600; color: var(--lg-ink-2); }
+.gpick__tile .wmenu__tlabel { bottom: 4px; }
+.theme-light .gpick__prevlabel { color: #1d1d1f; text-shadow: 0 2px 18px rgba(255,255,255,0.65); }

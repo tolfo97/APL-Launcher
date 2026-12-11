@@ -59,7 +59,7 @@
     document.addEventListener("visibilitychange", function () {
         if (!document.hidden && !P.rooted && rootTries >= 12) { rootTries = 0; readRoot(); }
     });
-    /* Home: APL Launcher or LG's own (webos/root/bin/apl-home.sh), Settings › General & Privacy */
+    /* Home: APL Launcher or LG's own (webos/root/bin/apl-home.sh), Settings › General */
     P.home = null;
     function readHome() {
         P.service("home", {}).then(function (m) {

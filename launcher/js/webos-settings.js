@@ -58,7 +58,7 @@
         } else if (item.type === "action" && item.label === t("Control Center")) {
             item.desc = t("Also opens with the red button or ⏯ on the remote, on the Home Screen.");
         } else if (item.type === "toggle" && item.key === "liveShelf") {
-            item.desc = t("Trending films, series and videos on each service, top albums, games, sports. Films and series need a TMDB key, videos a YouTube key (see Online Services).");
+            item.desc = t("Trending films, series and videos on each service, top albums, games, sports. Films and series need a TMDB key, videos a YouTube key (see Apps › Online Services).");
         } else if (item.type === "choice" && item.key === "language") {
             item.desc = t("Automatic follows the TV's language. The launcher restarts to apply it.");
         } else if (item.type === "tv" && item.id === "backlight" && P.oled) {
@@ -118,7 +118,7 @@
             node.children.unshift({ type: "action", label: t("Picture Settings on the TV"), icon: "display",
                 run: function () { sys.openTvSettings(); },
                 desc: t("Picture mode, OLED Pixel Brightness, contrast, colour: in LG's own settings. Without root, the TV keeps them for its own menus.") });
-        } else if (node.label === t("Expert Settings") && P.rooted) {
+        } else if (node.label === t("Picture Expert Settings") && P.rooted) {
             node.children.unshift(tvRow("tint", t("Tint (G/R)"), t("◀ ▶ to adjust, live.")),
                                   tvRow("colorTemperature", t("Color Temperature"), t("Cool leans blue, warm leans red. ◀ ▶ to adjust, live.")));
         } else if (node.label === t("Sound")) {
@@ -126,7 +126,7 @@
             node.children.forEach(function (c, i) { if (c.type === "mute") at = i + 1; });
             node.children.splice(at, 0, { type: "info", label: t("Sound Mode"), get: readSoundMode,
                 desc: t("Chosen in the TV's own settings (Sound › Sound Mode).") });
-        } else if (node.label === t("General & Privacy") && P.rooted && P.home && P.home.installed) {
+        } else if (node.label === t("General") && P.rooted && P.home && P.home.installed) {
             var at24 = 0;
             node.children.forEach(function (c, i) { if (c.type === "toggle" && c.key === "clock24") at24 = i + 1; });
             node.children.splice(at24, 0, { type: "choice", label: t("Start on APL Launcher"), key: "lgHomeApl",
