@@ -21,7 +21,7 @@
     /* Idle time on the page's own clock, not the date: the screen starts at 1970 and only gets the
        time once online, and that jump looked like 56 years without a key (the screen saver at boot). */
     function now() { return global.performance && performance.now ? performance.now() : Date.now(); }
-    var active = false, lastInput = now(), slideTimer = null, watchdog = null;
+    var active = false, lastInput = now(), slideTimer = null, watchdog = null, labelTimers = [];
     var idx = 0, cur = 0, vcur = 0, tries = 0, history = [];
     var MAX_TRIES = 3;
 
@@ -52,16 +52,18 @@
     }
 
     function showLabel(text) {
+        labelTimers.forEach(function (t) { clearTimeout(t); });
+        labelTimers = [];
         labelEl.classList.remove("is-shown");
         labelEl.textContent = text || "";
         if (!text) return;
-        setTimeout(function () { labelEl.classList.add("is-shown"); }, 1800);
-        setTimeout(function () { labelEl.classList.remove("is-shown"); }, 9000);
+        labelTimers.push(setTimeout(function () { labelEl.classList.add("is-shown"); }, 1800));
+        labelTimers.push(setTimeout(function () { labelEl.classList.remove("is-shown"); }, 9000));
     }
 
     /* ---------- Aerial videos ---------- */
     function pickAerial() {
-        var off = sys.pref("aerialHidden");
+        var off = sys.pref("aerialHidden") || [];
         var list = (global.APL_AERIALS || []).filter(function (a) { return off.indexOf(a[1]) === -1 && off.indexOf(a[0]) === -1; });
         if (!list.length) return null;
         var h = new Date().getHours(), night = h < 7 || h >= 20;
@@ -138,7 +140,7 @@
         clock();
         var list = slides(), s = list[idx % list.length]; idx++;
         var nextLayer = layers[1 - cur];
-        nextLayer.style.backgroundImage = s.bg ? "url('" + s.bg + "')" : "none";
+        nextLayer.style.backgroundImage = s.bg ? "url('" + String(s.bg).replace(/'/g, "%27").replace(/"/g, "%22") + "')" : "none";
         nextLayer.classList.remove("is-on", "is-pan-a", "is-pan-b");
         void nextLayer.offsetWidth;
         nextLayer.classList.add("is-on", idx % 2 ? "is-pan-a" : "is-pan-b");
@@ -185,8 +187,8 @@
     }
     function startMoving() {
         stopMoving();
-        var every = sys.pref("screensaverClockMove");
-        if (!every) return;
+        var every = Number(sys.pref("screensaverClockMove"));
+        if (!every || !isFinite(every) || every <= 0) return;
         root.classList.add("is-moving");
         corner = 1;                                             // top right, where the small clock always was
         placeClock(corner);
@@ -234,6 +236,8 @@
     function stop() {
         if (!active) return;
         active = false;
+        labelTimers.forEach(function (t) { clearTimeout(t); });
+        labelTimers = [];
         clearInterval(slideTimer);
         stopMoving();
         stopVideos();

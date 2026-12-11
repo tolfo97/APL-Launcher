@@ -154,7 +154,7 @@
        Center built; one already loaded in the page is taken as it is (0.3 ms). */
     var quickUrl = {}, quickN = 0;
     function quick(data) {
-        if (/^blob:/.test(data)) { quickUrl[data] = data; quickN++; return; }      // a direct pane (drawDirect)
+        if (/^blob:/.test(data) || /^data:/.test(data)) { quickUrl[data] = data; quickN++; return; }  // already usable: a direct pane (drawDirect) or a data: picture
         if (data in quickUrl || !global.fetch || !global.URL) return;
         quickUrl[data] = "";                              // on its way
         global.fetch(data).then(function (r) { return r.blob(); }).then(function (b) {
@@ -217,6 +217,12 @@
        a grid of luminances (one cell = 40x40 px of the stage), and each pane is then
        darkened - or, in the light theme, veiled - just enough for its own text. */
     var lums = {};           /* luminance grid of each pane, by its data URL */
+    function setLum(data, g) {
+        if (!data || !g) return;
+        lums[data] = g;
+        var keys = Object.keys(lums);
+        while (keys.length > 128) { var old = keys.shift(); if (old !== data && old !== baked) delete lums[old]; }
+    }
     function chan(c) {
         c = Math.min(1, c / 255 * LIGHT);
         return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -298,36 +304,8 @@
     /* Two canvases, both off the animation path. The second is the only
        "blur": drawing 48x27 into 480x270 is a 10x upscale, which the
        compositor smooths for free. */
-    function draw(img) {
-        /* The glass enlarges what sits behind it by a quarter: sample the
-           middle 80% of the artwork, so every slice is a 1.25x crop of the
-           backdrop and the edges of the pane never show the pixels the
-           surface used to sit on. */
-        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-        var sw = iw / ZOOM, sh = ih / ZOOM;
-
-        var tiny = document.createElement("canvas");
-        tiny.width = TINY_W;
-        tiny.height = TINY_H;
-        tiny.getContext("2d", READ).drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, TINY_W, TINY_H);
-
-        var out = document.createElement("canvas");
-        out.width = BAKE_W;
-        out.height = BAKE_H;
-        var c = out.getContext("2d", READ);
-        c.imageSmoothingEnabled = true;
-        if ("imageSmoothingQuality" in c) c.imageSmoothingQuality = "high";
-        /* Brightness is baked once here: no filter, no redraw, on the TV's
-           animation path. */
-        if ("filter" in c) c.filter = "brightness(" + LIGHT + ")";
-        c.drawImage(tiny, 0, 0, BAKE_W, BAKE_H);
-        var data = out.toDataURL("image/jpeg", 0.72), g = grid(tiny);
-        if (g) lums[data] = g;
-        return data;
-    }
-
     /* LG: the same pane, made for the direct panes (see DIRECT_W). The brightness is put on the 1,296 pixels of
-       the sample, not filtered over the bigger canvas; the luminances are read before, as draw() does. */
+       the sample, not filtered over the bigger canvas; the luminances are read before, as drawDirect() does. */
     /* Samsung and Android TV too since 1.3.5, at their own size: draw() put a canvas filter over the 480 x 270
        picture and encoded it as a JPEG on the spot while the focus moved. In the PC preview slowed six times,
        that was 100 ms of every step along the dock: the 38 to 40 ms frames of a Google TV (#67). */
@@ -357,7 +335,7 @@
         function answer(data) {
             if (answered) return;
             answered = true;
-            if (data && g) lums[data] = g;
+            setLum(data, g);
             cb(data);
         }
         if (out.toBlob && global.URL && global.URL.createObjectURL) {
@@ -700,7 +678,7 @@
         tiny.height = TINY_H;
         tiny.getContext("2d", READ).drawImage(out, 0, 0, TINY_W, TINY_H);
         var g = grid(tiny);
-        if (g) lums[data] = g;
+        setLum(data, g);
         return data;
     }
 

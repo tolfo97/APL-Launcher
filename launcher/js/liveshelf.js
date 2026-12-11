@@ -57,11 +57,11 @@
        answers 400/401/403 to a wrong key, so the key is tried before it is kept. */
     var PROVIDERS = [
         { id: "tmdb", name: "TMDB", use: "Posters, synopses and the Top Shelf rows", url: "https://www.themoviedb.org/settings/api",
-          check: function (k) { return "https://api.themoviedb.org/3/configuration?api_key=" + k; } },
+          check: function (k) { return "https://api.themoviedb.org/3/configuration?api_key=" + encodeURIComponent(k); } },
         { id: "youtube", name: "YouTube", use: "Trailers and trending videos", url: "https://developers.google.com/youtube/registering_an_application",
           check: function (k) { return "https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=" + k; } },
         { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/",
-          check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + k; } }
+          check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + encodeURIComponent(k); } }
     ];
     /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
@@ -242,6 +242,7 @@
         };
         req.onsuccess = function () { artDb = req.result; then(artDb); };
         req.onerror = function () { then(null); };
+        req.onblocked = function () { then(null); };
     }
     function artRevoke(url) {
         var u = url && artUrls[url];
@@ -283,6 +284,19 @@
        as the host sent it: full resolution, one copy. A fetch that fails (the
        network is not up yet at a start, a timeout) is asked for again the next
        time the title comes round, rather than that host being written off. */
+    /* Keep at most ART_MAX pictures: the oldest (by stored time) go, so the store never grows past
+       what artHydrate keeps at start-up. */
+    function artEvict(db) {
+        var found = [], cur;
+        try { cur = db.transaction(ART_STORE, "readonly").objectStore(ART_STORE).openCursor(); } catch (e) { return; }
+        cur.onsuccess = function () {
+            var c = cur.result;
+            if (c) { found.push({ url: c.key, t: (c.value && c.value.t) || 0 }); c.continue(); return; }
+            if (found.length <= ART_MAX) return;
+            found.sort(function (a, b) { return a.t - b.t; });
+            found.slice(0, found.length - ART_MAX).forEach(function (e) { artDrop(e.url); });
+        };
+    }
     function artKeep(url) {
         /* Already drawn from a kept copy: do not fetch it again. An address with a token (Plex) is never
            kept: the token would be stored as the picture's key in the screen's storage. */
@@ -296,7 +310,9 @@
                is what made it look as if the host refused to be read. */
             global.fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
                 if (!b) throw new Error("no picture");
+                if (b.size > 2 * 1024 * 1024) throw new Error("picture too large");
                 try { db.transaction(ART_STORE, "readwrite").objectStore(ART_STORE).put({ blob: b, t: Date.now() }, url); } catch (e) {}
+                artEvict(db);
                 /* Drawn from the store from now on, without asking the host again. */
                 if (!artUrls[url]) { try { artUrls[url] = global.URL.createObjectURL(b); } catch (e) {} }
             })["catch"](function () { delete artUrls["!" + url]; });
@@ -386,6 +402,8 @@
     var idsAsked = {};
     function getIds(url) {
         if (!idsAsked[url]) idsAsked[url] = getJson(url).then(null, function (e) { delete idsAsked[url]; throw e; });
+        var askedKeys = Object.keys(idsAsked);
+        while (askedKeys.length > 256) delete idsAsked[askedKeys.shift()];
         return idsAsked[url];
     }
 
@@ -409,11 +427,11 @@
     function fanart(r) {
         if (!KEYS.fanart) return Promise.resolve(null);
         var idP = r._kind === "movie" ? Promise.resolve({ path: "movies/" + r.id })
-            : getIds(TMDB + "/tv/" + r.id + "/external_ids?api_key=" + KEYS.tmdb)
+            : getIds(TMDB + "/tv/" + r.id + "/external_ids?api_key=" + encodeURIComponent(KEYS.tmdb))
                 .then(function (x) { return x.tvdb_id ? { path: "tv/" + x.tvdb_id } : null; });
         return idP.then(function (id) {
             if (!id) return null;
-            return getJson(FANART + id.path + "?api_key=" + KEYS.fanart).then(function (f) {
+            return getJson(FANART + id.path + "?api_key=" + encodeURIComponent(KEYS.fanart)).then(function (f) {
                 var bgs = (f.moviebackground || f.showbackground || []).filter(function (b) { return !b.lang || b.lang === "" || b.lang === "00"; });
                 var bg = (bgs.length ? bgs : (f.moviebackground || f.showbackground || []))[0];
                 return { bg: bg ? bg.url : null };
@@ -435,7 +453,7 @@
     /* The rating of a TMDB result: IMDb if there is one, else TMDB. */
     function noteFor(r, imdbId) {
         var other = { rating: ratingOf(r), ratingFrom: "TMDB" };
-        var id = imdbId ? Promise.resolve(imdbId) : getIds(TMDB + "/" + r._kind + "/" + r.id + "/external_ids?api_key=" + KEYS.tmdb).then(function (x) { return x.imdb_id; });
+        var id = imdbId ? Promise.resolve(imdbId) : getIds(TMDB + "/" + r._kind + "/" + r.id + "/external_ids?api_key=" + encodeURIComponent(KEYS.tmdb)).then(function (x) { return x.imdb_id; });
         return id.then(function (i) { return i ? imdbRating(r._kind, i) : null; }).then(function (n) {
             return n ? { rating: n, ratingFrom: "IMDb" } : other;
         }, function () { return other; });
@@ -495,7 +513,7 @@
     function ageOk(r) {
         if (r.adult) return Promise.resolve(false);
         var path = r._kind === "tv" ? "/tv/" + r.id + "/content_ratings" : "/movie/" + r.id + "/release_dates";
-        return getJson(TMDB + path + "?api_key=" + KEYS.tmdb).then(function (j) {
+        return getJson(TMDB + path + "?api_key=" + encodeURIComponent(KEYS.tmdb)).then(function (j) {
             var by = {};
             (j.results || []).forEach(function (x) {
                 var v = x.rating || "", rank = 99;
@@ -524,7 +542,7 @@
 
     /* Popular movies and series on a service (Netflix, Prime Video…) in the screen's country. */
     function tmdb(providerId) {
-        var common = "api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&watch_region=" + REGION +
+        var common = "api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&watch_region=" + REGION +
                      "&with_watch_providers=" + encodeURIComponent(providerId) + "&sort_by=popularity.desc";
         return Promise.all([
             getJson(TMDB + "/discover/tv?" + common).catch(function () { return { results: [] }; }),
@@ -536,7 +554,7 @@
 
     /* Trending titles of the week, all services (movie and series websites). */
     function trending() {
-        return getJson(TMDB + "/trending/all/week?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale)).then(function (j) {   // the TV's language, like the others (#56: Nuvio in English)
+        return getJson(TMDB + "/trending/all/week?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale)).then(function (j) {   // the TV's language, like the others (#56: Nuvio in English)
             return pick((j.results || []).filter(function (r) { return r.media_type === "movie" || r.media_type === "tv"; })
                 .map(function (r) { r._kind = r.media_type; return r; })).then(decorate);
         });
@@ -544,7 +562,7 @@
 
     /* Popular Japanese anime (anime websites and apps). */
     function anime() {
-        var q = "api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&with_genres=16&with_original_language=ja&sort_by=popularity.desc";
+        var q = "api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&with_genres=16&with_original_language=ja&sort_by=popularity.desc";
         return Promise.all([
             getJson(TMDB + "/discover/tv?" + q).catch(function () { return { results: [] }; }),
             getJson(TMDB + "/discover/movie?" + q).catch(function () { return { results: [] }; })
@@ -577,7 +595,7 @@
     /* YouTube: trending videos in the screen's country (cat = category, e.g. "10" for music). */
     function youtube(cat) {
         var url = "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&maxResults=10&regionCode=" +
-                  REGION + (cat ? "&videoCategoryId=" + cat : "") + "&key=" + KEYS.youtube;
+                  REGION + (cat ? "&videoCategoryId=" + cat : "") + "&key=" + encodeURIComponent(KEYS.youtube);
         return getJson(url).then(function (j) {
             return (j.items || []).map(function (v) {
                 var sn = v.snippet || {};
@@ -597,10 +615,10 @@
         return Promise.all(list.map(function (h) {
             h = String(h || "").replace(/^@/, "");
             if (!h) return [];
-            return getJson("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle=" + encodeURIComponent("@" + h) + "&key=" + KEYS.youtube).then(function (c) {
+            return getJson("https://www.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle=" + encodeURIComponent("@" + h) + "&key=" + encodeURIComponent(KEYS.youtube)).then(function (c) {
                 var up = c.items && c.items[0] && c.items[0].contentDetails.relatedPlaylists.uploads;
                 if (!up) return [];
-                return getJson("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=" + per + "&playlistId=" + up + "&key=" + KEYS.youtube).then(function (p) {
+                return getJson("https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=" + per + "&playlistId=" + up + "&key=" + encodeURIComponent(KEYS.youtube)).then(function (p) {
                     return (p.items || []).map(function (v) {
                         var sn = v.snippet || {}, t = sn.thumbnails || {}, best = t.maxres || t.standard || t.high;
                         return best && sn.title !== "Private video" && sn.title !== "Deleted video" ? { bg: best.url, bgSmall: (t.medium || t.default || best).url, logo: null,
@@ -960,11 +978,11 @@
     function loadSize(url, ms) {
         return new Promise(function (ok) {
             if (!global.Image || !url) return ok(0);
-            var img = new global.Image(), done = false;
-            function end(w) { if (done) return; done = true; img.onload = img.onerror = null; ok(w); }
+            var img = new global.Image(), done = false, timer = null;
+            function end(w) { if (done) return; done = true; clearTimeout(timer); img.onload = img.onerror = null; try { img.src = ""; } catch (e) {} ok(w); }
             img.onload = function () { end(img.naturalWidth || 0); };
             img.onerror = function () { end(0); };
-            setTimeout(function () { end(-1); }, ms || 6000);
+            timer = setTimeout(function () { end(-1); }, ms || 6000);
             img.src = url;
         });
     }
@@ -1005,6 +1023,8 @@
     }
     function continueSource(app, other) {
         if (APL.sys.pref("continueStyle") !== "wall" || !APL.widgets || !APL.widgets.hasCards || !APL.widgets.hasCards(app.id)) return null;
+        /* ttl 1 ms: the cards are never served from the cache — they are read live from the widgets on every
+           focus, so a finished episode never lingers. The write-through still happens; it just never hits. */
         return { id: "cw-" + app.id, ttl: 1, load: function () {
             return APL.widgets.cardsFor(app.id).then(function (cards) {
                 var items = (cards || []).filter(function (c) { return c.kind === "video" && c.image; }).map(wallItem);
@@ -1116,7 +1136,7 @@
     }
     function searchArt(title, year, strict) {
         if (!KEYS.tmdb || !title) return Promise.resolve(null);
-        return getJson(TMDB + "/search/multi?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&query=" + encodeURIComponent(title)).then(function (d) {
+        return getJson(TMDB + "/search/multi?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&query=" + encodeURIComponent(title)).then(function (d) {
             var found = (d.results || []).filter(function (r) { return r.backdrop_path && (r.media_type === "tv" || r.media_type === "movie"); });
             // The same title (and the same year, if the provider gives it) before the first one found
             var exact = found.filter(function (r) { return same(r.name || r.title, title) || same(r.original_name || r.original_title, title); });
@@ -1135,14 +1155,14 @@
             return (list || []).filter(function (b) { return b.iso_639_1 === lang && b.file_path; })
                 .sort(function (a, b) { return (b.vote_average || 0) - (a.vote_average || 0); })[0];
         }
-        return getJson(TMDB + "/search/multi?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&query=" + encodeURIComponent(title)).then(function (d) {
+        return getJson(TMDB + "/search/multi?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&query=" + encodeURIComponent(title)).then(function (d) {
             var found = (d.results || []).filter(function (r) { return r.media_type === "tv" || r.media_type === "movie"; });
             var exact = found.filter(function (r) { return same(r.name || r.title, title) || same(r.original_name || r.original_title, title); });
             var dated = exact.filter(function (r) { return year && String(r.first_air_date || r.release_date || "").substr(0, 4) === year; });
             var hit = dated[0] || exact[0] || (strict ? null : found[0]);
             if (!hit) return "";
             var kind = hit.media_type === "tv" ? "tv" : "movie";
-            return getJson(TMDB + "/" + kind + "/" + hit.id + "/images?api_key=" + KEYS.tmdb + "&include_image_language=" + (APL.contentLang || APL.lang) + ",en,null").then(function (im) {
+            return getJson(TMDB + "/" + kind + "/" + hit.id + "/images?api_key=" + encodeURIComponent(KEYS.tmdb) + "&include_image_language=" + (APL.contentLang || APL.lang) + ",en,null").then(function (im) {
                 var logo = pickLogo(im.logos, APL.contentLang || APL.lang) || pickLogo(im.logos, "en");
                 return logo ? IMG + big("w500") + logo.file_path : "";
             });
@@ -1156,7 +1176,7 @@
     function cardSize() { return global.APL_HIRES ? "w1280" : "w780"; }
     function keyArt(hit) {
         var plain = { image: IMG + cardSize() + hit.backdrop_path };
-        return getJson(TMDB + "/" + hit._kind + "/" + hit.id + "/images?api_key=" + KEYS.tmdb + "&include_image_language=" + (APL.contentLang || APL.lang) + ",en,null").then(function (im) {
+        return getJson(TMDB + "/" + hit._kind + "/" + hit.id + "/images?api_key=" + encodeURIComponent(KEYS.tmdb) + "&include_image_language=" + (APL.contentLang || APL.lang) + ",en,null").then(function (im) {
             function best(list, lang) {
                 return (list || []).filter(function (b) { return b.iso_639_1 === lang && b.file_path; })
                     .sort(function (a, b) { return (b.vote_average || 0) - (a.vote_average || 0); })[0];
@@ -1176,7 +1196,7 @@
     /* The same from an IMDb id (Stremio uses them). */
     function findImdb(imdbId) {
         if (!KEYS.tmdb || !/^tt[0-9]+$/.test(imdbId)) return Promise.resolve(null);
-        return getJson(TMDB + "/find/" + imdbId + "?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&external_source=imdb_id").then(function (d) {
+        return getJson(TMDB + "/find/" + imdbId + "?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&external_source=imdb_id").then(function (d) {
             var film = (d.movie_results || []).filter(function (r) { return r.backdrop_path; })[0];
             var show = (d.tv_results || []).filter(function (r) { return r.backdrop_path; })[0];
             var hit = film || show;
@@ -1298,7 +1318,7 @@
     }
     function kReload(msg) {
         APL.toast(msg, true);
-        global.setTimeout(function () { global.location.reload(); }, 900);
+        global.setTimeout(function () { if (kOpen) return; global.location.reload(); }, 900);
     }
     function kStore(sk) {
         try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); return true; } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return false; }
@@ -1501,15 +1521,15 @@
     }
     function findTitles(query) {
         if (!KEYS.tmdb) return Promise.resolve([]);
-        var url = query ? TMDB + "/search/multi?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale) + "&include_adult=false&query=" + encodeURIComponent(query)
-                        : TMDB + "/trending/all/week?api_key=" + KEYS.tmdb + "&language=" + (APL.contentLocale || APL.locale);
+        var url = query ? TMDB + "/search/multi?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale) + "&include_adult=false&query=" + encodeURIComponent(query)
+                        : TMDB + "/trending/all/week?api_key=" + encodeURIComponent(KEYS.tmdb) + "&language=" + (APL.contentLocale || APL.locale);
         return getJson(url).then(function (d) {
             return (d.results || []).map(titleRow).filter(Boolean).slice(0, 12);
         }).catch(function () { return []; });
     }
     function whereToWatch(t) {
         if (!KEYS.tmdb || !t) return Promise.resolve([]);
-        return getJson(TMDB + "/" + t.kind + "/" + t.id + "/watch/providers?api_key=" + KEYS.tmdb).then(function (d) {
+        return getJson(TMDB + "/" + t.kind + "/" + t.id + "/watch/providers?api_key=" + encodeURIComponent(KEYS.tmdb)).then(function (d) {
             var r = (d.results || {})[REGION] || {};
             return (r.flatrate || []).concat(r.free || [], r.ads || []).map(function (p) { return p.provider_name; });
         }).catch(function () { return []; });

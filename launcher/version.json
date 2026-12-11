@@ -1,8 +1,8 @@
 {
- "version": "1.99.37",
+ "version": "1.99.38",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Build/CI and CSS: check.py now verifies the loader, CHANGELOG, body and build.js; CI runs check.py; installer LG links documented as the original's; light-theme clock tones darkened.",
+ "notes": "Minor cleanup from the 1.99.31 review: bounded caches, guards, dead code removed",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
