@@ -179,6 +179,12 @@
                     var span = el("span", "search__ratings", line);
                     cap.appendChild(span);
                 });
+                /* Portuguese subtitles on OpenSubtitles (1.99.47): badge only when one exists. */
+                if (APL.brasil && APL.brasil.subsConfigured()) APL.brasil.subtitles(t).then(function (s) {
+                    var line = APL.brasil.subtitlesLine(s);
+                    if (!line || seq !== titleSeq || !isOpen) return;
+                    cap.appendChild(el("span", "search__subs", line));
+                });
                 c.appendChild(cap);
                 c._title = t;
                 titlesEl.appendChild(c);

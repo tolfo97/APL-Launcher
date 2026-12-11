@@ -1,6 +1,7 @@
 /* ============================================================
-   apis-brasil.js — the Brazil APIs (1.99.42) and part 2 (1.99.43):
-   Spotify, AniList, OMDb ratings and g1/ge headlines.
+   apis-brasil.js — the Brazil APIs (1.99.42), part 2 (1.99.43):
+   Spotify, AniList, OMDb ratings and g1/ge headlines, and
+   OpenSubtitles Portuguese-subtitle availability (1.99.47).
 
    Trakt          Continue Watching, Watchlist and recommendations,
                   with the user's own Client ID + Client Secret and
@@ -86,6 +87,7 @@
         else if (id === "football") purgeAccount("football:", null, "apl.football");
         else if (id === "anilist") purgeAccount("anilist:", null, "apl.anilist");
         else if (id === "omdb") cacheDrop("omdb:");
+        else if (id === "opensubtitles") cacheDrop("subs:");
     }
     function cached(key, ttl, load, maxStale, force) {
         var hit = cacheGet(key, ttl);
@@ -669,7 +671,7 @@
         var gen = nextGen();
         backStack.push(back);
         loading(t.title);
-        Promise.all([withArt(t), watchProviders(t), traktWatchlist(), omdbRatings(t)]).then(function (res) {
+        Promise.all([withArt(t), watchProviders(t), traktWatchlist(), omdbRatings(t), subtitles(t)]).then(function (res) {
             if (!alive(gen)) return;
             var full = res[0], watch = res[1], inList = res[2].some(function (x) {
                 return x.kind === t.kind && ((x.id && x.id === t.id) || (x.traktId && x.traktId === t.traktId));
@@ -682,6 +684,7 @@
                 " · " + APL.t("Data by JustWatch, via TMDB");
             else if (KEYS.tmdb) note += (note ? "\n" : "") + APL.t("No streaming service found in {region}.", { region: watchRegion() });
             if (ratingsLine(res[3])) note += (note ? "\n" : "") + ratingsLine(res[3]);
+            if (subtitlesLine(res[4])) note += (note ? "\n" : "") + subtitlesLine(res[4]) + " · OpenSubtitles";
             if (full.overview) note += "\n" + full.overview;
             showPanel(full.title, note, [
                 { label: inList ? APL.t("Remove from Watchlist") : APL.t("Add to Watchlist"), run: function () {
@@ -959,6 +962,57 @@
         if (r.rt) parts.push("Rotten Tomatoes " + r.rt);
         if (r.meta) parts.push("Metascore " + r.meta);
         return parts.join(" · ");
+    }
+
+    /* ---------- OpenSubtitles: Portuguese subtitles? (1.99.47) ----------
+       Availability only: does this exact title (IMDb id from TMDB, like
+       OMDb) have a Portuguese subtitle on OpenSubtitles? Nothing is
+       downloaded and no site is opened. The official API
+       (api.opensubtitles.com/api/v1) searches with the user's own
+       Api-Key alone - the JWT login is for downloads and quotas,
+       which this never touches, so searching spends no download
+       quota. Request-rate limits may still apply (a 429 just hides
+       the badge), so the answer is cached 7 days per title like OMDb;
+       "none" is a negative answer and only sits 5 minutes (cached()).
+       The API tells Brazilian (pt-br) from European (pt-pt)
+       Portuguese: one call asks for both, the badge prefers pt-br
+       and falls back to pt-pt, and a count is shown only when the
+       answer is the whole list (total_count fits the page), never a
+       page size dressed up as a total. Without a key, nothing is
+       asked; without a subtitle, nothing is shown. */
+    function subsConfigured() { return !!KEYS.opensubtitles; }
+    function subtitles(t) {
+        if (!subsConfigured() || !t || !t.id || (t.kind !== "movie" && t.kind !== "tv")) return Promise.resolve(null);
+        return tmdbDetail(t.kind, t.id).then(function (d) {
+            if (!d || !d.imdb) return null;
+            var num = String(d.imdb).replace(/^tt/i, "").replace(/^0+(?=\d)/, "");
+            if (!/^\d+$/.test(num)) return null;
+            return cached("subs:" + num, 7 * 24 * 3600 * 1000, function () {
+                /* Canonical form the API asks for: parameters in order,
+                   lowercase values, IMDb id without "tt" or leading zeros -
+                   anything else earns a 301 redirect to this spelling. */
+                return fetchJson("https://api.opensubtitles.com/api/v1/subtitles?imdb_id=" + num +
+                                 "&languages=pt-br,pt-pt",
+                                 { headers: { "Api-Key": KEYS.opensubtitles } }).then(function (r) {
+                    if (!r || Object.prototype.toString.call(r.data) !== "[object Array]") return null;
+                    var br = 0, pt = 0;
+                    r.data.forEach(function (x) {
+                        var lang = String((x && x.attributes && x.attributes.language) || "").toLowerCase();
+                        if (lang === "pt-br") br++;
+                        else if (lang === "pt-pt" || lang === "pt") pt++;
+                    });
+                    if (!br && !pt) return null;
+                    var total = typeof r.total_count === "number" ? r.total_count : r.data.length;
+                    return { br: br, pt: pt, exact: total <= r.data.length };
+                });
+            });
+        }).catch(function () { return null; });
+    }
+    function subtitlesLine(s) {
+        if (!s) return "";
+        if (s.br) return APL.t("Portuguese (Brazil) subtitles") + (s.exact && s.br > 1 ? " (" + s.br + ")" : "");
+        if (s.pt) return APL.t("Portuguese subtitles") + (s.exact && s.pt > 1 ? " (" + s.pt + ")" : "");
+        return "";
     }
 
     /* ---------- Spotify: now playing, controls, playlists ----------
@@ -1550,6 +1604,9 @@
         omdbConfigured: omdbConfigured,
         omdbRatings: omdbRatings,
         ratingsLine: ratingsLine,
+        subsConfigured: subsConfigured,
+        subtitles: subtitles,
+        subtitlesLine: subtitlesLine,
         spotifyConfigured: spotifyConfigured,
         spotifyConnected: spotifyConnected,
         spotifyShelf: spotifyShelf,

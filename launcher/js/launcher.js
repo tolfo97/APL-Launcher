@@ -1298,13 +1298,23 @@
             span.textContent = line;
             row.appendChild(span);
         });
+        /* Portuguese subtitles on OpenSubtitles (1.99.47): a small badge next to the
+           ratings, only with the user's key and only when a subtitle exists. */
+        if (APL.brasil.subsConfigured()) APL.brasil.subtitles({ id: id, kind: kind }).then(function (s) {
+            var line = APL.brasil.subtitlesLine(s);
+            if (!line || shelfInfo._want !== want) return;
+            var span = document.createElement("span");
+            span.className = "shelfinfo__subs";
+            span.textContent = line;
+            row.appendChild(span);
+        });
         APL.brasil.watchProviders({ id: id, kind: kind }).then(function (w) {
             if (!w || shelfInfo._want !== want) return;
             var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 4);
             if (!stream.length) return;
             dom.shelfInfo.classList.add("has-providers");   // narrower block: never over the centre hint
             Array.prototype.slice.call(row.children).forEach(function (ch) {
-                if (ch.className !== "shelfinfo__ratings") row.removeChild(ch);
+                if (ch.className !== "shelfinfo__ratings" && ch.className !== "shelfinfo__subs") row.removeChild(ch);
             });
             var label = document.createElement("span");
             label.className = "shelfinfo__providers-label";

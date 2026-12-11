@@ -7,6 +7,12 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.47 · 11/12/2026
+
+- **OpenSubtitles: selo de legenda em português.** Com a sua **Api-Key gratuita** do OpenSubtitles (conta grátis em opensubtitles.com, chave em opensubtitles.com/consumers; digite em *Ajustes › Aplicativos › Serviços Online › Chaves de API*, onde ela é testada antes de guardar, e também pode ir no `keys.local.js` como `opensubtitles`), um selo discreto aparece junto do onde assistir e das notas — no **Top Shelf**, nos títulos da **Busca** e no painel do **Trakt** — quando o título tem legenda em português no OpenSubtitles: **"Legenda em português (Brasil)"** quando é pt-BR, **"Legenda em português"** quando só há pt-PT (a API distingue os dois; a contagem só aparece quando é o total de verdade, nunca o tamanho da página). Sem legenda, não aparece nada. O título é casado pelo IMDb id vindo do TMDB, como o OMDb.
+- **É só disponibilidade**: nada é baixado, nenhum site é aberto e não há promessa de sincronizar. A busca usa só a Api-Key, sem login — o login do OpenSubtitles é para baixar, e baixar gasta a cota de downloads da conta, que aqui nunca é tocada. Limites de requisições podem existir (um 429 só esconde o selo); por isso a resposta fica em cache de **7 dias** por título, e o "não tem" só 5 minutos. Sem a chave, nada aparece e nenhuma chamada é feita; sem rede, vale o cache ou o selo some em silêncio.
+- Não testado na TV nem contra a API ao vivo ainda: a chave real, os limites e o CORS da API só o teste confirma. Home Assistant continua fora, para quando houver servidor em casa para testar.
+
 ## 1.99.46 · 11/12/2026
 
 - **Protetor de tela: Aleatório (Shuffle) e Fotos**, como no tvOS 27.2, em *Ajustes › Protetores de Tela › Tipo*. **Ninguém muda de tipo sozinho**: quem já tinha um escolhido continua nele; Aleatório e Fotos são opções novas na grade visual.

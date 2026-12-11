@@ -2008,6 +2008,15 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     text-shadow: 0 2px 14px rgba(0,0,0,0.6); white-space: nowrap; }
 .search__ratings { display: block; margin-top: 6px; font-size: 17px; font-weight: 600;
     color: rgba(255,255,255,0.92); text-shadow: 0 2px 10px rgba(0,0,0,0.7); }
+/* OpenSubtitles badge (1.99.47): a quiet tvOS pill, static fill, no blur. */
+.shelfinfo__subs { font-size: 19px; font-weight: 600; color: rgba(255,255,255,0.95);
+    background: rgba(20,20,24,0.55); border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 999px; padding: 3px 14px; white-space: nowrap;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+.search__subs { display: inline-block; margin-top: 6px; font-size: 15px; font-weight: 600;
+    color: rgba(255,255,255,0.95); background: rgba(20,20,24,0.55);
+    border: 1px solid rgba(255,255,255,0.35); border-radius: 999px; padding: 2px 10px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
 .brasil__box { width: 980px; max-height: 920px; overflow: hidden; }
 .brasil__note { white-space: pre-line; }
 .brasil__listwrap { max-height: 620px; overflow: hidden; }

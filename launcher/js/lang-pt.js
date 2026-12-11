@@ -1220,5 +1220,9 @@ window.APL_LANG_PT = {
     "{count} songs": "{count} músicas",
     "Now Playing, controls and your playlists (control needs Premium)": "Tocando agora, controles e suas playlists (controlar precisa de Premium)",
     "IMDb, Rotten Tomatoes and Metascore ratings (free key, 1,000 a day)": "Notas do IMDb, Rotten Tomatoes e Metascore (chave gratuita, 1.000 por dia)",
-    "Your Watching list with progress (optional; trending needs no token)": "Sua lista Assistindo com progresso (opcional; em alta não precisa de token)"
+    "Your Watching list with progress (optional; em alta não precisa de token)": "Sua lista Assistindo com progresso (optional; em alta não precisa de token)",
+    /* OpenSubtitles (1.99.47) */
+    "Portuguese (Brazil) subtitles": "Legenda em português (Brasil)",
+    "Portuguese subtitles": "Legenda em português",
+    "Portuguese subtitle availability (free key; nothing is downloaded)": "Disponibilidade de legenda em português (chave gratuita; nada é baixado)"
 };

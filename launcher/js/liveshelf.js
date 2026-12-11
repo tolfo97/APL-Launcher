@@ -36,9 +36,9 @@
        read happens once, at start-up, before the first shelf is asked for. */
     (function altKeys() {
         var K = global.APL_KEYS = global.APL_KEYS || {};
-        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football && K.spotify && K.omdb && K.anilist) || !global.tizen || !global.XMLHttpRequest) return;
+        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football && K.spotify && K.omdb && K.anilist && K.opensubtitles) || !global.tizen || !global.XMLHttpRequest) return;
         function fill(text) {
-            var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist)\s*:\s*"([A-Za-z0-9_.-]+)"/g;
+            var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist|opensubtitles)\s*:\s*"([A-Za-z0-9_.-]+)"/g;
             while ((m = re.exec(String(text || "")))) {
                 if (!K[m[1]]) { K[m[1]] = m[2]; if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = m[2]; }
             }
@@ -79,7 +79,12 @@
         { id: "spotify", name: "Spotify Client ID", use: "Now Playing, controls and your playlists (control needs Premium)", url: "https://developer.spotify.com/dashboard" },
         { id: "omdb", name: "OMDb", use: "IMDb, Rotten Tomatoes and Metascore ratings (free key, 1,000 a day)", url: "https://www.omdbapi.com/apikey.aspx",
           check: function (k) { return "https://www.omdbapi.com/?apikey=" + encodeURIComponent(k) + "&i=tt0137523"; } },
-        { id: "anilist", name: "AniList Token", use: "Your Watching list with progress (optional; trending needs no token)", url: "https://anilist.co/settings/developer" }
+        { id: "anilist", name: "AniList Token", use: "Your Watching list with progress (optional; trending needs no token)", url: "https://anilist.co/settings/developer" },
+        /* OpenSubtitles (1.99.47): availability only, searched with the Api-Key alone -
+           no login, nothing downloaded. The key is tried on the languages list. */
+        { id: "opensubtitles", name: "OpenSubtitles", use: "Portuguese subtitle availability (free key; nothing is downloaded)", url: "https://www.opensubtitles.com/consumers",
+          check: function (k) { return "https://api.opensubtitles.com/api/v1/infos/languages"; },
+          headers: function (k) { return { "Api-Key": k }; } }
     ];
     /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
@@ -91,7 +96,7 @@
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
     function readKeys(text) {
         var t = String(text || ""), out = {}, m;
-        var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
+        var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist|opensubtitles)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
         while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
         if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
             var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], sk = savedKeys();
@@ -1423,7 +1428,7 @@
     }
     function kClear() {
         try { global.localStorage.removeItem(KEY_STORE); } catch (e) {}
-        ["trakt", "spotify", "football", "anilist", "omdb"].forEach(function (n) {
+        ["trakt", "spotify", "football", "anilist", "omdb", "opensubtitles"].forEach(function (n) {
             if (APL.brasil && APL.brasil.purgeForKey) APL.brasil.purgeForKey(n);
         });
         clearCache();

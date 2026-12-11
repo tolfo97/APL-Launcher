@@ -22,6 +22,9 @@
             free key at omdbapi.com/apikey.aspx (1,000 calls a day)
    anilist  Your Watching list with progress (optional): token from your
             own client at anilist.co/settings/developer (PIN redirect)
+   opensubtitles
+            Portuguese subtitle availability badge (optional): free
+            Api-Key at opensubtitles.com/consumers (nothing is downloaded)
    webApps  Websites shown as apps, opened in Samsung Internet
             e.g. [{ name: "My site", url: "https://example.com/" }]
    ============================================================ */
@@ -35,5 +38,6 @@ window.APL_KEYS = {
     spotify: "",
     omdb: "",
     anilist: "",
+    opensubtitles: "",
     webApps: []
 };
