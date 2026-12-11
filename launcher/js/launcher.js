@@ -559,7 +559,9 @@
         for (i = 0; i < apps.length && i < DOCK_SIZE; i++) list.push(artOf(apps[i]));
         APL.glass.keep(list);
     }
-    function warmDock() {
+    /* Not warmDock() below: that one warms the art cache from the shelves, this
+       one bakes the glass panes. They once shared the name, so this one never ran. */
+    function warmDockGlass() {
         if (!APL.glass || !APL.glass.prefetch || !apps || !apps.length) return;
         keepDock();
         var queue = [], i, art;
@@ -578,8 +580,8 @@
         })();
     }
     /* The row arrives with the app list, which can be later than this file runs. */
-    [1200, 3000, 6500, 12000].forEach(function (ms) { global.setTimeout(warmDock, ms); });
-    APL.warmGlass = warmDock;
+    [1200, 3000, 6500, 12000].forEach(function (ms) { global.setTimeout(warmDockGlass, ms); });
+    APL.warmGlass = warmDockGlass;
 
     /* The picture and the glass over it change in the same frame: the pane is
        baked from the very bitmap that is about to be shown, and only then does
@@ -1038,7 +1040,8 @@
     /* The dock's row is at most seven apps, so at most seven pictures are kept:
        when the Home Screen is up they are fetched once, one shelf at a time, so
        the first visit to each app already has its backdrop instead of waiting for
-       it. The row is read each time, so a rearranged dock is what gets warmed. */
+       it. The row is read each time, so a rearranged dock is what gets warmed.
+       (warmDockGlass() above is the other warming: the glass panes, not the art.) */
     function warmDock() {
         if (!APL.live || !APL.live.itemsNow || !APL.artCache) return;
         var i = 0;
