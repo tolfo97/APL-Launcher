@@ -249,17 +249,20 @@ html, body {
 /* The city picker (weather.js): a field for the screen's keyboard, then the cities found */
 .wpick { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 900; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.6); }
 .wpick.is-open { display: flex; }
-.wpick__box { width: 760px; max-height: 920px; box-sizing: border-box; padding: 44px 48px; border-radius: 36px; background: #1c1c1e; color: #fff; }
+.wpick__box { width: 760px; max-width: 1824px; max-height: 920px; box-sizing: border-box; overflow: hidden; padding: 44px 48px; border-radius: 36px; background: #1c1c1e; color: #fff; }
 .wpick__title { margin: 0 0 24px; font-size: 38px; font-weight: 600; }
 .wpick__field { box-sizing: border-box; width: 100%; height: 76px; padding: 0 26px; border: 3px solid transparent; border-radius: 18px; background: #2c2c2e; color: #fff; font: inherit; font-size: 30px; outline: none; }
 .wpick__field.is-focused { border-color: #fff; }
 .wpick__note { margin: 18px 4px 14px; font-size: 22px; color: rgba(255,255,255,0.6); }
-/* Long lists (YouTube channels, API keys, diagnostics) scroll inside the box:
-   the focused row is kept in view by translateY (liveshelf.js/weather.js),
-   with side room so the focused row's scale is never cut. */
-.wpick__list { display: flex; flex-direction: column; gap: 10px; max-height: 640px; overflow: hidden;
-    padding: 14px 24px; margin: -14px -24px; transition: transform 260ms ease; }
-.wpick__row { display: flex; flex-direction: column; padding: 16px 24px; border-radius: 18px; background: #2c2c2e; transition: transform 160ms ease; }
+/* Long lists (YouTube channels, API keys, diagnostics, city, Brasil panels)
+   scroll inside the box. The wrap is the clip and never moves; the list
+   inside it is what translateY moves (liveshelf.js/weather.js/apis-brasil.js).
+   They must stay separate elements: when the clipped list itself was the
+   translated one, the clip window travelled with it and rows leaked out of
+   the card. Side room so the focused row's scale is never cut. */
+.wpick__listwrap { max-height: 640px; overflow: hidden; padding: 14px 24px; margin: -14px -24px; }
+.wpick__list { position: relative; display: flex; flex-direction: column; gap: 10px; transition: transform 260ms ease; }
+.wpick__row { flex: none; display: flex; flex-direction: column; padding: 16px 24px; border-radius: 18px; background: #2c2c2e; transition: transform 160ms ease; }
 .wpick__row.is-focused { background: #fff; color: #000; transform: scale(1.03); }
 .wpick__name { font-size: 28px; font-weight: 600; }
 .wpick__region { font-size: 20px; opacity: 0.7; }
@@ -727,15 +730,23 @@ html, body {
 .theme-light .wmenu__tile--color { background: none; }
 .wmenu__tile--color.is-focused { background: none; box-shadow: none; transform: scale(1.08); }
 .wmenu__tile--color.is-selected { box-shadow: none; }
-.wmenu__dot { width: 92px; height: 92px; margin: 10px auto 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.25); }
-.wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(0,0,0,0.25); }
-.theme-light .wmenu__tile--color.is-selected .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 8px 20px rgba(0,0,0,0.20); }
-/* One ring language for every colour: focus = solid ring, selected = ring +
-   outer halo. No lone white border on Dark, nothing translucent-only. */
-.wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 8px 20px rgba(0,0,0,0.25); }
-.theme-light .wmenu__tile--color.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 8px 20px rgba(0,0,0,0.20); }
-.wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #fff, 0 0 0 8px rgba(255,255,255,0.45), 0 8px 20px rgba(0,0,0,0.25); }
-.theme-light .wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: 0 0 0 4px #1d1d1f, 0 0 0 8px rgba(29,29,31,0.35), 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__dot { position: relative; width: 92px; height: 92px; margin: 10px auto 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), inset 0 1px 0 rgba(255,255,255,0.35), 0 8px 20px rgba(0,0,0,0.25); }
+/* One translucent ring language for every colour (TV test 1.99.48: the solid
+   white ring of 1.99.48 vanished on the light circles and read as a glaring
+   white border on Dark, the only dark circle). Focus = soft translucent ring
+   + scale; selected = the same ring, a wider halo and a check on the circle.
+   No solid white ring anywhere here. */
+.wmenu__tile--color.is-focused .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(255,255,255,0.55), 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-focused .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(29,29,31,0.45), 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__tile--color.is-selected .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(255,255,255,0.55), 0 0 0 7px rgba(255,255,255,0.18), 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-selected .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(29,29,31,0.45), 0 0 0 7px rgba(29,29,31,0.14), 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(255,255,255,0.75), 0 0 0 8px rgba(255,255,255,0.28), 0 8px 20px rgba(0,0,0,0.25); }
+.theme-light .wmenu__tile--color.is-selected.is-focused .wmenu__dot { box-shadow: inset 0 0 0 2px rgba(128,140,170,0.55), 0 0 0 3px rgba(29,29,31,0.60), 0 0 0 8px rgba(29,29,31,0.20), 0 8px 20px rgba(0,0,0,0.20); }
+.wmenu__tile--color.is-selected .wmenu__dot::after { content: "\2713"; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+    text-align: center; font-size: 44px; font-weight: 700; line-height: 1; color: rgba(255,255,255,0.92); text-shadow: 0 1px 4px rgba(0,0,0,0.45); }
+.wmenu__tile--color.is-selected.is-tone-light .wmenu__dot::after, .wmenu__tile--color.is-selected.is-tone-yellow .wmenu__dot::after,
+.wmenu__tile--color.is-selected.is-tone-green .wmenu__dot::after, .wmenu__tile--color.is-selected.is-tone-cyan .wmenu__dot::after {
+    color: rgba(24,26,32,0.75); text-shadow: none; }
 .wmenu__mini--icon { display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.85); }
 .theme-light .wmenu__mini--icon { color: rgba(29,29,31,0.8); }
 .wmenu__tile--color .wmenu__tlabel { bottom: 8px; }
@@ -1882,10 +1893,9 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
    whole widget, as before. Only the line moves, not the card. */
 .bc-wx-beside .bigclock__box { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: calc(28px * var(--bcs)); }
 .bc-wx-beside .bigclock__main { grid-column: 1; grid-row: 1 / span 3; }
-.bc-wx-beside .bigclock__date, .bc-wx-beside .bigclock__wx, .bc-wx-beside .bigclock__fc { grid-column: 2; margin-top: 0; }
+.bc-wx-beside .bigclock__date, .bc-wx-beside .bigclock__fcwrap { grid-column: 2; margin-top: 0; }
 .bc-wx-beside .bigclock__date { grid-row: 1; }
-.bc-wx-beside .bigclock__wx { grid-row: 2; }
-.bc-wx-beside .bigclock__fc { grid-row: 3; }
+.bc-wx-beside .bigclock__fcwrap { grid-row: 2 / span 2; }
 .bc-analog .bigclock__time { font-size: 0; line-height: 0; background: none; -webkit-text-stroke: 0; }
 .bigclock__face { display: block; width: calc(200px * var(--bcs)); height: calc(200px * var(--bcs)); }
 .bigclock__face .bc-rim { fill: var(--bc-fill); stroke: var(--bc-line); stroke-width: 3; }
@@ -1945,6 +1955,38 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .wxc__rain { display: inline-flex; align-items: center; gap: calc(3px * var(--wxs)); font-size: calc(22px * var(--wxs)); font-style: normal; font-weight: 600; color: var(--bc-txt2); }
 .wxc__cell .wxc__rain svg { width: calc(18px * var(--wxs)); height: calc(18px * var(--wxs)); }
 .wxc__aqi { margin-top: calc(2px * var(--wxs)); font-size: calc(22px * var(--wxs)); font-weight: 600; white-space: nowrap; color: var(--bc-txt2); }
+/* Borders per element (Options, Border rows): the same glass rim and fill as
+   the card, around the time, the date or the weather/forecast. The border of
+   the card can go off: only the words stay, no outline, no fill. */
+.bc-bd-time .bigclock__main, .bc-bd-date .bigclock__date, .bc-bd-fc .bigclock__fcwrap {
+    border: 2px solid var(--bc-rim); border-radius: calc(32px * var(--wxs)); background: var(--bc-fill);
+    padding: calc(16px * var(--wxs)) calc(24px * var(--wxs)); }
+.bc-bd-date .bigclock__date, .bc-bd-fc .bigclock__fcwrap { margin-top: calc(14px * var(--wxs)); }
+.bc-bd-card-off .bigclock__card { border-color: transparent; background: none; }
+.wxc__row--only { margin-top: 0; padding-top: 0; border-top: none; }
+
+/* Top Row (Position, Arrangement): time, date, forecast and the weather card
+   side by side at the top, as asked on the TV. The detail frame/lines and the
+   beside weather position do not apply here; each element keeps its own
+   border choice. room() (weather.js) shrinks the whole row to the screen
+   width, so it never reaches the dock or the Top Shelf title. */
+.bigclock.bc-row { flex-direction: row; align-items: center; }
+.bigclock.is-home.bc-row { left: 64px; right: 64px; top: 24px; }
+.bigclock.is-saver.bc-row { left: 90px; right: 90px; top: 40px; }
+.bc-row .bigclock__box { flex-direction: row; align-items: center; gap: calc(30px * var(--bcs)); width: auto; margin: 0; text-align: left; }
+.bc-row.bc-left { justify-content: flex-start; }
+.bc-row.bc-center { justify-content: center; }
+.bc-row.bc-right { justify-content: flex-end; }
+.bc-row .bigclock__main { align-items: flex-start; }
+.bc-row .bigclock__time { font-size: calc(112px * var(--bcs)); }
+.bc-row.bc-vertical .bigclock__time, .bc-row.bc-diagonal .bigclock__time { font-size: calc(96px * var(--bcs)); }
+.bc-row .bigclock__deco { display: none; }
+.bc-row.bc-det-frame .bigclock__box { padding: 0; border: none; background: none; }
+.bc-row .bigclock__date { margin-top: 0; max-width: calc(330px * var(--bcs)); line-height: 1.25; }
+.bc-row .bigclock__wx { margin-top: 0; white-space: nowrap; }
+.bc-row .bigclock__fc { white-space: nowrap; }
+.bc-row .bigclock__card { margin-top: 0; margin-left: calc(30px * var(--bcs)); flex: none; }
+.bc-row.bc-bd-date .bigclock__date, .bc-row.bc-bd-fc .bigclock__fcwrap { margin-top: 0; }
 .wxc__aqi u { display: inline-block; width: calc(14px * var(--wxs)); height: calc(14px * var(--wxs)); margin-right: calc(8px * var(--wxs)); border-radius: 50%; vertical-align: middle; text-decoration: none; }
 
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
