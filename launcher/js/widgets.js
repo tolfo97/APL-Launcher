@@ -481,6 +481,10 @@
     READERS[HOT] = hotCards;
     READERS[STREMIO] = stremioCards;
     Object.keys(NUVIO_APPS).forEach(function (id) { READERS[id] = nuvioReader(NUVIO_APPS[id]); });
+    /* Brazil (apis-brasil.js): Trakt Continue Watching / Watchlist cards, Brasileirão cards.
+       The tiles only exist with the user's keys, so these readers never run without them. */
+    READERS["apl.trakt"] = function () { return APL.brasil ? APL.brasil.traktCards() : Promise.resolve([]); };
+    READERS["apl.football"] = function () { return APL.brasil ? APL.brasil.footballCards() : Promise.resolve([]); };
     /* Another platform's cards for any app (android.js: what the app put in Android TV's Watch Next row) */
     function readerOf(id) { return READERS[id] || (APL.platform && APL.platform.cardsReader ? APL.platform.cardsReader(id) : null); }
 

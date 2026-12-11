@@ -4,8 +4,16 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 
 ## Em andamento
 
-- **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
+- **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
+
+## 1.99.42 · 11/12/2026
+
+- **APIs do Brasil, as três mais importantes** (`launcher/js/apis-brasil.js`). Sem chave, nada aparece e nada muda; com chave, cada uma ganha bloco na Tela de Início, Top Shelf e cartões, no visual tvOS 27. Toda chamada tem timeout de 8 s, cache na TV e volta silenciosa sem rede — a Tela de Início nunca trava por causa delas.
+- **Trakt — Continuar Assistindo, Lista para Assistir Depois e recomendações.** Em *Ajustes › Aplicativos › Serviços Online › Chaves de API* entram o **Client ID** e o **Client Secret** do seu próprio aplicativo do Trakt (grátis em trakt.tv/oauth/applications, ficam só na TV, como as outras chaves); depois, em *Ajustes › Aplicativos › Serviços Online › Trakt* (ou no bloco Trakt da Tela de Início), **Conectar o Trakt** mostra um código e um QR para aprovar no celular em trakt.tv/activate (login OAuth por código de dispositivo, com polling e prazo; o token fica só na TV e renova sozinho, e dá para desconectar). Conectado, o Top Shelf do bloco Trakt mostra o que você estava assistindo e a sua lista, com arte do TMDB; os cartões mostram o progresso; e dentro do painel dá para abrir cada título (onde assistir no Brasil, adicionar/remover da lista, marcar como assistido). Cache de 15 minutos.
+- **Onde assistir no Brasil.** Com a mesma chave do TMDB, os serviços que têm cada título (Globoplay, Netflix, Prime Video, Disney+, Max, Crunchyroll, Apple TV+, Paramount+…) aparecem com o logo embaixo do título no Top Shelf e nos títulos da Busca. A região é o **Brasil** por padrão e muda em *Ajustes › Aplicativos › Serviços Online › Onde Assistir*. Dados do JustWatch, via TMDB — creditado na tela e aqui; a API não oficial do JustWatch que a Busca usava para o endereço da Netflix foi removida. Cache de um dia por título.
+- **Brasileirão pelo football-data.org.** Com o seu token gratuito (mesma tela de chaves), o bloco **Brasileirão** mostra o próximo jogo do time escolhido (escolha dentro do painel, lista da Série A vinda da API), os últimos resultados e a tabela resumida, no Top Shelf e em cartões com o escudo. **No plano gratuito os placares são atrasados** — está escrito na tela. Cache forte de 20 minutos (três chamadas por atualização, bem dentro das 10 por minuto do plano gratuito).
+- As chaves novas também podem ir no `keys.local.js` (`trakt`, `traktsecret`, `football`), e a colagem de várias chaves na TV reconhece os nomes novos. Nenhuma chave, token ou segredo entra no repositório.
 
 ## 1.99.41 · 11/12/2026
 

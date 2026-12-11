@@ -36,9 +36,9 @@
        read happens once, at start-up, before the first shelf is asked for. */
     (function altKeys() {
         var K = global.APL_KEYS = global.APL_KEYS || {};
-        if ((K.tmdb && K.youtube && K.fanart) || !global.tizen || !global.XMLHttpRequest) return;
+        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football) || !global.tizen || !global.XMLHttpRequest) return;
         function fill(text) {
-            var m, re = /\b(tmdb|youtube|fanart)\s*:\s*"([A-Za-z0-9_-]+)"/g;
+            var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football)\s*:\s*"([A-Za-z0-9_-]+)"/g;
             while ((m = re.exec(String(text || "")))) {
                 if (!K[m[1]]) { K[m[1]] = m[2]; if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = m[2]; }
             }
@@ -61,7 +61,18 @@
         { id: "youtube", name: "YouTube", use: "Trailers and trending videos", url: "https://developers.google.com/youtube/registering_an_application",
           check: function (k) { return "https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=" + k; } },
         { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/",
-          check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + encodeURIComponent(k); } }
+          check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + encodeURIComponent(k); } },
+        /* Brazil (1.99.42, apis-brasil.js): the user's own Trakt app and football-data.org token.
+           Trakt needs both halves of the app for the device-code login; each is checked on its own
+           (the Client ID as the api key of a public call; the Secret cannot be tried alone, so it is
+           kept as typed and the login is what proves the pair). */
+        { id: "trakt", name: "Trakt Client ID", use: "Continue Watching, Watchlist and recommendations", url: "https://trakt.tv/oauth/applications",
+          check: function (k) { return "https://api.trakt.tv/shows/trending?limit=1"; },
+          headers: function (k) { return { "trakt-api-version": "2", "trakt-api-key": k }; } },
+        { id: "traktsecret", name: "Trakt Client Secret", use: "Connects your Trakt account (with the Client ID)", url: "https://trakt.tv/oauth/applications" },
+        { id: "football", name: "football-data.org", use: "Brasileirão: next match, results and table (free plan, delayed scores)", url: "https://www.football-data.org/client/register",
+          check: function (k) { return "https://api.football-data.org/v4/competitions/BSA"; },
+          headers: function (k) { return { "X-Auth-Token": k }; } }
     ];
     /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
@@ -73,7 +84,7 @@
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
     function readKeys(text) {
         var t = String(text || ""), out = {}, m;
-        var re = /\b(tmdb|youtube|fanart)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
+        var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
         while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
         if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
             var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], jw = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/), sk = savedKeys();
@@ -1093,6 +1104,8 @@
         // a console: an input's tile with its device chosen (sources.js), or a game app shown as one (live: "console:ps5")
         var ck = app.consoleKey || (/^console:/.test(app.live || "") ? app.live.slice(8) : "");
         if (ck && CONSOLES[ck]) return { id: "console-" + ck, load: function () { return consoleGames(ck); } };
+        if (app.live === "trakt") return APL.brasil && APL.brasil.traktConnected() ? { id: "trakt", ttl: 15 * 60 * 1000, load: function () { return APL.brasil.traktShelf(); } } : null;
+        if (app.live === "football") return KEYS.football && APL.brasil ? { id: "football", ttl: 20 * 60 * 1000, load: function () { return APL.brasil.footballShelf(); } } : null;
         if (app.live === "sports") return { id: "sports", load: sports };
         if (app.live === "dailymotion") return { id: "dailymotion", load: dailymotion };
         if (app.live === "trending") return KEYS.tmdb ? { id: "trending", load: trending } : null;
@@ -1331,7 +1344,8 @@
         function end(r) { if (!finished) { finished = true; done(r); } }
         try {
             var x = new global.XMLHttpRequest();
-            x.open("GET", pr.check(encodeURIComponent(key)), true);
+            x.open("GET", pr.check(key), true);
+            if (pr.headers) { var hs = pr.headers(key); for (var hn in hs) if (hs.hasOwnProperty(hn)) x.setRequestHeader(hn, hs[hn]); }
             x.timeout = 8000;
             x.onload = function () { end(x.status >= 200 && x.status < 300 ? "ok" : (x.status === 400 || x.status === 401 || x.status === 403) ? "bad" : "unknown"); };
             x.onerror = x.ontimeout = function () { end("unknown"); };
@@ -1527,46 +1541,15 @@
             return (d.results || []).map(titleRow).filter(Boolean).slice(0, 12);
         }).catch(function () { return []; });
     }
+    /* Where to watch (apis-brasil.js): TMDB's watch/providers in the chosen region, Brazil by
+       default — Globoplay, Netflix, Prime Video… The data is JustWatch's, through TMDB; the
+       unofficial JustWatch GraphQL this used to call for direct title links is gone (1.99.42). */
     function whereToWatch(t) {
-        if (!KEYS.tmdb || !t) return Promise.resolve([]);
-        return getJson(TMDB + "/" + t.kind + "/" + t.id + "/watch/providers?api_key=" + encodeURIComponent(KEYS.tmdb)).then(function (d) {
-            var r = (d.results || {})[REGION] || {};
-            return (r.flatrate || []).concat(r.free || [], r.ads || []).map(function (p) { return p.provider_name; });
-        }).catch(function () { return []; });
-    }
-
-    /* The services' own addresses of a title (JustWatch's public GraphQL, no key): "https://www.netflix.com/title/80057281".
-       Matched to the TMDB title by its id. Unofficial: any failure is an empty list. */
-    function streamLinks(t) {
-        if (!t) return Promise.resolve([]);
-        var q = "query($s:String!,$c:Country!,$l:Language!){popularTitles(country:$c,first:6,filter:{searchQuery:$s}){edges{node{objectType " +
-                "content(country:$c,language:$l){title externalIds{tmdbId}} offers(country:$c,platform:WEB){standardWebURL package{clearName}}}}}}";
-        return new Promise(function (ok) {
-            try {
-                var x = new global.XMLHttpRequest(), done = false;
-                function end(v) { if (!done) { done = true; ok(v); } }
-                x.open("POST", "https://apis.justwatch.com/graphql", true);
-                x.setRequestHeader("Content-Type", "application/json");
-                x.timeout = 8000;
-                x.onload = function () {
-                    try {
-                        var edges = JSON.parse(x.responseText).data.popularTitles.edges || [], out = [];
-                        edges.forEach(function (e) {
-                            var n = e.node, id = n.content && n.content.externalIds && n.content.externalIds.tmdbId;
-                            if (String(id) !== String(t.id)) return;
-                            (n.offers || []).forEach(function (o) { if (o.standardWebURL) out.push({ name: o.package && o.package.clearName || "", url: o.standardWebURL }); });
-                        });
-                        end(out);
-                    } catch (e) { end([]); }
-                };
-                x.onerror = x.ontimeout = function () { end([]); };
-                x.send(JSON.stringify({ query: q, variables: { s: t.title, c: REGION, l: (APL.contentLang || APL.lang || "en") } }));
-            } catch (e) { ok([]); }
-        });
+        if (APL.brasil) return APL.brasil.providerNames(t);
+        return Promise.resolve([]);
     }
 
     APL.live = {
-        links: streamLinks,
         titles: findTitles,
         watch: whereToWatch,
         searchArt: searchArt,

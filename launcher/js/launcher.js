@@ -1262,12 +1262,51 @@
         }
         dom.shelfMeta.textContent = item.meta !== undefined ? item.meta
             : (item.type ? APL.live.metaOf(item) : (item.sub || ""));
+        shelfInfo._want = item.title || "";
+        shelfProviders(item);
         /* A short description under the title, in full screen only (#56): TMDB's overview of the film or series */
         if (dom.shelfDesc) {
             dom.shelfDesc.textContent = item.overview || "";
             dom.shelfInfo.classList.toggle("has-desc", !!item.overview);
         }
         openHint();
+    }
+
+    /* Where to watch in Brazil (TMDB watch/providers, data by JustWatch): the services' logos
+       under the meta line of a film or series on the wall. Fetched once per title (cached a day
+       in apis-brasil.js), shown only if that title is still on the wall when they land. */
+    function shelfProviders(item) {
+        var row = dom.shelfProviders;
+        if (!row) {
+            row = dom.shelfProviders = document.createElement("div");
+            row.className = "shelfinfo__providers";
+            dom.shelfInfo.appendChild(row);
+        }
+        row.innerHTML = "";
+        var id = item && (item.tmdbId || item.id), kind = item && (item.tmdbKind || item.type);
+        if (!APL.brasil || !id || (kind !== "movie" && kind !== "tv")) return;
+        var want = item.title;
+        APL.brasil.watchProviders({ id: id, kind: kind }).then(function (w) {
+            if (!w || shelfInfo._want !== want) return;
+            var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 4);
+            if (!stream.length) return;
+            row.innerHTML = "";
+            var label = document.createElement("span");
+            label.className = "shelfinfo__providers-label";
+            label.textContent = APL.t("Where to watch ({region})", { region: w.region });
+            row.appendChild(label);
+            stream.forEach(function (p) {
+                var img = document.createElement("img");
+                img.className = "shelfinfo__provider";
+                img.src = p.logo; img.alt = p.name; img.title = p.name;
+                img.onerror = function () { img.style.display = "none"; };
+                row.appendChild(img);
+            });
+            var credit = document.createElement("span");
+            credit.className = "shelfinfo__providers-credit";
+            credit.textContent = APL.t("Data by JustWatch, via TMDB");
+            row.appendChild(credit);
+        });
     }
 
     /* The pane for the title that comes next is baked while this one is on
@@ -1721,6 +1760,19 @@
               tileHtml: '<div class="vtile vtile--ha-mark">' + HA_MARK + '</div>',
               when: function () { return !!(APL.ha && APL.ha.available()); },
               run: function () { APL.ha.open(); } },
+            // Trakt (apis-brasil.js): only with the user's own Client ID + Secret typed on the TV.
+            // OK connects the account (device code) or opens Continue Watching / Watchlist.
+            { id: "apl.trakt", name: "Trakt", virtual: true, accent: "#ed1c24", eyebrow: "TRAKT", live: "trakt",
+              tileHtml: '<div class="vtile vtile--trakt">T</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--trakt">T</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.traktConfigured()); },
+              run: function () { APL.brasil.openTrakt(); } },
+            // Brasileirão (apis-brasil.js): only with the user's free football-data.org token.
+            { id: "apl.football", name: APL.t("Brasileirão"), virtual: true, accent: "#009c3b", eyebrow: "SÉRIE A", live: "football",
+              tileHtml: '<div class="vtile vtile--football">⚽</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--football">⚽</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.footballConfigured()); },
+              run: function () { APL.brasil.openFootball(); } },
             // Apple's Settings icon (images/apps/settings-*, made by tools/art)
             { id: "apl.settings", name: APL.t("Settings"), virtual: true, accent: "#8e8e93", eyebrow: "SYSTÈME",
               tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),

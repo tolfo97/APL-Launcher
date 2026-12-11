@@ -1,8 +1,8 @@
 {
- "version": "1.99.41",
+ "version": "1.99.42",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "tvOS 27 reformulation: Liquid Glass everywhere, Settings in tvOS order (General, Video and Audio, AirPlay and Devices, Apps, Network, Accessibility, Screen Savers, System), visual grids for wallpaper/theme/language/screen saver/apps, reorganized Control Center, incremental Settings render, slider state out of the tree",
+ "notes": "APIs do Brasil: Trakt (Continuar Assistindo, Lista para Assistir Depois, recomendações), onde assistir no Brasil via TMDB e Brasileirão pelo football-data.org.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
@@ -17,6 +17,7 @@
   "js/system.js",
   "js/keys.local.js",
   "js/liveshelf.js",
+  "js/apis-brasil.js",
   "js/icons.js",
   "js/qr.js",
   "js/apps.js",

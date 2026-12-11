@@ -1938,3 +1938,33 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
     font-size: 19px; font-weight: 600; color: var(--lg-ink-2); }
 .gpick__tile .wmenu__tlabel { bottom: 4px; }
 .theme-light .gpick__prevlabel { color: #1d1d1f; text-shadow: 0 2px 18px rgba(255,255,255,0.65); }
+
+/* ===================== BRAZIL APIS (apis-brasil.js, tvOS 27) =====================
+   Trakt / Brasileirão panels on the keys window's glass shell, provider logos
+   on the wall and in Search, football cards with the crest whole. No live blur. */
+.vtile--trakt { background: linear-gradient(180deg, #2b2b2e 0%, #101012 100%); color: #ed1c24;
+    font-size: 104px; font-weight: 800; }
+.vtile--football { background: linear-gradient(180deg, #00b34a 0%, #006b2f 100%); color: #fff; font-size: 84px; }
+.brandcard__glyph.vtile--trakt, .brandcard__glyph.vtile--football { border-radius: 28px; }
+.brasil__box { width: 980px; max-height: 920px; overflow: hidden; }
+.brasil__note { white-space: pre-line; }
+.brasil__listwrap { max-height: 620px; overflow: hidden; }
+.brasil__list { transition: transform 220ms var(--ease); }
+.brasil__row { flex-direction: row; align-items: center; gap: 22px; }
+.brasil__thumb { width: 72px; height: 72px; object-fit: contain; flex: none; }
+.brasil__txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.brasil__bar { height: 6px; border-radius: 3px; background: rgba(127,127,127,0.35); margin-top: 10px; overflow: hidden; }
+.brasil__bar i { display: block; height: 100%; border-radius: 3px; background: #ed1c24; }
+.brasil__qr { display: block; margin: 6px auto 18px; background: #fff; padding: 12px; border-radius: 18px; }
+.shelfinfo__providers { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.shelfinfo__providers-label { font-size: 22px; font-weight: 600; color: rgba(255,255,255,0.92);
+    text-shadow: 0 2px 14px rgba(0,0,0,0.6); }
+.shelfinfo__provider { width: 46px; height: 46px; border-radius: 11px; object-fit: cover;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
+.shelfinfo__providers-credit { font-size: 17px; font-weight: 500; color: rgba(255,255,255,0.62);
+    text-shadow: 0 2px 12px rgba(0,0,0,0.6); }
+.search__providers { display: flex; gap: 8px; margin-top: 8px; }
+.search__provider { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.wdg__card--football { background: radial-gradient(70% 80% at 50% 36%, #14532d 0%, #0a1f12 100%); }
+.wdg__card--football .wdg__pic { box-sizing: border-box; padding: 40px 170px 130px; background-origin: content-box;
+    background-size: contain; background-position: center; }

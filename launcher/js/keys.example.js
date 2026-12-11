@@ -10,6 +10,11 @@
             console.cloud.google.com › YouTube Data API v3 › Credentials
    fanart   Textless HD backgrounds (optional)
             fanart.tv › your profile › API Key
+   trakt / traktsecret
+            Trakt Continue Watching, Watchlist and recommendations (optional):
+            your own app at trakt.tv/oauth/applications (Client ID + Client Secret)
+   football Brasileirão Série A (optional): free token at football-data.org
+            (free plan: delayed scores)
    webApps  Websites shown as apps, opened in Samsung Internet
             e.g. [{ name: "My site", url: "https://example.com/" }]
    ============================================================ */
@@ -17,5 +22,8 @@ window.APL_KEYS = {
     tmdb: "",
     youtube: "",
     fanart: "",
+    trakt: "",
+    traktsecret: "",
+    football: "",
     webApps: []
 };

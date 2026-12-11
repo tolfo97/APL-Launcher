@@ -101,6 +101,9 @@
         homeAppSaved: null,         // { home, autostart } before "Start on APL Launcher", put back when it is turned off
         idleClose: true,            // an app left in the background for 10 min is closed (overlay/IdleApps.cs)
         pauseKey: "controlcenter",  // ⏯ in an app: "controlcenter" | "playpause", the app's own (overlay/Program.cs)
+        watchRegion: "BR",          // where to watch (TMDB watch/providers, apis-brasil.js): Brazil by default
+        footballTeam: "",           // Brasileirão team chosen in Settings (football-data.org id), "" = the league
+        footballTeamName: "",
         language: "pt"              // "auto" (screen language) | "en" | "fr" | "ms" | "pl" | "tr" | "pt": read at start-up by i18n.js
     };
     /* OLED panels, told by the model the screen reports: the S8x / S9x TVs from 2022 on, whatever the

@@ -19,7 +19,7 @@
     /* The screen's keyboard: Done and Cancel (Tizen IME), besides OK/Enter and Back/Esc. */
     var IME_DONE = 65376, IME_CANCEL = 65385, BACK = 10009, ESC = 27;
     var root, fieldEl, resultsEl, emptyEl, titlesEl, titlesHead, nav;
-    var isOpen = false, found = [], titleTimer = null, appTimer = null, titleSeq = 0, appTiles = [], titleTiles = [], openTimer = null;
+    var isOpen = false, found = [], titleTimer = null, appTimer = null, titleSeq = 0, appTiles = [], titleTiles = [];
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -158,6 +158,21 @@
                 var cap = el("div", "search__titlecap");
                 cap.appendChild(el("span", "search__titlename", t.title));
                 if (t.year) cap.appendChild(el("span", "search__titleyear", t.year));
+                /* Where to watch in Brazil (TMDB watch/providers, data by JustWatch): the
+                   services' logos under the title, when the title is streaming there. */
+                if (APL.brasil) APL.brasil.watchProviders(t).then(function (w) {
+                    if (!w || seq !== titleSeq || !isOpen) return;
+                    var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 3);
+                    if (!stream.length) return;
+                    var row = el("span", "search__providers");
+                    stream.forEach(function (p) {
+                        var img = el("img", "search__provider");
+                        img.src = p.logo; img.alt = p.name; img.title = p.name;
+                        img.onerror = function () { img.style.display = "none"; };
+                        row.appendChild(img);
+                    });
+                    cap.appendChild(row);
+                });
                 c.appendChild(cap);
                 c._title = t;
                 titlesEl.appendChild(c);
@@ -189,25 +204,9 @@
                 if (f.length < 3) return false;
                 return apps.some(function (a) { var g = flat(a.name); if (g.length >= 3 && (g.indexOf(f) !== -1 || f.indexOf(g) !== -1)) { hit = a; return true; } return false; });
             });
-            if (hit && /netflix/i.test(hit.name + hit.id) && APL.live.links) {
-                // Test step: the Netflix address JustWatch has for this title, shown before the app opens
-                APL.live.links(t).then(function (links) {
-                    var nf = links.filter(function (l) { return /netflix/i.test(l.url); })[0];
-                    APL.toast(nf ? "Netflix: " + nf.url : APL.t("No Netflix address found for {title}.", { title: t.title }));
-                    clearTimeout(openTimer);
-                    openTimer = setTimeout(function () {
-                        openTimer = null;
-                        if (!isOpen) return;
-                        var cur = nav.current();
-                        if (!cur || cur._title !== t) return;   // search closed, or another title chosen since
-                        close(); APL.openApp(hit);
-                    }, 6000);
-                });
-                return;
-            }
             if (hit) { close(); APL.toast(APL.t("{title} is on {app}", { title: t.title, app: hit.name })); APL.openApp(hit); }
             else if (names.length) APL.toast(APL.t("{title} is on: {list}. None of them is on this screen.", { title: t.title, list: names.slice(0, 4).join(", ") }));
-            else APL.toast(APL.t("{title}: no streaming service found in your country.", { title: t.title }));
+            else APL.toast(APL.t("{title}: no streaming service found in {region}.", { title: t.title, region: APL.brasil ? APL.brasil.watchRegion() : "" }));
         });
     }
 
@@ -225,7 +224,6 @@
     }
     function close() {
         if (!isOpen) return;
-        clearTimeout(openTimer); openTimer = null;
         isOpen = false;
         fieldEl.blur();
         root.classList.remove("is-open", "is-typing");

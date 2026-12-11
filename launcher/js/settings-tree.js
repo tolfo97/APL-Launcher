@@ -201,6 +201,13 @@
                         }).concat([
                             action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
                                 APL.t("Type a key, or scan the QR code to get one."), "lock"),
+                            action(APL.t("Trakt"), function () { if (APL.brasil) APL.brasil.openTrakt(); },
+                                APL.t("Continue Watching, your Watchlist and recommendations. Type the Client ID and Client Secret above, then connect with a code on your phone (trakt.tv/activate)."), "play"),
+                            action(APL.t("Brasileirão"), function () { if (APL.brasil) APL.brasil.openFootball(); },
+                                APL.t("Next match, last results and the Série A table, from football-data.org. On the free plan, scores are delayed. Choose your team inside."), "globe"),
+                            choice(APL.t("Where to Watch"), "watchRegion",
+                                [["BR", "Brasil"], ["US", "United States"], ["PT", "Portugal"], ["ES", "España"], ["FR", "France"], ["GB", "United Kingdom"], ["MX", "México"], ["AR", "Argentina"]],
+                                APL.t("The country of the streaming services shown for each title (Globoplay, Netflix, Prime Video…), from TMDB. Data by JustWatch, via TMDB.")),
                             action(APL.t("Smart Hub Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.hubDiag) APL.liveKeys.hubDiag(); },
                                 APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info")
                         ]), APL.t("Keys can be typed here or set in APL Launcher Setup, on the PC."))
