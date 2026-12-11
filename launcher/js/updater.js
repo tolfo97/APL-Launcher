@@ -20,9 +20,50 @@
 
     var busy = false;
 
+    /* The update check must never hang: a fetch that never answers left
+       `busy` true and every later check returned silently. 20 s, with
+       AbortController where the screen has it (Tizen 6/7 do); without it
+       the fetch runs as before, with no timeout. */
+    var FETCH_TIMEOUT = 20000;
+    function isTimeout(e) { return !!e && (e.name === "AbortError" || e.name === "TimeoutError" || /abort/i.test(e.message || "")); }
+    function timedFetch(url) {
+        if (typeof global.AbortController === "undefined") return global.fetch(url, { cache: "no-store" });
+        var c = new global.AbortController();
+        var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, FETCH_TIMEOUT);
+        return global.fetch(url, { cache: "no-store", signal: c.signal }).then(function (r) { clearTimeout(t); return r; },
+            function (e) { clearTimeout(t); throw e; });
+    }
+
     function getText(url) {
-        return global.fetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
+        return timedFetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now())
             .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+    }
+
+    /* version.json is code the screen will run, so its shape is checked
+       before anything is saved or run. This is shape/path validation
+       only: there is no hash or signature in version.json, so a
+       compromised repo/branch could still push code — the update is
+       trusted because it comes from the configured GitHub repo over HTTPS. */
+    function isSafeRelPath(p, ext) {
+        if (typeof p !== "string" || !p || p.charAt(0) === "/" || p.indexOf("\\") !== -1 ||
+            p.indexOf("://") !== -1 || p.indexOf("//") !== -1) return false;
+        var parts = p.split("/");
+        for (var i = 0; i < parts.length; i++) if (parts[i] === ".." || parts[i] === "") return false;
+        return p.slice(-ext.length) === ext;
+    }
+    function validateVersion(v) {
+        var bad = new Error(APL.t("the update file is invalid"));
+        if (!v || typeof v !== "object") throw bad;
+        if (typeof v.version !== "string" || !/^\d+\.\d+\.\d+$/.test(v.version)) throw bad;
+        if (v.scripts !== undefined && (!Array.isArray(v.scripts) || !v.scripts.every(function (p) {
+            return p.indexOf("js/") === 0 && isSafeRelPath(p, ".js"); }))) throw bad;
+        if (v.styles !== undefined && (!Array.isArray(v.styles) || !v.styles.every(function (p) {
+            return p.indexOf("css/") === 0 && isSafeRelPath(p, ".css"); }))) throw bad;
+        if (v.loader !== undefined && typeof v.loader !== "number") throw bad;
+        if (v.reinstall !== undefined && typeof v.reinstall !== "string") throw bad;
+        if (v.notes !== undefined && typeof v.notes !== "string") throw bad;
+        if (v.body !== undefined && v.body !== null && typeof v.body !== "string") throw bad;
+        return v;
     }
 
     function save(bundle) {
@@ -55,7 +96,7 @@
         busy = true;
         if (manual) APL.toast(APL.t("Checking for an update…"), true);
         return getText(U.RAW + "version.json").then(function (txt) {
-            var v = JSON.parse(txt);
+            var v = validateVersion(JSON.parse(txt));
             if (U.cmp(v.version, U.running) <= 0) {
                 if (manual) APL.toast(APL.t("The launcher is up to date (version {v})", { v: U.running }));
                 return;
@@ -83,8 +124,9 @@
             });
         }).catch(function (e) {
             if (!manual) return;
-            if (/HTTP 404/.test(e.message)) APL.toast(APL.t("Update failed: the launcher's GitHub repository is private (it must be public)."));
-            else APL.toast(APL.t("Update failed: {error}. Try again later.", { error: e.message || APL.t("no network") }));
+            if (isTimeout(e)) APL.toast(APL.t("Update failed: {error}. Try again later.", { error: APL.t("timed out") }));
+            else if (/HTTP 404/.test(e.message || "")) APL.toast(APL.t("Update failed: the launcher's GitHub repository is private (it must be public)."));
+            else APL.toast(APL.t("Update failed: {error}. Try again later.", { error: (e && e.message) || APL.t("no network") }));
         }).then(function () { busy = false; });
     }
 
@@ -135,7 +177,7 @@
         busy = true;
         if (manual) APL.toast(APL.t("Checking for an update…"), true);
         return getText(U.RAW + "version.json").then(function (txt) {
-            var v = JSON.parse(txt);
+            var v = validateVersion(JSON.parse(txt));
             if (U.cmp(v.version, U.installed) <= 0) {
                 if (manual) APL.toast(APL.t("The launcher is up to date (version {v})", { v: U.installed }));
                 return;
@@ -146,7 +188,8 @@
                 APL.platform.updateNotice(v);
             }, manual);
         }).catch(function (e) {
-            if (manual) APL.toast(APL.t("Update failed: {error}. Try again later.", { error: e.message || APL.t("no network") }));
+            if (manual) APL.toast(APL.t("Update failed: {error}. Try again later.",
+                { error: isTimeout(e) ? APL.t("timed out") : ((e && e.message) || APL.t("no network")) }));
         }).then(function () { busy = false; });
     }
     function idle() {
