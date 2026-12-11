@@ -1625,21 +1625,25 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #db7ba7; --bc-line: #ff8fc2; --bc-txt: #ffb6d7; --bc-txt2: rgba(255, 182, 215, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(255, 143, 194, 0.12); --bc-rim: rgba(255, 143, 194, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
 .bigclock.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #a98adb; --bc-line: #c4a1ff; --bc-txt: #d9c2ff; --bc-txt2: rgba(217, 194, 255, 0.84); --bc-edge: rgba(0, 0, 0, 0.38); --bc-fill: rgba(196, 161, 255, 0.12); --bc-rim: rgba(196, 161, 255, 0.55); --bc-card: rgba(10, 14, 22, 0.46); }
 /* The color changed with the picture (weather.js, auto): the clock comes back in the new color instead of flipping */
-.bigclock.bc-tone-auto.is-known .bigclock__box, .bigclock.bc-tone-auto.is-known .bigclock__card { animation: bcToneA 320ms ease both; }
-.bigclock.bc-tone-auto.is-known.is-dark .bigclock__box, .bigclock.bc-tone-auto.is-known.is-dark .bigclock__card { animation-name: bcToneB; }
-@keyframes bcToneA { from { opacity: 0; } }
-@keyframes bcToneB { from { opacity: 0; } }
+.bigclock.bc-tone-auto.is-known .bigclock__box, .bigclock.bc-tone-auto.is-known .bigclock__card { animation: bcTone 320ms ease both; }
+@keyframes bcTone { from { opacity: 0; } }
 .perf .bigclock__box, .reduce-motion .bigclock__box, .perf .bigclock__card, .reduce-motion .bigclock__card { animation: none !important; }
-/* Opacity 100%: a solid color, no glass (the digits' gradient and the text were still a little see-through) */
-.bigclock.bc-solid { --bc-a: #fff; --bc-b: #fff; --bc-line: #fff; --bc-txt: #fff; --bc-txt2: #fff; --bc-fill: transparent; }
+/* Opacity 100%: a solid color, no glass (the digits' gradient and the text were still a little see-through).
+   Everything goes opaque: the weather card's background and rim, the text shadow, and the analog face and
+   frame backgrounds, which take the card's color, so the face stays a disc and the frame stays a box.
+   The secondary text keeps a step below the digits, as in glass. */
+.bigclock.bc-solid { --bc-a: #fff; --bc-b: #fff; --bc-line: #fff; --bc-txt: #fff; --bc-txt2: #c9cdd4; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #fff; --bc-card: #0a0e16; }
 .bigclock.bc-solid.bc-tone-dark, .bigclock.bc-solid.bc-tone-auto.is-dark, .theme-light .bigclock.bc-solid.is-home.bc-tone-auto:not(.is-known) {
-    --bc-a: #181a20; --bc-b: #181a20; --bc-line: #181a20; --bc-txt: #181a20; --bc-txt2: #181a20; }
-.bigclock.bc-solid.bc-tone-cyan { --bc-a: #7cf5ea; --bc-b: #7cf5ea; --bc-line: #7cf5ea; --bc-txt: #7cf5ea; --bc-txt2: #7cf5ea; }
-.bigclock.bc-solid.bc-tone-green { --bc-a: #8df58a; --bc-b: #8df58a; --bc-line: #8df58a; --bc-txt: #8df58a; --bc-txt2: #8df58a; }
-.bigclock.bc-solid.bc-tone-yellow { --bc-a: #ffe46b; --bc-b: #ffe46b; --bc-line: #ffe46b; --bc-txt: #ffe46b; --bc-txt2: #ffe46b; }
-.bigclock.bc-solid.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #ffb15c; --bc-line: #ffb15c; --bc-txt: #ffb15c; --bc-txt2: #ffb15c; }
-.bigclock.bc-solid.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #ff8fc2; --bc-line: #ff8fc2; --bc-txt: #ff8fc2; --bc-txt2: #ff8fc2; }
-.bigclock.bc-solid.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #c4a1ff; --bc-line: #c4a1ff; --bc-txt: #c4a1ff; --bc-txt2: #c4a1ff; }
+    --bc-a: #181a20; --bc-b: #181a20; --bc-line: #181a20; --bc-txt: #181a20; --bc-txt2: #565a63; --bc-edge: transparent; --bc-fill: #fff; --bc-rim: #181a20; --bc-card: #fff; }
+.bigclock.bc-solid.bc-tone-cyan { --bc-a: #7cf5ea; --bc-b: #7cf5ea; --bc-line: #7cf5ea; --bc-txt: #7cf5ea; --bc-txt2: #aaf8f1; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #7cf5ea; --bc-card: #0a0e16; }
+.bigclock.bc-solid.bc-tone-green { --bc-a: #8df58a; --bc-b: #8df58a; --bc-line: #8df58a; --bc-txt: #8df58a; --bc-txt2: #b5f8b3; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #8df58a; --bc-card: #0a0e16; }
+.bigclock.bc-solid.bc-tone-yellow { --bc-a: #ffe46b; --bc-b: #ffe46b; --bc-line: #ffe46b; --bc-txt: #ffe46b; --bc-txt2: #ffed9f; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #ffe46b; --bc-card: #0a0e16; }
+.bigclock.bc-solid.bc-tone-orange { --bc-a: #ffb15c; --bc-b: #ffb15c; --bc-line: #ffb15c; --bc-txt: #ffb15c; --bc-txt2: #ffcc95; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #ffb15c; --bc-card: #0a0e16; }
+.bigclock.bc-solid.bc-tone-pink { --bc-a: #ff8fc2; --bc-b: #ff8fc2; --bc-line: #ff8fc2; --bc-txt: #ff8fc2; --bc-txt2: #ffb6d7; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #ff8fc2; --bc-card: #0a0e16; }
+.bigclock.bc-solid.bc-tone-violet { --bc-a: #c4a1ff; --bc-b: #c4a1ff; --bc-line: #c4a1ff; --bc-txt: #c4a1ff; --bc-txt2: #d9c2ff; --bc-edge: transparent; --bc-fill: #0a0e16; --bc-rim: #c4a1ff; --bc-card: #0a0e16; }
+/* At 100% nothing stays half-seen: the second detail line and the card's update time go fully opaque too */
+.bigclock.bc-solid .bc-det-lines .bigclock__deco i + i { opacity: 1; }
+.bigclock.bc-solid .wxc__upd { opacity: 1; }
 .bigclock.is-home.bc-right { right: 64px; }
 .bigclock.is-home.bc-left { left: 64px; top: 170px; }                  /* under the magnifier, which sits top left */
 .bigclock.is-home.bc-center { left: 0; right: 0; top: 64px; }          /* above the Top Shelf's title, which is centered */

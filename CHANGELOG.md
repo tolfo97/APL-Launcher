@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.33 · 10/12/2026
+
+- **Relógio com opacidade 100% agora é todo sólido.** Na 1.99.31 os dígitos e os textos ficaram sólidos, mas o cartão do clima, a borda, a sombra do texto, o mostrador analógico e a moldura ainda eram translúcidos; agora tudo fica opaco em 100%: o cartão ganha fundo e borda na cor cheia, o mostrador analógico e a moldura ganham o fundo do cartão, e a segunda linha do detalhe e a hora da atualização do cartão também ficam opacas. O texto secundário (data e clima) volta a ter um tom abaixo dos dígitos, como no vidro. Na tela de descanso, a cor automática continua branca por decisão: ler o brilho de um vídeo em movimento exigiria amostrar quadros, o que não é leve para a TV — a variante escura automática só vale na tela inicial.
+
 ## 1.99.32 · 10/12/2026
 
 - **Correções de segurança e de travamento (revisão da 1.99.31).** A atualização agora valida o `version.json` antes de salvar ou rodar qualquer coisa (versão e caminhos de arquivos dentro de `launcher/`, sem `..`, caminho absoluto ou URL) e a verificação desiste em 20 segundos quando a rede não responde, avisando no modo manual. A prateleira (Top Shelf) também desiste em 8 segundos e volta a tentar na próxima vez, em vez de travar até reiniciar. As imagens guardadas liberam a memória ao serem descartadas e não são baixadas de novo quando já estão na tela. Em *Ajustes*, os valores que vêm de fora (nome da rede Wi-Fi, cidade, modelo da tela) agora são mostrados como texto, nunca como HTML.
