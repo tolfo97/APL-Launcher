@@ -86,7 +86,7 @@ python3 -m http.server 8765
 
 Use as setas, Enter (segure para o menu do app), Esc e C. A prévia não abre apps e usa filmes de demonstração.
 
-**O original:** a base é a 1.3.11 (conferido até a 1.3.12). O histórico do fork não tem commits em comum com o dele, então o que ele publica entra **por patch, escolhido a dedo** (`git show <commit> -- <arquivos> | git apply`). Já vieram o `cce2464` e o `9d91e5e`. O remoto é `git remote add upstream https://github.com/Knikt/APL-Launcher`.
+**O original:** a base é a 1.3.11 (conferido até a 1.3.11; o `CHANGELOG.upstream.md` termina nela). O histórico do fork não tem commits em comum com o dele, então o que ele publica entra **por patch, escolhido a dedo** (`git show <commit> -- <arquivos> | git apply`). Já vieram o `cce2464` e o `9d91e5e`. O remoto é `git remote add upstream https://github.com/Knikt/APL-Launcher`.
 
 **Regras do fork:**
 

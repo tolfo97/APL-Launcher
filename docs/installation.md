@@ -1,5 +1,7 @@
 # Installation
 
+> **Fork note:** this guide comes from the original APL Launcher. In this fork, downloads come from the [tolfo97/APL-Launcher releases](https://github.com/tolfo97/APL-Launcher/releases) and the fork's versions are **1.99.x**. Links in the body that still point to `Knikt/APL-Launcher` are the original project's.
+
 This guide installs APL Launcher on a Samsung Tizen TV or Smart Monitor from a Windows PC, and makes it replace Samsung's home screen.
 
 APL Launcher Setup starts with **Your TV**: Samsung, LG or Android TV, and whether the TV is rooted. Then its **Install** page is the one for that TV. This guide covers Samsung first; [LG (webOS)](#lg-webos) and [Android TV](#android-tv-and-google-tv) are at the end.
