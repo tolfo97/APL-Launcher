@@ -603,7 +603,7 @@ window.APL_LANG_MS = {
     "Version {v} available: run APL Launcher Setup again on the PC (just once)": "Versi {v} tersedia: jalankan semula APL Launcher Setup pada PC (sekali sahaja)",
     "Update {v} installed — {notes}": "Kemas kini {v} dipasang — {notes}",
     "new launcher features": "ciri baharu pelancar",
-    "Update failed: the launcher's GitHub repository is private (it must be public).": "Kemas kini gagal: repositori GitHub pelancar adalah peribadi (ia mestilah awam).",
+    "Update failed: the update was not found.": "Kemas kini gagal: kemas kini tidak dijumpai.",
     "Update failed: {error}. Try again later.": "Kemas kini gagal: {error}. Cuba lagi nanti.",
     "no network": "tiada rangkaian",
     "Going back to the installed version…": "Kembali ke versi terpasang…",

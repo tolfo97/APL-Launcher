@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Links diretos da Netflix.** Na Busca, o OK num título que está na Netflix mostra por uns 6 segundos o endereço que o JustWatch tem para ele (passo de teste da 1.99.17). Falta ver esse endereço e o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para abrir direto no título.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.34 · 10/12/2026
+
+- **Canal Teste só na Aurora.** O canal Teste apontava para a branch `teste`, que não existe neste laboratório — quem trocava para ele recebia 404. Agora os canais são definidos pelo repositório em `boot.js`: só a Aurora (`tolfo97/Aurora`, que tem a branch `teste`) oferece os dois canais; aqui no laboratório só o Estável (`main`) aparece em *Ajustes › Suporte › Atualização do launcher*, e uma tela que tinha o Teste guardado volta sozinha para o Estável (qualquer versão baixada do `teste` é descartada). O erro de 404 também não diz mais que o repositório é privado: um 404 não distingue branch inexistente de repositório privado, então a mensagem agora é só "a atualização não foi encontrada".
+
 ## 1.99.33 · 10/12/2026
 
 - **Relógio com opacidade 100% agora é todo sólido.** Na 1.99.31 os dígitos e os textos ficaram sólidos, mas o cartão do clima, a borda, a sombra do texto, o mostrador analógico e a moldura ainda eram translúcidos; agora tudo fica opaco em 100%: o cartão ganha fundo e borda na cor cheia, o mostrador analógico e a moldura ganham o fundo do cartão, e a segunda linha do detalhe e a hora da atualização do cartão também ficam opacas. O texto secundário (data e clima) volta a ter um tom abaixo dos dígitos, como no vidro. Na tela de descanso, a cor automática continua branca por decisão: ler o brilho de um vídeo em movimento exigiria amostrar quadros, o que não é leve para a TV — a variante escura automática só vale na tela inicial.
