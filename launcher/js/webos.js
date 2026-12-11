@@ -141,7 +141,7 @@
             var timer = setTimeout(function () { reject(new Error(t("LG Connect Apps didn't answer"))); }, ms || 20000);
             readyWaiters.push(function (s) {
                 clearTimeout(timer);
-                if (s === "registered") resolve(); else reject(new Error(t("The TV refused APL Launcher")));
+                if (s === "registered") resolve(); else reject(new Error(t("The TV refused Aurora")));
             });
         });
     }
@@ -378,11 +378,11 @@
     stateFns.push(function (s) {
         if (s === "prompt" && !asked) {
             asked = true;
-            if (APL.toast) APL.toast(t("The TV asks whether to allow a remote app: that's APL Launcher. Choose Allow to see your apps."));
+            if (APL.toast) APL.toast(t("The TV asks whether to allow a remote app: that's Aurora. Choose Allow to see your apps."));
         }
         if (s === "registered" && asked) {
             asked = false;
-            if (APL.toast) APL.toast(t("Thank you: APL Launcher can now show your apps."), true);
+            if (APL.toast) APL.toast(t("Thank you: Aurora can now show your apps."), true);
         }
     });
 
@@ -458,8 +458,8 @@
             var notes = "";      // version.json's notes are in English: the steps only
             if (hbc) {
                 APL.alert({
-                    title: t("APL Launcher {v} is available", { v: v.version }),
-                    message: notes + t("To install it: open the Homebrew Channel, choose APL Launcher, then Update. Not in its list yet? Add APL Launcher's repository first, then install it from the list. Your settings, the root and your fonts are kept."),
+                    title: t("Aurora {v} is available", { v: v.version }),
+                    message: notes + t("To install it: open the Homebrew Channel, choose Aurora, then Update. Not in its list yet? Add the Aurora repository first, then install it from the list. Your settings, the root and your fonts are kept."),
                     buttons: [
                         { label: t("Open the Homebrew Channel"), run: function () { launch(HBC).catch(function () {}); } },
                         { label: t("Add the Repository"), run: function () { launch(HBC, { launchMode: "addRepository", url: REPO }).catch(function () {}); } },
@@ -468,8 +468,8 @@
                 });
             } else {
                 APL.alert({
-                    title: t("APL Launcher {v} is available", { v: v.version }),
-                    message: notes + t("To install it, run APL Launcher Setup again on your PC (Your TV › LG). Your settings are kept."),
+                    title: t("Aurora {v} is available", { v: v.version }),
+                    message: notes + t("To install it, run the launcher Setup again on your PC (Your TV › LG). Your settings are kept."),
                     buttons: [{ label: t("OK") }]
                 });
             }

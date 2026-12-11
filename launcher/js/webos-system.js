@@ -69,7 +69,7 @@
     }
     P.setHome = function (apl) {
         return P.service("home", { apl: !!apl }).then(function () {
-            if (APL.toast) APL.toast(apl ? t("APL Launcher opens with Home in a few seconds") : t("LG's Home comes back in a few seconds"), true);
+            if (APL.toast) APL.toast(apl ? t("Aurora opens with Home in a few seconds") : t("LG's Home comes back in a few seconds"), true);
         }, function (e) { if (APL.toast) APL.toast(e.message); });
     };
     function rootLuna(uri, payload, ms) {
@@ -469,7 +469,7 @@
         if (want === now) return;
         if (!P.rooted) {
             APL.alert({ title: t("Interface Resolution"),
-                message: t("Without root, the TV takes another resolution only with a new install: run APL Launcher Setup again, with Interface in 4K on or off."),
+                message: t("Without root, the TV takes another resolution only with a new install: run the launcher Setup again, with Interface in 4K on or off."),
                 buttons: [{ label: t("OK") }] });
             return;
         }

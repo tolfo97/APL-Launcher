@@ -119,7 +119,7 @@
             if ((v.loader || 1) > U.LOADER || (v.reinstall && U.cmp(v.reinstall, U.installed) > 0)) {
                 if (manual || sys.pref("updateNotified") !== v.version) {
                     sys.setPref("updateNotified", v.version);
-                    APL.toast(APL.t("Version {v} available: run APL Launcher Setup again on the PC (just once)", { v: v.version }));
+                    APL.toast(APL.t("Version {v} available: run the launcher Setup again on the PC (just once)", { v: v.version }));
                 }
                 return;
             }

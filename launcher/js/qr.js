@@ -1,7 +1,8 @@
 /* ============================================================
    qr.js: a small QR code encoder (byte mode, error correction M,
-   versions 1 to 10: up to 216 characters). Written from the QR code standard
-   (ISO 18004), shared with APL TV. Used for the Ko-fi page in Settings › Support.
+   versions 1 to 15: up to 412 characters, enough for Spotify's authorize
+   URL). Written from the QR code standard (ISO 18004), shared with APL TV.
+   Used for the Ko-fi page in Settings › System.
    APL.qr.matrix(text) -> array of rows of booleans (true = dark)
    APL.qr.canvas(text, px) -> <canvas> with a 4-module quiet zone
    ============================================================ */
@@ -10,8 +11,10 @@
 
     // Error correction M: [EC codewords per block, blocks of group 1, data per block, blocks of group 2, data per block]
     var EC_M = [null, [10, 1, 16, 0, 0], [16, 1, 28, 0, 0], [26, 1, 44, 0, 0], [18, 2, 32, 0, 0], [24, 2, 43, 0, 0],
-                [16, 4, 27, 0, 0], [18, 4, 31, 0, 0], [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44]];
-    var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+                [16, 4, 27, 0, 0], [18, 4, 31, 0, 0], [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44],
+                [30, 1, 50, 4, 51], [22, 6, 36, 2, 37], [22, 8, 37, 1, 38], [24, 4, 40, 5, 41], [24, 5, 41, 5, 42]];
+    var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50],
+                 [6, 30, 54], [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 70]];
 
     function utf8(s) {
         var out = [];
@@ -48,7 +51,7 @@
 
     function encode(text) {
         var bytes = utf8(String(text)), ver = 0, e;
-        for (var v = 1; v <= 10; v++) {
+        for (var v = 1; v <= 15; v++) {
             e = EC_M[v];
             var cap = e[1] * e[2] + e[3] * e[4];
             if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= cap * 8) { ver = v; break; }

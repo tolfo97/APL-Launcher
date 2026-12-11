@@ -39,12 +39,15 @@
     /* REAL picture setting, read and written directly on the screen (otherwise "Unavailable"). */
     function tv(id, label, desc) { return { type: "tv", id: id, label: label, desc: desc }; }
     /* Sound output and Bluetooth: the Audio panel of Control Center. */
-    function openAudio() { APL.settings.close(); APL.controlCenter.openAudio(); }
+    function openAudio() { APL.controlCenter.openAudio(); }   // over Settings: Back reveals them again
     /* A theme or a place of the Aerial screen saver: OK shows or hides it. */
     function flag(label, token, desc) { return { type: "flag", label: label, token: token, desc: desc }; }
     /* A choice/menu shown as a visual grid picker (settings.js, openGridPicker), tvOS-style:
        wallpaper, theme, language, screen saver type/themes/places, apps with their icons. */
     function visual(item, kind) { item.visual = kind; return item; }
+    /* Chevron rule: a row whose OK opens another screen/panel carries ›
+       (settings.js accessory). Immediate actions do not. */
+    function opens(item) { item.opens = true; return item; }
     function aerialPlaces() {
         var seen = {};
         (global.APL_AERIALS || []).forEach(function (a) { if (a && a[0]) seen[a[0]] = true; });
@@ -164,13 +167,15 @@
 
         var old = menu(APL.t("Settings"), "display", [
 
-            action(APL.t("Control Center"), function () { APL.settings.close(); APL.controlCenter.open(); },
-                APL.t("Also opens with the play/pause button on the remote, or by holding Home."), "sliders"),
+            opens(action(APL.t("Control Center"), function () { APL.controlCenter.open(); },
+                APL.t("Also opens with the play/pause button on the remote, or by holding Home."), "sliders")),
 
             /* -------- Appearance -------- */
             menu(APL.t("Appearance"), "sun", [
-                visual(choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
-                    APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")), "theme"),
+                /* tvOS: General > Appearance is a plain list (Light/Dark/Automatic),
+                   not a grid with a preview — the TV test showed an empty white card. */
+                choice(APL.t("Theme"), "appearance", [["light", APL.t("Light")], ["dark", APL.t("Dark")], ["auto", APL.t("Automatic")]],
+                    APL.t("Light or dark for backgrounds and menus. Automatic switches to dark at sunset and to light at sunrise.")),
                 choice(APL.t("Text Size"), "textSize", [["normal", APL.t("Normal")], ["large", APL.t("Large")], ["larger", APL.t("Larger")]],
                     APL.t("Enlarges the text of the Home Screen, menus and alerts. Rows with a fixed height grow less.")),
                 menu(APL.t("Top Shelf"), "photo", [
@@ -181,10 +186,6 @@
                         APL.t("What you were watching in Stremio, Nuvio, APL TV and the IPTV apps: as cards over the Top Shelf, in full screen on the wall (◀ ▶ through them, OK to resume), or not at all.")),
                     toggle(APL.t("What's Popular"), "liveShelf",
                         APL.t("Trending films, series and videos on each service, top albums, games, sports. Films and series need a TMDB key, videos a YouTube key (see Online Services).")),
-                    toggle(APL.t("YouTube: My Channels"), "ytMine",
-                        APL.t("TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.")),
-                    action(APL.t("YouTube Channels"), function () { if (APL.liveKeys && APL.liveKeys.channels) APL.liveKeys.channels(); },
-                        APL.t("The channels whose newest videos appear in TizenTube's Top Shelf: add or remove."), "lock"),
                     choice(APL.t("App Background"), "shelfArt",
                         [["sheets", APL.t("Sheets of Light")], ["logo", APL.t("Large Logo")], ["wall", APL.t("Wallpaper")], ["black", APL.t("Black")]],
                         APL.t("Apps with their own artwork keep it (YouTube, Netflix, Steam…). For the others: soft sheets of light in their colors, or their logo on a halo of their color. Wallpaper: the one chosen below behind every app. Black: plain dark behind every app, artwork included."),
@@ -195,15 +196,72 @@
                         (APL.wallpapers ? APL.wallpapers.list() : []).map(function (w) { return [w.id, w.name]; }),
                         APL.t("Behind every app, instead of their pictures: a drawn backdrop, your own pictures (added with install-via-vetro.py --backdrops) or a colour gradient."),
                         function () { APL.sys.setPref("shelfArt", "wall"); if (APL.restyleArt) APL.restyleArt(); }), "wallpaper"),
-                    menu(APL.t("Online Services"), "globe",
-                        (APL.live && APL.live.providers ? APL.live.providers : []).map(function (p) {
-                            return info(APL.t("{name} Key", { name: p.name }), function () { return APL.live.keys()[p.id] ? APL.t("Configured") : APL.t("Missing"); }, APL.t(p.use));
-                        }).concat([
-                            action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
-                                APL.t("Type a key, or scan the QR code to get one."), "lock"),
-                            action(APL.t("Smart Hub Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.hubDiag) APL.liveKeys.hubDiag(); },
-                                APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info")
-                        ]), APL.t("Keys can be typed here or set in APL Launcher Setup, on the PC."))
+                    /* Online Services, grouped by kind (TV test: one flat list of 21 rows
+                       with duplicated key status did not scale). Each service has one
+                       home; key rows open that key's editor; API Keys stays the one
+                       place for status in bulk, paste-several and remove-all. */
+                    menu(APL.t("Online Services"), "globe", (function () {
+                        function keyRow(id) {
+                            var prov = null;
+                            (APL.live && APL.live.providers ? APL.live.providers : []).forEach(function (x) { if (x.id === id) prov = x; });
+                            if (!prov) return info(id, function () { return ""; });
+                            var row = info(APL.t("{name} Key", { name: prov.name }),
+                                function () { return APL.live.keys()[prov.id] ? APL.t("Configured") : APL.t("Missing"); },
+                                APL.t(prov.use));
+                            row.run = function () { if (APL.liveKeys) APL.liveKeys.open(prov.id); };
+                            return opens(row);
+                        }
+                        return [
+                            menu(APL.t("Films and Series"), "photo", [
+                                keyRow("tmdb"),
+                                choice(APL.t("Where to Watch"), "watchRegion",
+                                    [["BR", "Brasil"], ["US", "United States"], ["PT", "Portugal"], ["ES", "España"], ["FR", "France"], ["GB", "United Kingdom"], ["MX", "México"], ["AR", "Argentina"]],
+                                    APL.t("The country of the streaming services shown for each title (Globoplay, Netflix, Prime Video…), from TMDB. Data by JustWatch, via TMDB.")),
+                                keyRow("fanart"), keyRow("omdb"), keyRow("opensubtitles")
+                            ], APL.t("Artwork, ratings, subtitles and where to watch.")),
+                            menu("YouTube", "play", [
+                                keyRow("youtube"),
+                                toggle(APL.t("YouTube: My Channels"), "ytMine",
+                                    APL.t("TizenTube's Top Shelf shows the newest videos of the channels you subscribe to (the list this build was made with), not the trending ones. Needs a YouTube key.")),
+                                opens(action(APL.t("YouTube Channels"), function () { if (APL.liveKeys && APL.liveKeys.channels) APL.liveKeys.channels(); },
+                                    APL.t("The channels whose newest videos appear in TizenTube's Top Shelf: add or remove."), "lock"))
+                            ], APL.t("Videos and your channels.")),
+                            menu(APL.t("Accounts"), "person", [
+                                menu("Trakt", "play", [
+                                    opens(action(APL.t("Open Trakt"), function () { if (APL.brasil) APL.brasil.openTrakt(); },
+                                        APL.t("Continue Watching, your Watchlist and recommendations. Type the Client ID and Client Secret below, then connect with a code on your phone (trakt.tv/activate)."), "play")),
+                                    keyRow("trakt"), keyRow("traktsecret")
+                                ], APL.t("Continue Watching, Watchlist, recommendations.")),
+                                menu("Spotify", "music", [
+                                    opens(action(APL.t("Open Spotify"), function () { if (APL.brasil) APL.brasil.openSpotify(); },
+                                        APL.t("Now Playing, controls and your playlists. Type your Client ID below, add the redirect URI http://127.0.0.1:8888/callback to your Spotify app, then connect. Playback control needs Premium."), "play")),
+                                    keyRow("spotify")
+                                ], APL.t("Now Playing and playlists.")),
+                                menu("AniList", "sparkle", [
+                                    toggle(APL.t("AniList Anime"), "anilistOn",
+                                        APL.t("Trending anime with cover and score on the Home Screen, no account needed. With your AniList token in API Keys, your Watching list shows with progress.")),
+                                    opens(action(APL.t("Open AniList"), function () { if (APL.brasil) APL.brasil.openAnilist(); },
+                                        APL.t("Trending anime, search, and your Watching list with a token."), "play")),
+                                    keyRow("anilist")
+                                ], APL.t("Anime, with cover, score and progress."))
+                            ], APL.t("Your accounts: Trakt, Spotify, AniList.")),
+                            menu(APL.t("Brazil"), "globe", [
+                                menu(APL.t("Brasileirão"), "globe", [
+                                    opens(action(APL.t("Open Brasileirão"), function () { if (APL.brasil) APL.brasil.openFootball(); },
+                                        APL.t("Next match, last results and the Série A table, from football-data.org. On the free plan, scores are delayed. Choose your team inside."), "globe")),
+                                    keyRow("football")
+                                ], APL.t("Série A: next match, results, table.")),
+                                menu(APL.t("Headlines"), "globe", [
+                                    toggle(APL.t("g1 and ge Headlines"), "newsOn",
+                                        APL.t("Headlines from g1 and ge on the Home Screen, from their public RSS feeds (no key). OK shows the summary; the full story stays on your phone.")),
+                                    opens(action(APL.t("Open Headlines"), function () { if (APL.brasil) APL.brasil.openNews(); },
+                                        APL.t("The latest from g1 and ge, with summary, source and time."), "globe"))
+                                ], APL.t("News and sport from g1 and ge."))
+                            ], APL.t("Football and headlines from Brazil.")),
+                            opens(action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
+                                APL.t("Type a key, or scan the QR code to get one. Paste several at once, or remove them all."), "lock"))
+                        ];
+                    })(), APL.t("Keys can be typed here or set in the launcher Setup, on the PC."))
                 ], APL.t("The Top Shelf shows the first one available, top to bottom. Turn one off to skip it.")),
                 toggle(APL.t("Visual Effects"), "visualEffects", APL.t("Blur and glass. Prettier but slower: off by default so the screen stays smooth.")),
                 toggle(APL.t("Trailers in Full Screen"), "trailers",
@@ -215,8 +273,8 @@
                 menu(APL.t("Weather"), "sun", [
                     toggle(APL.t("Show the Weather"), "weather", APL.t("The temperature and the sky next to the clock, from Open-Meteo (no key, no account).")),
                     info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (typeof p.region === "string" && p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }, APL.t("The city whose weather shows next to the clock and in the Widgets.")),   // the city and its country: the region did not fit (M8)
-                    action(APL.t("Choose the City"), function () { if (APL.weather) APL.weather.pickCity(); },
-                        APL.t("Type the city with the screen's keyboard, then pick it in the list."), "search")
+                    opens(action(APL.t("Choose the City"), function () { if (APL.weather) APL.weather.pickCity(); },
+                        APL.t("Type the city with the screen's keyboard, then pick it in the list."), "search"))
                 ], APL.t("The weather next to the clock."))
             ], APL.t("Theme, Top Shelf, visual effects.")),
 
@@ -252,20 +310,20 @@
             menu(APL.t("Remote and Devices"), "remote", [
                 choice(APL.t("Play/Pause Button"), "pauseKey", [["controlcenter", APL.t("Control Center")], ["playpause", APL.t("Play and Pause")]],
                     APL.t("What the play/pause button does while an app is in front: open the Control Center over it, or play and pause in the app. On the Home Screen it always opens the Control Center, and holding Home opens it everywhere.")),
-                vetro(action(APL.t("Set Up the Remote Buttons"), function () { APL.overlay.setUpButtons(); },
-                    APL.t("Sends Home and ⏯ to APL Launcher in Vetro, as APL Launcher Setup does. For a launcher installed from a phone with Apps2Samsung, or when Home opens Samsung's home again."), "remote")),
+                opens(vetro(action(APL.t("Check the Remote Buttons"), function () { APL.overlay.setUpButtons(); },
+                    APL.t("Checks and repairs the remote buttons in Vetro: Home and ⏯ open Aurora Overlay (or the launcher, without it). For a launcher installed from a phone with Apps2Samsung, or when Home opens Samsung's home again."), "remote"))),
                 vetro(action(APL.t("Give Home Back to Samsung"), function () { APL.overlay.giveHomeBack(); },
-                    APL.t("Home opens Samsung's home again and the screen starts as before. APL Launcher stays installed, and Set Up the Remote Buttons brings it back."), "reset")),
+                    APL.t("Home opens Samsung's home again and the screen starts as before. Aurora stays installed, and Check the Remote Buttons brings it back."), "reset")),
                 vetro(action(APL.t("Alexa on the Microphone Button"), function () { APL.settings.close(); APL.services.alexaMic(); },
                     APL.t("Do this once: in the Voice menu, choose Amazon Alexa and sign in to your Amazon account. Then hold the microphone button on the remote and talk to Alexa."), "mic")),
                 toggle("Alexa (Echo Dot)", "alexaBridge", APL.t("Say “Alexa, discover my devices” once. Then: “Alexa, turn on TizenTube”, “Alexa, turn off the screen”, “Alexa, turn on the AirPods”, “Alexa, turn on game mode”.")),
-                action("Bluetooth", openAudio, APL.t("Connect or pair AirPods, headphones or a speaker."), "bluetooth")
+                opens(action("Bluetooth", openAudio, APL.t("Connect or pair AirPods, headphones or a speaker."), "bluetooth"))
             ], APL.t("The remote's buttons, Alexa, Bluetooth.")),
 
             /* -------- Account -------- */
             menu(APL.t("Users and Accounts"), "person", [
-                action(APL.t("Household Profiles"), function () { APL.settings.close(); if (APL.profilesUI) APL.profilesUI.open(); },
-                    APL.t("Choose, add, rename or delete a profile. Each one keeps its own Home Screen, preferences and recent apps."), "person"),
+                opens(action(APL.t("Household Profiles"), function () { if (APL.profilesUI) APL.profilesUI.open(); },
+                    APL.t("Choose, add, rename or delete a profile. Each one keeps its own Home Screen, preferences and recent apps."), "person")),
                 info(APL.t("Current Profile"), function () { return sys.pref("profileName") || "—"; }, APL.t("The profile chosen at the top right."))
             ], APL.t("Household profiles.")),
 
@@ -308,7 +366,7 @@
                 { type: "mute", label: APL.t("Mute"), desc: APL.t("Turns the sound off or back on.") },
                 toggle(APL.t("Sound Effects"), "uiSounds", APL.t("Little clicks when moving through the menus, like on Apple TV.")),
                 info(APL.t("Digital Output Audio Format"), function () { return sys.audio.outputMode(); }, APL.t("The format the screen sends to a soundbar or receiver.")),
-                action(APL.t("Sound Output"), openAudio, APL.t("Screen speakers, AirPods, Bluetooth headphones and speakers."), "speaker"),
+                opens(action(APL.t("Sound Output"), openAudio, APL.t("Screen speakers, AirPods, Bluetooth headphones and speakers."), "speaker")),
                 n("soundMode", APL.t("Sound Mode"), APL.t("Amplify boosts voices and volume."), [[1, APL.t("Standard")], [5, APL.t("Amplify")]]),
                 n("autoVolume", APL.t("Auto Volume"), APL.t("Evens out the volume between sources."), [[0, APL.t("Disabled")], [1, APL.t("Normal")], [2, APL.t("Night")]]),
                 menu(APL.t("Sound Expert Settings"), "sound", [
@@ -330,8 +388,8 @@
                 choice(APL.t("Start After"), "screensaverDelay",
                     [[0, APL.t("Never")], [2, APL.t("2 minutes")], [5, APL.t("5 minutes")], [10, APL.t("10 minutes")], [15, APL.t("15 minutes")], [30, APL.t("30 minutes")]],
                     APL.t("Idle time on the Home Screen before the screen saver starts.")),
-                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
-                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork.")), "saverType"),
+                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["shuffle", APL.t("Shuffle")], ["photos", APL.t("Photos")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
+                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork. Shuffle mixes Aerial, app artwork and photos, like tvOS. Photos shows the launcher wallpapers and your photo album, if you pasted one below.")), "saverType"),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
@@ -346,7 +404,19 @@
                     flag(APL.t("Landscapes"), "landscape", APL.t("China, Hawaii, Grand Canyon, Iceland, Yosemite…")),
                     menu(APL.t("Choose Places"), "photo", aerialPlaces(), APL.t("Hides the places you don't want to see."))
                 ], APL.t("Choose what the screen saver shows.")),
-                action(APL.t("Preview"), function () { APL.settings.close(); if (APL.screensaver) APL.screensaver.start(); }, APL.t("Starts the screen saver now. Press any button to exit."))
+                menu(APL.t("Shuffle"), "shuffle", [
+                    toggle(APL.t("Aerial Videos"), "saverShuffleAerial", APL.t("Apple's flyover videos in the mix, respecting the themes and places above. Without a network they drop out and the rest carries on.")),
+                    toggle(APL.t("App Artwork"), "saverShuffleArt", APL.t("The artwork of your apps in the mix.")),
+                    toggle(APL.t("Photos"), "saverShufflePhotos", APL.t("The launcher wallpapers and your photo album in the mix."))
+                ], APL.t("What Shuffle mixes, like tvOS: one thing at a time, shuffled, never the same twice in a row.")),
+                menu(APL.t("Photos"), "photo", [
+                    opens(action(APL.t("Photo Album Address"), function () { if (APL.screensaver && APL.screensaver.editPhotoUrl) APL.screensaver.editPhotoUrl(); },
+                        APL.t("Paste one image address, or the address of a JSON list of image addresses (a list of addresses, or of {url, title}). No account needed. Empty keeps only the launcher wallpapers."), "photo")),
+                    choice(APL.t("Time per Photo"), "saverPhotoSecs",
+                        [[10, APL.t("10 seconds")], [14, APL.t("14 seconds")], [20, APL.t("20 seconds")], [30, APL.t("30 seconds")]],
+                        APL.t("How long each photo and artwork stays. Aerial videos in Shuffle play a short segment."))
+                ], APL.t("Memories-style photos, with the clock over them. Google Photos and Immich are not connected yet.")),
+                action(APL.t("Preview"), function () { if (APL.screensaver) APL.screensaver.start(); }, APL.t("Starts the screen saver now. Press any button to exit."))
             ], APL.t("Apple TV–style screen saver.")),
 
             /* -------- Connection -------- */
@@ -361,7 +431,7 @@
                     info(APL.t("Gateway"), function () { return sys.network().gateway; }, APL.t("The router the screen goes through to reach the internet.")),
                     info(APL.t("DNS Server"), function () { return sys.network().dns; }, APL.t("The server that turns names into addresses."))
                 ], APL.t("Network status and addresses.")),
-                action("AirPlay", function () { APL.settings.close(); APL.controlCenter.openAirPlay(); }, APL.t("Stream from an iPhone, iPad or Mac."), "airplay"),
+                opens(action("AirPlay", function () { APL.controlCenter.openAirPlay(); }, APL.t("Stream from an iPhone, iPad or Mac."), "airplay")),
                 menu("HDMI", "hdmi", [
                     n("hdmiBlack", APL.t("HDMI Black Level"), APL.t("Change it if blacks look gray or crushed."), [[0, APL.t("Normal")], [1, APL.t("Auto")], [2, APL.t("Low")]])
                 ], APL.t("HDMI input settings."))
@@ -370,20 +440,23 @@
             /* -------- Apps -------- */
             menu(APL.t("Apps"), "apps", [
                 toggle(APL.t("Find Logos and Artwork Online"), "autoArt",
-                    APL.t("The launcher finds each app's logo and artwork on its own (Apple's App Store, TMDB), even for apps installed later. Otherwise, it makes them from the app's icon.")),
+                    APL.t("The launcher finds each app's logo and artwork on its own — the App Store of this screen's country, TMDB providers and the dashboard-icons/selfhst sets — even for apps installed later, and keeps what it finds. Otherwise, it makes them from the app's icon.")),
                 action(APL.t("Search for Artwork Again"), function () {
                     if (APL.refreshArt) APL.refreshArt();
                     APL.toast(APL.t("Searching for artwork in the background…"), true);
                 }, APL.t("Clears the artwork found and searches again for all apps."), "reset"),
                 action(APL.t("API Keys"), function () { if (APL.liveKeys) APL.liveKeys.open(); },
                     APL.t("Keys of the online services (Top Shelf pictures, trailers). Type or paste each one; a QR code shows where to get it for free."), "lock"),
-                info(APL.t("Installed Apps"), function () { return String(apps.length); }, APL.t("Apps found on this screen, not counting the launcher itself.")),
-                action(APL.t("Home Assistant"), function () {
-                    APL.settings.close();
+                menu(APL.t("Installed Apps") + " · " + apps.length, "apps", apps.map(function (a) {
+                    return action(a.name, function () { if (APL.launchApp) APL.launchApp(a.id); },
+                        APL.t("OK to open. {id}", { id: a.id }) +
+                        ((sys.pref("hiddenApps") || []).indexOf(a.id) !== -1 ? " " + APL.t("Hidden from the Home Screen.") : ""));
+                }), APL.t("Apps found on this screen, not counting the launcher itself. OK opens the app.")),
+                opens(action(APL.t("Home Assistant"), function () {
                     if (APL.ha && APL.ha.connect) APL.ha.connect();
                     else if (APL.ha) APL.ha.open();
                 },
-                    APL.t("Adds a Home app. Paste a long-lived access token into the connect screen once, on the TV (Profile, Security, Long-lived access tokens), and the tile opens it from then on. Nothing to set on the PC.")),
+                    APL.t("Adds a Home app. Paste a long-lived access token into the connect screen once, on the TV (Profile, Security, Long-lived access tokens), and the tile opens it from then on. Nothing to set on the PC."))),
                 vetro(toggle(APL.t("Close Unused Apps"), "idleClose",
                     APL.t("An app left in the background for more than 10 minutes closes on its own, TizenTube included: the screen keeps its memory and stays smooth. The app in front is never closed, nor are the Home Screen, the TV inputs and AirPlay."))),
                 vetro(action(APL.t("Free Up Memory"), function () { APL.freeMemory(); },
@@ -392,11 +465,11 @@
 
             /* -------- General & Privacy -------- */
             menu(APL.t("General & Privacy"), "sliders", [
-                visual(choice(APL.t("Language"), "language", [["auto", APL.t("Automatic")], ["en", "English"], ["fr", "Français"], ["ms", "Bahasa Melayu"], ["pl", "Polski"], ["tr", "Türkçe"], ["pt", "Português (Brasil)"]],
+                choice(APL.t("Language"), "language", [["auto", APL.t("Automatic")], ["en", "English"], ["fr", "Français"], ["ms", "Bahasa Melayu"], ["pl", "Polski"], ["tr", "Türkçe"], ["pt", "Português (Brasil)"]],
                     APL.t("Automatic follows the screen's language. The launcher restarts to apply it."),
-                    function (v) { if (v !== language) setTimeout(function () { if (APL.settings && APL.settings.isOpen && !APL.settings.isOpen()) return; global.location.reload(); }, 400); }), "language"),
+                    function (v) { if (v !== language) setTimeout(function () { if (APL.settings && APL.settings.isOpen && !APL.settings.isOpen()) return; global.location.reload(); }, 400); }),
                 toggle(APL.t("24-Hour Time"), "clock24", APL.t("Time format on the Home Screen and in Control Center.")),
-                n("homeApp", APL.t("Start on APL Launcher"), APL.t("The screen opens APL Launcher at power-on, about a second after the picture, instead of the TV input. Off: the screen starts as before."), ON_OFF),
+                n("homeApp", APL.t("Start on Aurora"), APL.t("The screen opens Aurora at power-on, about a second after the picture, instead of the TV input. Off: the screen starts as before."), ON_OFF),
                 vetro(toggle(APL.t("Close Apps at Start-Up"), "bootCleanup", APL.t("Once per full power-on, closes what the system opens on its own: Netflix, TV Plus, Disney+, Samsung Internet, Art Mode, the pieces of the Samsung home screen and the blocked services. Frees about 350 MB."))),
                 menu(APL.t("Power and Energy Saving"), "leaf", [
                     n("ecoSensor", APL.t("Brightness Optimization"), APL.t("Lowers the brightness in a dark room."), ON_OFF),
@@ -429,11 +502,10 @@
                         APL.t("Checks right away for a new version."), "update")
                 ].concat(channelRows(), [
                     action(APL.t("Go Back to the Installed Version"), function () { if (APL.updater) APL.updater.reset(); },
-                        APL.t("Forgets the downloaded updates and goes back to the version installed by APL Launcher Setup."), "reset")
+                        APL.t("Forgets the downloaded updates and goes back to the version installed by the launcher Setup."), "reset")
                 ]), APL.t("Automatic updates from GitHub.")),
-                action(sys.original ? APL.t("Support APL Launcher") : APL.t("Support the Original Author"), function () { APL.showSupport(); },
-                    sys.original ? APL.t("APL Launcher is free and made by one person. If you like it, you can buy me a coffee on Ko-fi: OK shows a code to scan with your phone.")
-                                 : APL.t("{name} is based on APL Launcher, free and made by Knikt. If you like it, you can buy him a coffee on Ko-fi: OK shows a code to scan with your phone.", { name: sys.name }), "sparkle"),
+                opens(action(APL.t("Support the Original Author"), function () { APL.showSupport(); },
+                    APL.t("Aurora is a fan-made version: Gustavo modified the original launcher to his taste. The master behind the original project is Knikt — please support him on Ko-fi: OK shows a code to scan with your phone."), "sparkle")),
                 toggle(APL.t("Reminder at Start-Up"), "supportReminder",
                     APL.t("After each full start of the screen, the Ko-fi code shows once over the Home Screen. Back or OK closes it.")),
                 menu(APL.t("About This Screen"), "info", [
@@ -452,8 +524,8 @@
                 ]), APL.t("Model, software and storage."))
             ], APL.t("Launcher updates, about.")),
 
-            action(APL.t("Sources"), function () { APL.openSources(); },
-                APL.t("Connected devices: HDMI, TV Access, SmartThings, Emby…"), "source"),
+            opens(action(APL.t("Sources"), function () { APL.openSources(); },
+                APL.t("Connected devices: HDMI, TV Access, SmartThings, Emby…"), "source")),
             action(APL.t("Sleep Now"), function () { sys.sleepNow().catch(function (e) { APL.toast(e.message); }); },
                 APL.t("Turns off the screen."), "moon")
 
@@ -506,7 +578,9 @@
             saver,
             menu(APL.t("System"), "gear", [
                 k[0], k[13], k[14], generalOld.children[4],
-                support.children[0], about, support.children[1], support.children[2]
+                support.children[0], about, support.children[1], support.children[2],
+                opens(action(APL.t("Smart Hub Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.hubDiag) APL.liveKeys.hubDiag(); },
+                    APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info"))
             ], APL.t("Sleep, sources, energy, updates, about and support."))
         ], APL.t("All the screen's settings, the Apple TV way."));
     }
