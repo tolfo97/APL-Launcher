@@ -72,8 +72,8 @@
             choice(APL.t("Theme"), pre + "Theme",
                 [["glass", APL.t("Glass")], ["frame", APL.t("Frame")], ["underline", APL.t("Underline")], ["lines", APL.t("Two Lines")],
                  ["outline", APL.t("Outline")], ["classic", APL.t("Classic")], ["dots", APL.t("Dots")], ["numbers", APL.t("Numbers")],
-                 ["roman", APL.t("Roman")], ["plain", APL.t("Plain")], ["custom", APL.t("Custom")]],
-                APL.t("A whole look in one choice: the style, the orientation, the font and the details. Change any setting below and it becomes Custom."),
+                 ["roman", APL.t("Roman")], ["plain", APL.t("Plain")], ["custom", APL.t("Custom (current)")]],
+                APL.t("A whole look in one choice: the style, the orientation, the font and the details. Change any of them by hand and it becomes Custom (current): not a preset, just your own mix, kept as it is."),
                 function (v) { if (W.setTheme) W.setTheme(pre, v); }),
             choice(APL.t("Style"), pre + "Style", [["digital", APL.t("Digital")], ["analog", APL.t("Analog")]],
                 APL.t("A digital clock, or an analog one with hands."), custom),
@@ -104,13 +104,23 @@
             toggle(APL.t("Date"), pre + "Date", APL.t("The day of the week and the date under the time.")),
             toggle(APL.t("Weather"), pre + "Weather",
                 APL.t("The temperature, the sky and the city. Needs the weather on, with a city, in General › Weather.")),
+            choice(APL.t("Arrangement"), pre + "Arrange",
+                [["stack", APL.t("Stacked")], ["row", APL.t("Top Row")]],
+                APL.t("Stacked, as always, or Top Row: the time, the date, the forecast and the weather card side by side at the top of the screen.")),
             choice(APL.t("Weather Position"), pre + "WxPos",
                 [["below", APL.t("Below")], ["beside", APL.t("Beside")]],
                 APL.t("The weather line under the time, or beside it."), custom),
             toggle(APL.t("Forecast"), pre + "Forecast", APL.t("The day's high and low, and the chance of rain, under the weather.")),
             choice(APL.t("Weather Card"), pre + "Card", [["off", APL.t("Off")], ["hours", APL.t("Hourly")], ["days", APL.t("Next Days")]],
                 APL.t("A card under the time: hour by hour with the chance of rain, or the next days with their high and low and the air quality. Needs the weather on, with a city, in General › Weather."),
-                function (v) { if (v !== "off" && !(sys.pref("weather") && W.place && W.place())) APL.toast(APL.t("Turn the weather on and pick a city first, in General › Weather.")); })
+                function (v) { if (v !== "off" && !(sys.pref("weather") && W.place && W.place())) APL.toast(APL.t("Turn the weather on and pick a city first, in General › Weather.")); }),
+            choice(APL.t("Weather Card Content"), pre + "CardContent",
+                [["auto", APL.t("Automatic")], ["full", APL.t("Complete")], ["forecast", APL.t("Forecast Only")]],
+                APL.t("Automatic: when the weather or the forecast already shows apart, the card keeps only the forecast, without repeating the temperature and the city. Complete always shows everything; Forecast Only never repeats.")),
+            toggle(APL.t("Border: Time"), pre + "BorderTime", APL.t("A glass border around the time.")),
+            toggle(APL.t("Border: Date"), pre + "BorderDate", APL.t("A glass border around the date.")),
+            toggle(APL.t("Border: Forecast"), pre + "BorderForecast", APL.t("A glass border around the weather and the forecast.")),
+            toggle(APL.t("Border: Weather Card"), pre + "BorderCard", APL.t("A glass border around the weather card, as it always had. Off: only the words, no card outline."))
         ];
     }
 
