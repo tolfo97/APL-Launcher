@@ -1,5 +1,6 @@
 /* ============================================================
-   apis-brasil.js — the Brazil APIs (1.99.42).
+   apis-brasil.js — the Brazil APIs (1.99.42) and part 2 (1.99.43):
+   Spotify, AniList, OMDb ratings and g1/ge headlines.
 
    Trakt          Continue Watching, Watchlist and recommendations,
                   with the user's own Client ID + Client Secret and
@@ -102,13 +103,15 @@
         if (!KEYS.tmdb || !id) return Promise.resolve(null);
         return cached("tmdb:" + kind + ":" + id, 7 * 24 * 3600 * 1000, function () {
             return fetchJson(TMDB + "/" + kind + "/" + id + "?api_key=" + encodeURIComponent(KEYS.tmdb) +
+                             "&append_to_response=external_ids" +
                              "&language=" + (APL.contentLocale || APL.locale || "pt-BR")).then(function (d) {
                 return {
                     title: d.title || d.name || "",
                     year: String(d.release_date || d.first_air_date || "").substr(0, 4),
                     overview: String(d.overview || "").slice(0, 400),
                     rating: d.vote_count >= 20 && d.vote_average ? Math.round(d.vote_average * 10) / 10 : null,
-                    backdrop: d.backdrop_path || "", poster: d.poster_path || ""
+                    backdrop: d.backdrop_path || "", poster: d.poster_path || "",
+                    imdb: d.imdb_id || (d.external_ids && d.external_ids.imdb_id) || ""
                 };
             });
         }).catch(function () { return null; });
@@ -441,7 +444,7 @@
     }
 
     /* ---------- panels (Trakt / Brasileirão), tvOS 27 glass ---------- */
-    var root = null, titleEl, noteEl, listEl, nav = null, isOpen = false, rows = [], backStack = [], pollTimer = null;
+    var root = null, titleEl, noteEl, listEl, fieldEl, nav = null, isOpen = false, rows = [], backStack = [], pollTimer = null;
     function el(tag, cls, text) {
         var e = document.createElement(tag);
         if (cls) e.className = cls;
@@ -453,10 +456,15 @@
         var box = el("div", "wpick__box brasil__box");
         titleEl = el("h2", "wpick__title", "");
         noteEl = el("p", "wpick__note brasil__note", "");
+        fieldEl = el("input", "wpick__field brasil__field");
+        fieldEl.type = "text"; fieldEl.maxLength = 2000;
+        fieldEl.setAttribute("autocomplete", "off");
+        fieldEl.setAttribute("spellcheck", "false");
+        fieldEl.style.display = "none";
         listEl = el("div", "wpick__list brasil__list");
         var wrap = el("div", "brasil__listwrap");
         wrap.appendChild(listEl);
-        box.appendChild(titleEl); box.appendChild(noteEl); box.appendChild(wrap);
+        box.appendChild(titleEl); box.appendChild(noteEl); box.appendChild(fieldEl); box.appendChild(wrap);
         root.appendChild(box);
         document.body.appendChild(root);
         nav = new APL.Nav({
@@ -476,6 +484,9 @@
     function showPanel(title, note, items) {
         if (!root) buildPanel();
         if (!isOpen) { isOpen = true; root.classList.add("is-open"); APL.pushNav(nav); }
+        fieldEl.style.display = "none"; fieldEl.blur();
+        var oldQr = root.querySelector(".brasil__qr");
+        if (oldQr) oldQr.parentNode.removeChild(oldQr);
         titleEl.textContent = title;
         noteEl.textContent = note || "";
         noteEl.style.display = note ? "" : "none";
@@ -515,11 +526,36 @@
         APL.popNav(nav);
     }
     function loading(title) { showPanel(title, APL.t("Loading…"), [{ label: APL.t("Back"), run: closePanel }]); }
+    function showQr(url) {
+        if (!APL.qr || !root) return;
+        var qr = APL.qr.canvas(url, 180);
+        qr.className = "brasil__qr";
+        noteEl.parentNode.insertBefore(qr, fieldEl);
+    }
+    /* A panel with a text field (Spotify code, AniList search): the screen's keyboard
+       types in it, OK on the field or on Save sends the value. */
+    function showFieldPanel(title, note, onSave, onBack) {
+        showPanel(title, note, [
+            { label: APL.t("Save and Activate"), run: function () { onSave(fieldEl.value); } },
+            { label: APL.t("Back"), run: onBack }
+        ]);
+        fieldEl.value = "";
+        fieldEl.placeholder = APL.t("Type or paste here");
+        fieldEl.style.display = "";
+        fieldEl.onkeydown = function (e) {
+            var c = e.keyCode;
+            if (c === 13 || c === 65376) { e.preventDefault(); e.stopPropagation(); fieldEl.blur(); onSave(fieldEl.value); }
+            else if (c === 65385 || c === 10009 || c === 27) { e.preventDefault(); e.stopPropagation(); fieldEl.blur(); onBack(); }
+        };
+        nav.setTiles([fieldEl].concat(rows));
+        nav.focus(0);
+        fieldEl.focus();
+    }
 
     function openTitle(t, back) {
         backStack.push(back);
         loading(t.title);
-        Promise.all([withArt(t), watchProviders(t), traktWatchlist()]).then(function (res) {
+        Promise.all([withArt(t), watchProviders(t), traktWatchlist(), omdbRatings(t)]).then(function (res) {
             var full = res[0], watch = res[1], inList = res[2].some(function (x) {
                 return x.kind === t.kind && ((x.id && x.id === t.id) || (x.traktId && x.traktId === t.traktId));
             });
@@ -530,6 +566,7 @@
                 { region: watch.region, list: providers.map(function (p) { return p.name; }).join(", ") }) +
                 " · " + APL.t("Data by JustWatch, via TMDB");
             else if (KEYS.tmdb) note += (note ? "\n" : "") + APL.t("No streaming service found in {region}.", { region: watchRegion() });
+            if (ratingsLine(res[3])) note += (note ? "\n" : "") + ratingsLine(res[3]);
             if (full.overview) note += "\n" + full.overview;
             showPanel(full.title, note, [
                 { label: inList ? APL.t("Remove from Watchlist") : APL.t("Add to Watchlist"), run: function () {
@@ -582,13 +619,7 @@
                     APL.t("On your phone or computer, open {url} and type this code:", { url: d.verification_url || "trakt.tv/activate" }) +
                     "\n" + d.user_code + "\n" + APL.t("Waiting for you to approve…"),
                     [{ label: APL.t("Cancel"), run: function () { clearTimeout(pollTimer); pollTimer = null; openTrakt(); } }]);
-                var oldQr = root.querySelector(".brasil__qr");
-                if (oldQr) oldQr.parentNode.removeChild(oldQr);
-                if (APL.qr) {
-                    var qr = APL.qr.canvas(d.verification_url || "https://trakt.tv/activate", 180);
-                    qr.className = "brasil__qr";
-                    noteEl.parentNode.insertBefore(qr, listEl);
-                }
+                showQr(d.verification_url || "https://trakt.tv/activate");
                 (function poll() {
                     if (!isOpen || Date.now() > deadline) {
                         if (isOpen) showPanel("Trakt", APL.t("The code expired. Try connecting again."),
@@ -695,6 +726,608 @@
         });
     }
 
+    /* ============================================================
+       APIs part 2 (1.99.43): Spotify, AniList, OMDb, g1/ge RSS.
+       Same rules: the user's own keys, typed on the TV and kept
+       only there; without a key or the opt-in toggle, no network
+       call at all; timeouts, cache, silent offline fallback.
+       ============================================================ */
+    function fetchRaw(url, opts) {
+        opts = opts || {};
+        var init = { method: opts.method || "GET", headers: opts.headers || {} };
+        if (opts.form) {
+            init.body = Object.keys(opts.form).map(function (k) {
+                return encodeURIComponent(k) + "=" + encodeURIComponent(opts.form[k]);
+            }).join("&");
+            init.headers["Content-Type"] = "application/x-www-form-urlencoded";
+        } else if (opts.body !== undefined) {
+            init.body = JSON.stringify(opts.body);
+            init.headers["Content-Type"] = "application/json";
+        }
+        function done(r) {
+            if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+            if (r.status === 204) return null;
+            return opts.text ? r.text() : r.json().catch(function () { return null; });
+        }
+        if (typeof global.AbortController === "undefined") return global.fetch(url, init).then(done);
+        var c = new global.AbortController();
+        var t = setTimeout(function () { try { c.abort(); } catch (e) {} }, opts.timeout || 8000);
+        init.signal = c.signal;
+        return global.fetch(url, init).then(function (r) { clearTimeout(t); return done(r); },
+            function (e) { clearTimeout(t); throw e; });
+    }
+    function stripHtml(s) {
+        return String(s || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+            .replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    }
+
+    /* ---------- OMDb: IMDb / Rotten Tomatoes / Metascore ----------
+       The IMDb id comes from TMDB (external_ids), so the rating is
+       for the exact title on the wall. Cached 7 days per title:
+       the free key allows 1,000 calls a day and a rating barely
+       moves. Without an OMDb key, nothing is asked. */
+    function omdbConfigured() { return !!KEYS.omdb; }
+    function omdbRatings(t) {
+        if (!omdbConfigured() || !t || !t.id || (t.kind !== "movie" && t.kind !== "tv")) return Promise.resolve(null);
+        return tmdbDetail(t.kind, t.id).then(function (d) {
+            if (!d || !d.imdb) return null;
+            return cached("omdb:" + d.imdb, 7 * 24 * 3600 * 1000, function () {
+                return fetchJson("https://www.omdbapi.com/?apikey=" + encodeURIComponent(KEYS.omdb) +
+                                 "&i=" + encodeURIComponent(d.imdb)).then(function (r) {
+                    if (!r || r.Response === "False") return null;
+                    var out = { imdb: null, rt: null, meta: null };
+                    (r.Ratings || []).forEach(function (x) {
+                        if (!x || !x.Value || x.Value === "N/A") return;
+                        if (x.Source === "Internet Movie Database") out.imdb = x.Value.replace(/\/10$/, "");
+                        else if (x.Source === "Rotten Tomatoes") out.rt = x.Value;
+                        else if (x.Source === "Metacritic") out.meta = x.Value.replace(/\/100$/, "");
+                    });
+                    if (!out.imdb && r.imdbRating && r.imdbRating !== "N/A") out.imdb = r.imdbRating;
+                    if (!out.meta && r.Metascore && r.Metascore !== "N/A") out.meta = r.Metascore;
+                    return (out.imdb || out.rt || out.meta) ? out : null;
+                });
+            });
+        }).catch(function () { return null; });
+    }
+    function ratingsLine(r) {
+        if (!r) return "";
+        var parts = [];
+        if (r.imdb) parts.push("IMDb " + String(r.imdb).replace(".", ","));
+        if (r.rt) parts.push("Rotten Tomatoes " + r.rt);
+        if (r.meta) parts.push("Metascore " + r.meta);
+        return parts.join(" · ");
+    }
+
+    /* ---------- Spotify: now playing, controls, playlists ----------
+       Official Web API, Authorization Code with PKCE and the
+       user's own Client ID (no secret anywhere). Spotify has no
+       device-code flow and the TV cannot receive the redirect,
+       so the honest flow is: approve on the phone (QR), the
+       browser lands on http://127.0.0.1:8888/callback?code=…
+       (the page itself will not load — that is expected), copy
+       the code and type/paste it on the TV. The token and the
+       refresh token stay only on the TV. Playback control is a
+       Premium feature of Spotify's API; reading now playing and
+       playlists works without it. */
+    var SPOTIFY_API = "https://api.spotify.com/v1", SPOTIFY_AUTH = "apl.spotify.auth";
+    var SPOTIFY_REDIRECT = "http://127.0.0.1:8888/callback";
+    var SPOTIFY_SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private";
+    function spotifyConfigured() { return !!KEYS.spotify; }
+    function spotifyAuth() {
+        try { return JSON.parse(global.localStorage.getItem(SPOTIFY_AUTH) || "null"); } catch (e) { return null; }
+    }
+    function spotifyConnected() { var a = spotifyAuth(); return !!(spotifyConfigured() && a && a.access); }
+    function spotifySaveAuth(a) {
+        try {
+            if (a) global.localStorage.setItem(SPOTIFY_AUTH, JSON.stringify(a));
+            else global.localStorage.removeItem(SPOTIFY_AUTH);
+        } catch (e) {}
+    }
+    /* SHA-256 in plain JS: crypto.subtle is missing on some TV
+       browsers (and needs a secure context), PKCE needs S256. */
+    function sha256(ascii) {
+        var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+        var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+        var bytes = [], i, j;
+        for (i = 0; i < ascii.length; i++) bytes.push(ascii.charCodeAt(i) & 0xff);
+        var bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while (bytes.length % 64 !== 56) bytes.push(0);
+        for (i = 7; i >= 0; i--) bytes.push(Math.floor(bitLen / Math.pow(2, i * 8)) & 0xff);
+        function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+        for (i = 0; i < bytes.length; i += 64) {
+            var w = [];
+            for (j = 0; j < 16; j++) w[j] = (bytes[i + j * 4] << 24) | (bytes[i + j * 4 + 1] << 16) |
+                                            (bytes[i + j * 4 + 2] << 8) | bytes[i + j * 4 + 3];
+            for (j = 16; j < 64; j++) {
+                var s0 = rr(w[j - 15], 7) ^ rr(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+                var s1 = rr(w[j - 2], 17) ^ rr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+                w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+            }
+            var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+            for (j = 0; j < 64; j++) {
+                var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+                var ch = (e & f) ^ (~e & g);
+                var t1 = (h + S1 + ch + K[j] + w[j]) | 0;
+                var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+                var maj = (a & b) ^ (a & c) ^ (b & c);
+                var t2 = (S0 + maj) | 0;
+                h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+            }
+            H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c) | 0, (H[3] + d) | 0,
+                 (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+        }
+        var out = [];
+        H.forEach(function (x) { for (var k = 3; k >= 0; k--) out.push((x >>> (k * 8)) & 0xff); });
+        return out;
+    }
+    function b64url(bytes) {
+        var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_", s = "", i;
+        for (i = 0; i < bytes.length; i += 3) {
+            var n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+            s += chars.charAt((n >> 18) & 63) + chars.charAt((n >> 12) & 63);
+            if (i + 1 < bytes.length) s += chars.charAt((n >> 6) & 63);
+            if (i + 2 < bytes.length) s += chars.charAt(n & 63);
+        }
+        return s;
+    }
+    function randomText(len) {
+        var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~", s = "", i;
+        var buf = null;
+        try {
+            if (global.crypto && global.crypto.getRandomValues) {
+                buf = new Uint8Array(len); global.crypto.getRandomValues(buf);
+            }
+        } catch (e) { buf = null; }
+        for (i = 0; i < len; i++) s += chars.charAt((buf ? buf[i] : Math.floor(Math.random() * 256)) % chars.length);
+        return s;
+    }
+    var spotifyVerifier = "";
+    function spotifyAuthorizeUrl() {
+        spotifyVerifier = randomText(64);
+        return "https://accounts.spotify.com/authorize?response_type=code" +
+            "&client_id=" + encodeURIComponent(KEYS.spotify) +
+            "&scope=" + encodeURIComponent(SPOTIFY_SCOPES) +
+            "&redirect_uri=" + encodeURIComponent(SPOTIFY_REDIRECT) +
+            "&code_challenge_method=S256&code_challenge=" + b64url(sha256(spotifyVerifier));
+    }
+    function spotifyExchange(code) {
+        return fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
+            grant_type: "authorization_code", code: code, redirect_uri: SPOTIFY_REDIRECT,
+            client_id: KEYS.spotify, code_verifier: spotifyVerifier
+        } }).then(function (d) {
+            if (!d || !d.access_token) throw new Error("spotify no token");
+            spotifySaveAuth({ access: d.access_token, refresh: d.refresh_token || "",
+                              expires: Date.now() + (d.expires_in || 3600) * 1000 });
+            cacheDrop("spotify:");
+            return true;
+        });
+    }
+    function spotifyToken() {
+        var a = spotifyAuth();
+        if (!spotifyConfigured() || !a || !a.access) return Promise.resolve(null);
+        if (!a.expires || a.expires - Date.now() > 60 * 1000) return Promise.resolve(a);
+        if (!a.refresh) { spotifySaveAuth(null); return Promise.resolve(null); }
+        return fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
+            grant_type: "refresh_token", refresh_token: a.refresh, client_id: KEYS.spotify
+        } }).then(function (d) {
+            var next = { access: d.access_token, refresh: d.refresh_token || a.refresh,
+                         expires: Date.now() + (d.expires_in || 3600) * 1000 };
+            spotifySaveAuth(next);
+            return next;
+        }).catch(function () { spotifySaveAuth(null); cacheDrop("spotify:"); return null; });
+    }
+    function spotifyCall(path, method, body) {
+        return spotifyToken().then(function (a) {
+            if (!a) throw new Error("spotify not connected");
+            return fetchRaw(SPOTIFY_API + path, { method: method || "GET",
+                headers: { Authorization: "Bearer " + a.access }, body: body });
+        });
+    }
+    function spotifyNow() {
+        if (!spotifyConnected()) return Promise.resolve(null);
+        return cached("spotify:now", 15 * 1000, function () {
+            return spotifyCall("/me/player").then(function (d) {
+                if (!d || !d.item) return null;
+                var it = d.item, imgs = (it.album && it.album.images) || [];
+                return { title: it.name || "",
+                         artist: (it.artists || []).map(function (x) { return x.name; }).join(", "),
+                         album: (it.album && it.album.name) || "",
+                         image: imgs.length ? imgs[0].url : "",
+                         playing: !!d.is_playing,
+                         progress: it.duration_ms ? (d.progress_ms || 0) / it.duration_ms : null,
+                         device: (d.device && d.device.name) || "" };
+            });
+        }).catch(function () { return null; });
+    }
+    function spotifyPlaylists() {
+        if (!spotifyConnected()) return Promise.resolve([]);
+        return cached("spotify:playlists", 30 * 60 * 1000, function () {
+            return spotifyCall("/me/playlists?limit=20").then(function (d) {
+                return ((d && d.items) || []).filter(Boolean).map(function (p) {
+                    return { name: p.name || "", uri: p.uri || "",
+                             image: p.images && p.images.length ? p.images[0].url : "",
+                             tracks: p.tracks ? p.tracks.total : null };
+                }).filter(function (p) { return p.name && p.uri; });
+            });
+        }).catch(function () { return []; });
+    }
+    function spotifyControl(action, uri) {
+        var call;
+        if (action === "play") call = spotifyCall("/me/player/play", "PUT", uri ? { context_uri: uri } : undefined);
+        else if (action === "pause") call = spotifyCall("/me/player/pause", "PUT");
+        else if (action === "next") call = spotifyCall("/me/player/next", "POST");
+        else call = spotifyCall("/me/player/previous", "POST");
+        return call.then(function () { cacheDrop("spotify:now"); return true; });
+    }
+    function spotifyShelf() {
+        if (!spotifyConnected()) return Promise.resolve(null);
+        return Promise.all([spotifyNow(), spotifyPlaylists()]).then(function (res) {
+            var items = [];
+            if (res[0] && res[0].image) items.push({ bg: res[0].image, bgSmall: res[0].image, card: res[0].image,
+                logo: null, title: res[0].title, sub: (res[0].playing ? APL.t("Now Playing") : APL.t("Paused")) +
+                " · " + res[0].artist });
+            res[1].slice(0, 7).forEach(function (p) {
+                if (p.image) items.push({ bg: p.image, bgSmall: p.image, card: p.image, logo: null,
+                    title: p.name, sub: "Spotify" + (p.tracks != null ? " · " +
+                    APL.t("{count} songs", { count: p.tracks }) : "") });
+            });
+            return items.length ? items : null;
+        }).catch(function () { return null; });
+    }
+    function spotifyCards() {
+        if (!spotifyConnected()) return Promise.resolve([]);
+        return Promise.all([spotifyNow(), spotifyPlaylists()]).then(function (res) {
+            var cards = [];
+            if (res[0] && res[0].image) cards.push({ kind: "music", label: APL.t("Now Playing"),
+                title: res[0].title, image: res[0].image, progress: res[0].progress == null ? undefined : res[0].progress,
+                sub: res[0].artist });
+            res[1].slice(0, 3).forEach(function (p) {
+                if (p.image) cards.push({ kind: "music", label: "Spotify", title: p.name, image: p.image,
+                    sub: p.tracks != null ? APL.t("{count} songs", { count: p.tracks }) : "" });
+            });
+            return cards;
+        }).catch(function () { return []; });
+    }
+    function spotifyControlError(e) {
+        if (e && e.status === 403) APL.toast(APL.t("Spotify playback control needs Premium."));
+        else if (e && e.status === 404) APL.toast(APL.t("No Spotify device is playing. Open Spotify somewhere first."));
+        else APL.toast(APL.t("Spotify did not answer. Try again."));
+    }
+    function openSpotifyPlaylists() {
+        backStack.push(openSpotify);
+        loading("Spotify");
+        spotifyPlaylists().then(function (list) {
+            var items = list.map(function (p) {
+                return { label: p.name, image: p.image,
+                    sub: p.tracks != null ? APL.t("{count} songs", { count: p.tracks }) : "",
+                    run: function () {
+                        spotifyControl("play", p.uri).then(function () {
+                            APL.toast(APL.t("Playing {name} on Spotify", { name: p.name }), true);
+                            setTimeout(openSpotify, 800);
+                        }).catch(spotifyControlError);
+                    } };
+            });
+            if (!items.length) items.push({ label: APL.t("Nothing here yet."), run: function () {} });
+            items.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
+            showPanel(APL.t("Your Playlists"), APL.t("OK plays the playlist on your active Spotify device (Premium)."), items);
+        });
+    }
+    function openSpotify() {
+        backStack = [];
+        if (!spotifyConfigured()) {
+            showPanel("Spotify", APL.t("Now Playing, controls and your playlists. First type your Spotify Client ID in Settings › Apps › Online Services › API Keys. Create the app free at developer.spotify.com/dashboard and add the redirect URI {uri} to it.", { uri: SPOTIFY_REDIRECT }),
+                [{ label: APL.t("Back"), run: closePanel }]);
+            return;
+        }
+        if (!spotifyConnected()) {
+            var url = spotifyAuthorizeUrl();
+            showPanel("Spotify",
+                APL.t("1. Scan the QR code and approve on your phone.") + "\n" +
+                APL.t("2. The browser lands on {uri} and the page will not load — that is expected. Copy the code after code= in the address.", { uri: SPOTIFY_REDIRECT }) + "\n" +
+                APL.t("3. Come back here and type or paste that code. It works once and expires in minutes."),
+                [{ label: APL.t("Type the Code"), run: function () {
+                    showFieldPanel("Spotify", APL.t("Type or paste the code from the address (or the whole address)."),
+                        function (value) {
+                            var m = String(value || "").match(/code=([A-Za-z0-9_\-]+)/);
+                            var code = m ? m[1] : String(value || "").replace(/^\s+|\s+$/g, "");
+                            if (!code) { openSpotify(); return; }
+                            loading("Spotify");
+                            spotifyExchange(code).then(function () {
+                                APL.toast(APL.t("Connected to Spotify"), true);
+                                openSpotify();
+                            }).catch(function () {
+                                showPanel("Spotify", APL.t("Spotify refused the code. Codes expire in minutes and work once: connect again for a fresh one, and check the redirect URI in your Spotify app."),
+                                    [{ label: APL.t("Try Again"), run: openSpotify },
+                                     { label: APL.t("Back"), run: closePanel }]);
+                            });
+                        }, openSpotify);
+                } },
+                 { label: APL.t("Back"), run: closePanel }]);
+            showQr(url);
+            return;
+        }
+        loading("Spotify");
+        spotifyNow().then(function (now) {
+            var note = now ? (now.playing ? APL.t("Now Playing") : APL.t("Paused")) + ": " + now.title +
+                (now.artist ? " — " + now.artist : "") + (now.device ? "\n" + now.device : "")
+                : APL.t("Nothing is playing right now. Open Spotify on a device and play something.");
+            var items = [];
+            if (now) {
+                items.push({ label: now.playing ? APL.t("Pause") : APL.t("Play"), image: now.image,
+                    sub: now.title + (now.artist ? " — " + now.artist : ""), progress: now.progress,
+                    run: function () {
+                        spotifyControl(now.playing ? "pause" : "play")
+                            .then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                    } });
+                items.push({ label: APL.t("Next Song"), run: function () {
+                    spotifyControl("next").then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                } });
+                items.push({ label: APL.t("Previous Song"), run: function () {
+                    spotifyControl("previous").then(function () { setTimeout(openSpotify, 600); }).catch(spotifyControlError);
+                } });
+            }
+            items.push({ label: APL.t("Your Playlists"), run: openSpotifyPlaylists });
+            items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("spotify:"); openSpotify(); } });
+            items.push({ label: APL.t("Disconnect Spotify"), run: function () {
+                spotifySaveAuth(null); cacheDrop("spotify:");
+                APL.toast(APL.t("Disconnected from Spotify"), true);
+                openSpotify();
+            } });
+            items.push({ label: APL.t("Back"), run: closePanel });
+            showPanel("Spotify", note + "\n" + APL.t("Playback control needs Spotify Premium; Now Playing and playlists do not."), items);
+        });
+    }
+
+    /* ---------- AniList: trending anime, your list with a token ----------
+       Public GraphQL (graphql.anilist.co): trending and search
+       need no account, so they are behind an opt-in toggle —
+       off, nothing is asked. With the user's own token (implicit
+       grant with the PIN redirect, pasted once into API Keys),
+       "Watching" shows their list with progress. The token is
+       a JWT that lasts about a year; it stays only on the TV. */
+    function anilistEnabled() { return !!(sys.pref("anilistOn") || KEYS.anilist); }
+    function anilistQuery(query, variables, auth) {
+        var headers = {};
+        if (auth && KEYS.anilist) headers.Authorization = "Bearer " + KEYS.anilist;
+        return fetchJson("https://graphql.anilist.co", { method: "POST", headers: headers,
+            body: { query: query, variables: variables || {} } }).then(function (d) {
+            if (!d || d.errors) throw new Error("anilist");
+            return d.data;
+        });
+    }
+    var ANILIST_FIELDS = "id title { romaji english } coverImage { large } bannerImage averageScore episodes seasonYear format";
+    function anilistItem(m, extra) {
+        if (!m) return null;
+        var t = { id: m.id, title: (m.title && (m.title.english || m.title.romaji)) || "",
+                  image: (m.coverImage && m.coverImage.large) || "", banner: m.bannerImage || "",
+                  score: m.averageScore ? m.averageScore / 10 : null,
+                  episodes: m.episodes || null, year: m.seasonYear ? String(m.seasonYear) : "",
+                  progress: null, watched: null };
+        if (extra) for (var k in extra) if (extra.hasOwnProperty(k)) t[k] = extra[k];
+        return t.title ? t : null;
+    }
+    function anilistTrending() {
+        if (!anilistEnabled()) return Promise.resolve([]);
+        return cached("anilist:trending", 6 * 3600 * 1000, function () {
+            return anilistQuery("query { Page(perPage: 12) { media(type: ANIME, sort: TRENDING_DESC, isAdult: false) { " +
+                ANILIST_FIELDS + " } } }").then(function (d) {
+                return (((d || {}).Page || {}).media || []).map(function (m) { return anilistItem(m); }).filter(Boolean);
+            });
+        }).catch(function () { return []; });
+    }
+    function anilistSearch(q) {
+        if (!anilistEnabled() || !q) return Promise.resolve([]);
+        return anilistQuery("query ($q: String) { Page(perPage: 12) { media(search: $q, type: ANIME, sort: SEARCH_MATCH, isAdult: false) { " +
+            ANILIST_FIELDS + " } } }", { q: q }).then(function (d) {
+            return (((d || {}).Page || {}).media || []).map(function (m) { return anilistItem(m); }).filter(Boolean);
+        }).catch(function () { return []; });
+    }
+    function anilistWatching() {
+        if (!KEYS.anilist) return Promise.resolve([]);
+        return cached("anilist:watching", 30 * 60 * 1000, function () {
+            return anilistQuery("query { Viewer { id } }", null, true).then(function (d) {
+                var uid = d && d.Viewer && d.Viewer.id;
+                if (!uid) return [];
+                return anilistQuery("query ($uid: Int) { MediaListCollection(userId: $uid, type: ANIME, status: CURRENT) { lists { entries { progress media { " +
+                    ANILIST_FIELDS + " } } } } }", { uid: uid }, true).then(function (d2) {
+                    var out = [];
+                    ((((d2 || {}).MediaListCollection || {}).lists) || []).forEach(function (l) {
+                        (l.entries || []).forEach(function (e) {
+                            var t = anilistItem(e.media, { watched: e.progress || 0,
+                                progress: e.media && e.media.episodes ? (e.progress || 0) / e.media.episodes : null });
+                            if (t) out.push(t);
+                        });
+                    });
+                    return out.slice(0, 20);
+                });
+            });
+        }).catch(function () { return []; });
+    }
+    function anilistShelf() {
+        if (!anilistEnabled()) return Promise.resolve(null);
+        return Promise.all([anilistWatching(), anilistTrending()]).then(function (res) {
+            var list = res[0].concat(res[1]).slice(0, 8);
+            var items = list.filter(function (t) { return t.banner || t.image; }).map(function (t) {
+                var pic = t.banner || t.image;
+                return { bg: pic, bgSmall: t.image || pic, card: pic, logo: null, title: t.title,
+                    sub: [t.watched != null ? APL.t("Episode {n}", { n: t.watched }) : APL.t("Trending on AniList"),
+                          t.score ? "★ " + t.score.toFixed(1).replace(".", ",") : "", t.year].filter(Boolean).join(" · ") };
+            });
+            return items.length ? items : null;
+        }).catch(function () { return null; });
+    }
+    function anilistCards() {
+        if (!anilistEnabled()) return Promise.resolve([]);
+        return Promise.all([anilistWatching(), anilistTrending()]).then(function (res) {
+            var picks = res[0].slice(0, 3).map(function (t) { t._label = APL.t("Watching"); return t; })
+                .concat(res[1].slice(0, 2).map(function (t) { t._label = APL.t("Trending"); return t; }));
+            return picks.filter(function (t) { return t.image; }).map(function (t) {
+                return { kind: "anime", label: t._label, title: t.title, image: t.image,
+                    progress: t.progress == null ? undefined : t.progress,
+                    sub: [t.watched != null ? APL.t("Episode {n}", { n: t.watched }) : "",
+                          t.score ? "★ " + t.score.toFixed(1).replace(".", ",") : "", t.year].filter(Boolean).join(" · ") };
+            });
+        }).catch(function () { return []; });
+    }
+    function anilistItems(list) {
+        return list.map(function (t) {
+            return { label: t.title, image: t.image, progress: t.progress,
+                sub: [t.watched != null ? APL.t("Episode {n}", { n: t.watched }) + (t.episodes ? " / " + t.episodes : "") : "",
+                      t.score ? "★ " + t.score.toFixed(1).replace(".", ",") + " AniList" : "", t.year].filter(Boolean).join(" · "),
+                run: function () {} };
+        });
+    }
+    function openAnilistList(kind) {
+        backStack.push(openAnilist);
+        loading("AniList");
+        var load = kind === "watching" ? anilistWatching : anilistTrending;
+        load().then(function (list) {
+            var items = anilistItems(list);
+            if (!items.length) items.push({ label: APL.t("Nothing here yet."), run: function () {} });
+            items.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
+            showPanel(kind === "watching" ? APL.t("Watching") : APL.t("Trending on AniList"), "", items);
+        });
+    }
+    function openAnilist() {
+        backStack = [];
+        var note = KEYS.anilist
+            ? APL.t("Your Watching list, with progress, and what is trending. Your token stays only on this TV.")
+            : APL.t("What is trending, with cover and score — no account needed. For your Watching list, paste your AniList token in Settings › Apps › Online Services › API Keys (create a client at anilist.co/settings/developer with the PIN redirect, then approve and copy the token).");
+        var items = [];
+        if (KEYS.anilist) items.push({ label: APL.t("Watching"), run: function () { openAnilistList("watching"); } });
+        items.push({ label: APL.t("Trending on AniList"), run: function () { openAnilistList("trending"); } });
+        items.push({ label: APL.t("Search Anime"), run: function () {
+            showFieldPanel("AniList", APL.t("Type the anime name."), function (value) {
+                var q = String(value || "").replace(/^\s+|\s+$/g, "");
+                if (!q) { openAnilist(); return; }
+                backStack.push(openAnilist);
+                loading("AniList");
+                anilistSearch(q).then(function (list) {
+                    var rows = anilistItems(list);
+                    if (!rows.length) rows.push({ label: APL.t("Nothing here yet."), run: function () {} });
+                    rows.push({ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } });
+                    showPanel(q, "", rows);
+                });
+            }, openAnilist);
+        } });
+        items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("anilist:"); openAnilist(); } });
+        items.push({ label: APL.t("Back"), run: closePanel });
+        showPanel("AniList", note, items);
+    }
+
+    /* ---------- g1 / ge headlines (public RSS, no key) ----------
+       Behind an opt-in toggle: off, nothing is asked. The TV
+       shows title, summary, source and time in the panel —
+       there is no useful browser on the TV, so no article is
+       promised. If the feed refuses a direct read from the TV
+       (CORS), the panel says so and nothing else changes. */
+    var NEWS_FEEDS = [
+        { id: "g1", name: "g1", url: "https://g1.globo.com/rss/g1/" },
+        { id: "ge", name: "ge", url: "https://ge.globo.com/rss/ge/" }
+    ];
+    function newsEnabled() { return !!sys.pref("newsOn"); }
+    function parseRss(xml, source) {
+        var items = [], blocks = String(xml || "").split(/<item[\s>]/).slice(1);
+        blocks.forEach(function (b) {
+            function tag(name) {
+                var m = b.match(new RegExp("<" + name + "[^>]*>([\\s\\S]*?)</" + name + ">"));
+                if (!m) return "";
+                return stripHtml(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1"));
+            }
+            var title = tag("title");
+            if (!title) return;
+            var img = b.match(/<media:content[^>]+url="([^"]+)"/) || b.match(/<enclosure[^>]+url="([^"]+)"/) ||
+                      b.match(/<img[^>]+src="([^"]+)"/);
+            items.push({ title: title, summary: tag("description").slice(0, 300),
+                         when: tag("pubDate"), source: source,
+                         image: img ? img[1].replace(/&amp;/g, "&") : "" });
+        });
+        return items.slice(0, 15);
+    }
+    function newsFeed(feed) {
+        return cached("news:" + feed.id, 30 * 60 * 1000, function () {
+            return fetchRaw(feed.url, { text: true }).then(function (xml) {
+                var items = parseRss(xml, feed.name);
+                if (!items.length) throw new Error("empty feed");
+                return items;
+            });
+        });
+    }
+    function newsAll() {
+        if (!newsEnabled()) return Promise.resolve([]);
+        return Promise.all(NEWS_FEEDS.map(function (f) {
+            return newsFeed(f).catch(function () { return []; });
+        })).then(function (res) {
+            var out = res[0].concat(res[1]);
+            out.sort(function (a, b) { return (Date.parse(b.when) || 0) - (Date.parse(a.when) || 0); });
+            return out;
+        }).catch(function () { return []; });
+    }
+    function newsWhen(s) {
+        var d = new Date(s);
+        if (isNaN(d.getTime())) return "";
+        return two(d.getHours()) + ":" + two(d.getMinutes());
+    }
+    function newsShelf() {
+        if (!newsEnabled()) return Promise.resolve(null);
+        return newsAll().then(function (list) {
+            var items = list.filter(function (n) { return n.image; }).slice(0, 6).map(function (n) {
+                return { bg: n.image, bgSmall: n.image, card: n.image, logo: null, title: n.title,
+                    sub: n.source + (newsWhen(n.when) ? " · " + newsWhen(n.when) : "") };
+            });
+            return items.length ? items : null;
+        }).catch(function () { return null; });
+    }
+    function newsCards() {
+        if (!newsEnabled()) return Promise.resolve([]);
+        return newsAll().then(function (list) {
+            return list.filter(function (n) { return n.image; }).slice(0, 4).map(function (n) {
+                return { kind: "news", label: n.source, title: n.title, image: n.image,
+                    sub: newsWhen(n.when) };
+            });
+        }).catch(function () { return []; });
+    }
+    function openNewsItem(n, back) {
+        backStack.push(back);
+        showPanel(n.source, n.title + (n.summary ? "\n\n" + n.summary : "") +
+            "\n\n" + APL.t("Read the full story on your phone: the TV has no browser for articles."),
+            [{ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } }]);
+    }
+    function openNews() {
+        backStack = [];
+        if (!newsEnabled()) {
+            showPanel(APL.t("Headlines"), APL.t("g1 and ge headlines on the Home Screen. Turn them on in Settings › Apps › Online Services › g1 and ge Headlines."),
+                [{ label: APL.t("Back"), run: closePanel }]);
+            return;
+        }
+        loading(APL.t("Headlines"));
+        newsAll().then(function (list) {
+            if (!list.length) {
+                showPanel(APL.t("Headlines"), APL.t("The g1/ge feeds did not answer from this TV (the network, or the feed refusing a direct read). Nothing else changes; try again later."),
+                    [{ label: APL.t("Try Again"), run: function () { cacheDrop("news:"); openNews(); } },
+                     { label: APL.t("Back"), run: closePanel }]);
+                return;
+            }
+            var items = list.slice(0, 20).map(function (n) {
+                return { label: n.title, image: n.image,
+                    sub: n.source + (newsWhen(n.when) ? " · " + newsWhen(n.when) : ""),
+                    run: function () { openNewsItem(n, openNews); } };
+            });
+            items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("news:"); openNews(); } });
+            items.push({ label: APL.t("Back"), run: closePanel });
+            showPanel(APL.t("Headlines"), APL.t("From g1 and ge. OK shows the summary; the full story stays on your phone."), items);
+        });
+    }
+
     APL.brasil = {
         watchProviders: watchProviders,
         providerNames: providerNames,
@@ -708,6 +1341,22 @@
         footballShelf: footballShelf,
         footballCards: footballCards,
         openFootball: openFootball,
+        omdbConfigured: omdbConfigured,
+        omdbRatings: omdbRatings,
+        ratingsLine: ratingsLine,
+        spotifyConfigured: spotifyConfigured,
+        spotifyConnected: spotifyConnected,
+        spotifyShelf: spotifyShelf,
+        spotifyCards: spotifyCards,
+        openSpotify: openSpotify,
+        anilistEnabled: anilistEnabled,
+        anilistShelf: anilistShelf,
+        anilistCards: anilistCards,
+        openAnilist: openAnilist,
+        newsEnabled: newsEnabled,
+        newsShelf: newsShelf,
+        newsCards: newsCards,
+        openNews: openNews,
         close: closePanel
     };
 })(window);

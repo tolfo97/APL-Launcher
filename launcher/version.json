@@ -1,8 +1,8 @@
 {
- "version": "1.99.42",
+ "version": "1.99.43",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "APIs do Brasil: Trakt (Continuar Assistindo, Lista para Assistir Depois, recomendações), onde assistir no Brasil via TMDB e Brasileirão pelo football-data.org.",
+ "notes": "",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

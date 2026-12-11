@@ -36,9 +36,9 @@
        read happens once, at start-up, before the first shelf is asked for. */
     (function altKeys() {
         var K = global.APL_KEYS = global.APL_KEYS || {};
-        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football) || !global.tizen || !global.XMLHttpRequest) return;
+        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football && K.spotify && K.omdb && K.anilist) || !global.tizen || !global.XMLHttpRequest) return;
         function fill(text) {
-            var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football)\s*:\s*"([A-Za-z0-9_-]+)"/g;
+            var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist)\s*:\s*"([A-Za-z0-9_.-]+)"/g;
             while ((m = re.exec(String(text || "")))) {
                 if (!K[m[1]]) { K[m[1]] = m[2]; if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = m[2]; }
             }
@@ -72,7 +72,14 @@
         { id: "traktsecret", name: "Trakt Client Secret", use: "Connects your Trakt account (with the Client ID)", url: "https://trakt.tv/oauth/applications" },
         { id: "football", name: "football-data.org", use: "Brasileirão: next match, results and table (free plan, delayed scores)", url: "https://www.football-data.org/client/register",
           check: function (k) { return "https://api.football-data.org/v4/competitions/BSA"; },
-          headers: function (k) { return { "X-Auth-Token": k }; } }
+          headers: function (k) { return { "X-Auth-Token": k }; } },
+        /* APIs part 2 (1.99.43): Spotify Client ID (PKCE, no secret), OMDb key, AniList token.
+           The Spotify Client ID and the AniList token cannot be tried alone, so they are kept
+           as typed and the connection is what proves them. */
+        { id: "spotify", name: "Spotify Client ID", use: "Now Playing, controls and your playlists (control needs Premium)", url: "https://developer.spotify.com/dashboard" },
+        { id: "omdb", name: "OMDb", use: "IMDb, Rotten Tomatoes and Metascore ratings (free key, 1,000 a day)", url: "https://www.omdbapi.com/apikey.aspx",
+          check: function (k) { return "https://www.omdbapi.com/?apikey=" + encodeURIComponent(k) + "&i=tt0137523"; } },
+        { id: "anilist", name: "AniList Token", use: "Your Watching list with progress (optional; trending needs no token)", url: "https://anilist.co/settings/developer" }
     ];
     /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
@@ -84,7 +91,7 @@
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
     function readKeys(text) {
         var t = String(text || ""), out = {}, m;
-        var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
+        var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
         while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
         if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
             var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], jw = t.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/), sk = savedKeys();
@@ -1106,6 +1113,9 @@
         if (ck && CONSOLES[ck]) return { id: "console-" + ck, load: function () { return consoleGames(ck); } };
         if (app.live === "trakt") return APL.brasil && APL.brasil.traktConnected() ? { id: "trakt", ttl: 15 * 60 * 1000, load: function () { return APL.brasil.traktShelf(); } } : null;
         if (app.live === "football") return KEYS.football && APL.brasil ? { id: "football", ttl: 20 * 60 * 1000, load: function () { return APL.brasil.footballShelf(); } } : null;
+        if (app.live === "spotify") return APL.brasil && APL.brasil.spotifyConnected() ? { id: "spotify", ttl: 15 * 1000, load: function () { return APL.brasil.spotifyShelf(); } } : null;
+        if (app.live === "anilist") return APL.brasil && APL.brasil.anilistEnabled() ? { id: "anilist", ttl: 30 * 60 * 1000, load: function () { return APL.brasil.anilistShelf(); } } : null;
+        if (app.live === "news") return APL.brasil && APL.brasil.newsEnabled() ? { id: "news", ttl: 30 * 60 * 1000, load: function () { return APL.brasil.newsShelf(); } } : null;
         if (app.live === "sports") return { id: "sports", load: sports };
         if (app.live === "dailymotion") return { id: "dailymotion", load: dailymotion };
         if (app.live === "trending") return KEYS.tmdb ? { id: "trending", load: trending } : null;

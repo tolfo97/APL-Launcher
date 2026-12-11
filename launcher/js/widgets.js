@@ -485,6 +485,9 @@
        The tiles only exist with the user's keys, so these readers never run without them. */
     READERS["apl.trakt"] = function () { return APL.brasil ? APL.brasil.traktCards() : Promise.resolve([]); };
     READERS["apl.football"] = function () { return APL.brasil ? APL.brasil.footballCards() : Promise.resolve([]); };
+    READERS["apl.spotify"] = function () { return APL.brasil ? APL.brasil.spotifyCards() : Promise.resolve([]); };
+    READERS["apl.anilist"] = function () { return APL.brasil ? APL.brasil.anilistCards() : Promise.resolve([]); };
+    READERS["apl.news"] = function () { return APL.brasil ? APL.brasil.newsCards() : Promise.resolve([]); };
     /* Another platform's cards for any app (android.js: what the app put in Android TV's Watch Next row) */
     function readerOf(id) { return READERS[id] || (APL.platform && APL.platform.cardsReader ? APL.platform.cardsReader(id) : null); }
 

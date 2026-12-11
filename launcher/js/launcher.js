@@ -1286,11 +1286,23 @@
         var id = item && (item.tmdbId || item.id), kind = item && (item.tmdbKind || item.type);
         if (!APL.brasil || !id || (kind !== "movie" && kind !== "tv")) return;
         var want = item.title;
+        /* OMDb ratings (IMDb / Rotten Tomatoes / Metascore) next to where to watch,
+           only with the user's OMDb key; cached 7 days per title in apis-brasil.js. */
+        if (APL.brasil.omdbConfigured) APL.brasil.omdbRatings({ id: id, kind: kind }).then(function (r) {
+            var line = APL.brasil.ratingsLine(r);
+            if (!line || shelfInfo._want !== want) return;
+            var span = document.createElement("span");
+            span.className = "shelfinfo__ratings";
+            span.textContent = line;
+            row.appendChild(span);
+        });
         APL.brasil.watchProviders({ id: id, kind: kind }).then(function (w) {
             if (!w || shelfInfo._want !== want) return;
             var stream = w.providers.filter(function (p) { return p.kind === "stream" && p.logo; }).slice(0, 4);
             if (!stream.length) return;
-            row.innerHTML = "";
+            Array.prototype.slice.call(row.children).forEach(function (ch) {
+                if (ch.className !== "shelfinfo__ratings") row.removeChild(ch);
+            });
             var label = document.createElement("span");
             label.className = "shelfinfo__providers-label";
             label.textContent = APL.t("Where to watch ({region})", { region: w.region });
@@ -1773,6 +1785,24 @@
               shelfHtml: '<div class="brandcard__glyph vtile--football">⚽</div>',
               when: function () { return !!(APL.brasil && APL.brasil.footballConfigured()); },
               run: function () { APL.brasil.openFootball(); } },
+            // Spotify (apis-brasil.js): only with the user's own Client ID typed on the TV.
+            { id: "apl.spotify", name: "Spotify", virtual: true, accent: "#1db954", eyebrow: "SPOTIFY", live: "spotify",
+              tileHtml: '<div class="vtile vtile--spotify">♫</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--spotify">♫</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.spotifyConfigured()); },
+              run: function () { APL.brasil.openSpotify(); } },
+            // AniList: opt-in toggle or the user's token; trending needs no account.
+            { id: "apl.anilist", name: "AniList", virtual: true, accent: "#02a9ff", eyebrow: "ANIME", live: "anilist",
+              tileHtml: '<div class="vtile vtile--anilist">A</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--anilist">A</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.anilistEnabled()); },
+              run: function () { APL.brasil.openAnilist(); } },
+            // g1/ge headlines: opt-in toggle in Settings, public RSS, no key.
+            { id: "apl.news", name: APL.t("Headlines"), virtual: true, accent: "#c4170c", eyebrow: "G1 · GE", live: "news",
+              tileHtml: '<div class="vtile vtile--news">g1</div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--news">g1</div>',
+              when: function () { return !!(APL.brasil && APL.brasil.newsEnabled()); },
+              run: function () { APL.brasil.openNews(); } },
             // Apple's Settings icon (images/apps/settings-*, made by tools/art)
             { id: "apl.settings", name: APL.t("Settings"), virtual: true, accent: "#8e8e93", eyebrow: "SYSTÈME",
               tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),

@@ -104,6 +104,8 @@
         watchRegion: "BR",          // where to watch (TMDB watch/providers, apis-brasil.js): Brazil by default
         footballTeam: "",           // Brasileirão team chosen in Settings (football-data.org id), "" = the league
         footballTeamName: "",
+        anilistOn: false,           // AniList trending on Home (opt-in: public API, no key; token adds Watching)
+        newsOn: false,              // g1/ge headlines on Home (opt-in: public RSS, no key)
         language: "pt"              // "auto" (screen language) | "en" | "fr" | "ms" | "pl" | "tr" | "pt": read at start-up by i18n.js
     };
     /* OLED panels, told by the model the screen reports: the S8x / S9x TVs from 2022 on, whatever the
