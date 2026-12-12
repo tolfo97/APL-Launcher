@@ -7,11 +7,11 @@
             <Border Style="{StaticResource Card}" Margin="0,26,0,16" Padding="24,28">
                 <StackPanel HorizontalAlignment="Center">
                     <Image x:Name="BigIcon" Width="88" Height="88" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock Text="APL Launcher" FontFamily="{StaticResource Font.Display}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                    <TextBlock Text="Aurora" FontFamily="{StaticResource Font.Display}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,0"/>
                     <TextBlock x:Name="VersionText" Style="{StaticResource Text.Secondary}" FontSize="14" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                     <TextBlock Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text2}" TextAlignment="Center" HorizontalAlignment="Center"
                                MaxWidth="560" Margin="0,12,0,0" Text="An Apple TV–style home screen for Samsung, LG and Android TV screens."/>
-                    <TextBlock Style="{StaticResource Text.Secondary}" FontSize="13" HorizontalAlignment="Center" Margin="0,10,0,0" Text="Created by Knikt (Gero Corp.)"/>
+                    <TextBlock Style="{StaticResource Text.Secondary}" FontSize="13" HorizontalAlignment="Center" Margin="0,10,0,0" Text="Based on APL Launcher by Knikt (Gero Corp.)"/>
                 </StackPanel>
             </Border>
 
@@ -27,7 +27,7 @@
                             <Border Style="{StaticResource IconTile}" Width="26" Height="26" CornerRadius="7" Background="#3A3A3F" VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource Text.Icon}" Text="&#xE943;" FontSize="12" Foreground="White"/>
                             </Border>
-                            <TextBlock Grid.Column="1" Text="APL Launcher on GitHub" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="APL Launcher on GitHub (upstream)" Margin="14,0,0,0" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="2" Style="{StaticResource Text.Icon}" Text="&#xE8A7;" FontSize="12" Foreground="{StaticResource Brush.Text3}"/>
                         </Grid>
                     </Button>
@@ -69,7 +69,7 @@
                 <Run Text="Vetro by andrearicci93; film and series data from TMDB; logos from Fanart.tv."/>
             </TextBlock>
             <TextBlock Style="{StaticResource Text.Caption}" Margin="4,10,4,0" Text="This product uses the TMDB API but is not endorsed or certified by TMDB."/>
-            <TextBlock Style="{StaticResource Text.Caption}" Margin="4,4,4,0" Text="APL Launcher is an independent project. It is not affiliated with Apple, Samsung, LG, Google or Amazon; their names and trademarks belong to them."/>
+            <TextBlock Style="{StaticResource Text.Caption}" Margin="4,4,4,0" Text="Aurora is an independent project. It is not affiliated with Apple, Samsung, LG, Google or Amazon; their names and trademarks belong to them."/>
         </StackPanel>
     </ScrollViewer>
 </Grid>

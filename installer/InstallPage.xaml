@@ -8,7 +8,7 @@
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="40,34,40,28" MaxWidth="780">
             <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Title}" Text="Install"/>
-            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Subtitle}" Text="Puts APL Launcher on your Samsung screen in a few minutes."/>
+            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Subtitle}" Text="Puts Aurora on your Samsung screen in a few minutes."/>
 
             <!-- ================= FORM ================= -->
             <StackPanel x:Name="FormView" Margin="0,26,0,0">
@@ -98,41 +98,8 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Margin="0,12,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="290"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource Text.Label}" Text="TMDB key"/>
-                                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" Text="The live Top Shelf, and artwork for films and series."/>
-                            </StackPanel>
-                            <TextBox x:Name="TmdbBox" Grid.Column="1" Tag="Not set" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Style="{StaticResource Separator}"/>
-                        <Grid Margin="0,12,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="290"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource Text.Label}" Text="YouTube key"/>
-                                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" Text="Shows YouTube trends in the Top Shelf."/>
-                            </StackPanel>
-                            <TextBox x:Name="YouTubeBox" Grid.Column="1" Tag="Not set" VerticalAlignment="Center"/>
-                        </Grid>
-                        <Border Style="{StaticResource Separator}"/>
-                        <Grid Margin="0,12,0,12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="290"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource Text.Label}" Text="Fanart.tv key"/>
-                                <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" Text="HD logos and textless backgrounds."/>
-                            </StackPanel>
-                            <TextBox x:Name="FanartBox" Grid.Column="1" Tag="Not set" VerticalAlignment="Center"/>
-                        </Grid>
+                        <!-- The API keys (KeyFields.cs): every service, its official page, and a test where one is possible -->
+                        <StackPanel x:Name="KeyFieldsHost"/>
                         <Border Style="{StaticResource Separator}"/>
 
                         <StackPanel Margin="0,12,0,12">
@@ -223,7 +190,7 @@
                         </Grid.ColumnDefinitions>
                         <Grid x:Name="DoneMark" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource Text.H2}" FontSize="20" Text="APL Launcher is installed"/>
+                            <TextBlock Style="{StaticResource Text.H2}" FontSize="20" Text="Aurora is installed"/>
                             <TextBlock Style="{StaticResource Text.Secondary}" FontSize="14" Margin="0,3,0,0" Text="Two things are left to do, only once."/>
                         </StackPanel>
                     </Grid>

@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  lib.ps1 — functions shared by the APL Launcher scripts.
+#  lib.ps1 — functions shared by the Aurora scripts.
 #  Loaded automatically by the other scripts (. "$PSScriptRoot\lib.ps1").
 # ============================================================
 
@@ -9,14 +9,14 @@ $ErrorActionPreference = 'Stop'
 # Tr "English text" "texte français" "Texto em português" returns the text for that language.
 $script:French = (Get-UICulture).TwoLetterISOLanguageName -eq 'fr'
 $script:Portuguese = $true   # this fork speaks Brazilian Portuguese by default
-if ($env:APL_LANG) { $script:French = $env:APL_LANG -eq 'fr'; $script:Portuguese = $env:APL_LANG -eq 'pt' }   # language chosen by APL Launcher Setup
+if ($env:APL_LANG) { $script:French = $env:APL_LANG -eq 'fr'; $script:Portuguese = $env:APL_LANG -eq 'pt' }   # language chosen by Aurora Setup
 else { $script:French = $false }
 function Tr([string]$En, [string]$Fr, [string]$Pt) {
     if ($script:Portuguese -and $Pt) { return $Pt }
     if ($script:French) { return $Fr } else { return $En }
 }
 
-# Started by APL Launcher Setup (APL_GUI=1): no questions, UTF-8 output, and marker lines
+# Started by Aurora Setup (APL_GUI=1): no questions, UTF-8 output, and marker lines
 # the app reads (APL-STEP, APL-PROGRESS, APL-RESULT, APL-CHECK, APL-PLAN).
 $script:Gui = [bool]$env:APL_GUI
 if ($script:Gui) { try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch {} }
@@ -153,14 +153,14 @@ function Invoke-Native {
 #  copy the package to the screen, check its hash, install it with
 #  Vetro's /install function, then check the list of apps.
 # ------------------------------------------------------------------
-# Vetro's port: 8099, or the one it was built with (VETRO_PORT=…, when another app holds 8099). APL Launcher Setup
+# Vetro's port: 8099, or the one it was built with (VETRO_PORT=…, when another app holds 8099). Aurora Setup
 # finds it and passes it in APL_VETRO_PORT (installer/Vetro.cs).
 function Get-VetroPort {
     if ("$env:APL_VETRO_PORT" -match '^\d{4,5}$') { return [int]$env:APL_VETRO_PORT }
     return 8099
 }
 
-# Vetro 0.5 and later with pairing on answers 401 to unpaired devices (#75). APL Launcher Setup pairs the PC with the
+# Vetro 0.5 and later with pairing on answers 401 to unpaired devices (#75). Aurora Setup pairs the PC with the
 # code shown on the screen and passes its key in APL_VETRO_TOKEN. Every Invoke-RestMethod of these scripts that sets no
 # headers of its own goes to the screen (Vetro, or the TV's own API on port 8001); the calls to GitHub and the other
 # services set their own -Headers, and the downloads use Invoke-WebRequest: the key never goes there. Windows
@@ -254,7 +254,7 @@ function Get-PackageInfo {
     [pscustomobject]@{ Type = $type; Package = $package; Version = $version; Hybrid = $hybrid; Overlay = [bool]$overlay }
 }
 
-# "Start on APL Launcher" undone: when the launcher is the screen's home app (db/appfw/home_appid, opened at
+# "Start on Aurora" undone: when the launcher is the screen's home app (db/appfw/home_appid, opened at
 # power-on with Autorun Smart Hub), the firmware's own home app goes back (db/first_screen/type, else
 # Samsung's home), read back. Returns the app set back, '' when nothing needed it.
 function Reset-ScreenHomeApp {
@@ -264,7 +264,7 @@ function Reset-ScreenHomeApp {
     if (-not $original -or $original -like 'APLauncher*' -or $original -notmatch '^[A-Za-z0-9_.-]+$') { $original = 'com.samsung.tv.csfs' }
     Invoke-VetroExec $Base "vconftool set -f -t string db/appfw/home_appid $original" | Out-Null
     if ((Get-VconfValue $Base 'db/appfw/home_appid') -ne $original) {
-        throw (Tr "the screen kept APL Launcher as its home app" "l'écran garde APL Launcher comme application d'accueil" "a TV manteve o APL Launcher como app inicial")
+        throw (Tr "the screen kept Aurora as its home app" "l'écran garde Aurora comme application d'accueil" "a TV manteve o Aurora como app inicial")
     }
     return $original
 }
@@ -299,7 +299,7 @@ function Get-WgtCertExpiry {
 
 # -Wgt: a .wgt, or a .tpk (APL Overlay on Tizen 6: -AppId apl.launcher.overlay, its package of the same id).
 function Install-ViaVetro {
-    param([string]$Ip, [string]$Wgt, [string]$AppId = "APLauncher.Home", [string]$Name = "APL Launcher", [switch]$NoLaunch)
+    param([string]$Ip, [string]$Wgt, [string]$AppId = "APLauncher.Home", [string]$Name = "Aurora", [switch]$NoLaunch)
     $base = "http://$Ip`:$(Get-VetroPort)"
     # What the screen must show afterwards: an older package left in place still has the same id
     $info = Get-PackageInfo $Wgt
@@ -326,7 +326,7 @@ function Install-ViaVetro {
     Write-Host (Tr "        Package copied to the screen and verified." "        Paquet copié sur l'écran et vérifié." "        Pacote copiado para a TV e verificado.") -ForegroundColor Green
 
     # 1) Samsung's install command (root, synchronous): shows the real reason if it fails. A .tpk's app is
-    #    stopped first, as APL Launcher Setup always did for APL Overlay's own package.
+    #    stopped first, as Aurora Setup always did for APL Overlay's own package.
     $out = ""
     $stop = if ($type -eq 'tpk') { "app_launcher -k $AppId >/dev/null 2>&1; " } else { "" }
     try { $out = Invoke-VetroExec $base "${stop}pkgcmd -i -t $type -p $tmp 2>&1; echo exit=`$?" 120 }

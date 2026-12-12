@@ -28,7 +28,7 @@ A Aurora é a versão publicada de uma evolução pessoal do [APL Launcher](http
 
 ## O que a Aurora tem
 
-- **Português do Brasil** por padrão, no launcher e no APL Launcher Setup (o instalador do Windows). "Ajustes" no lugar de "Configurações".
+- **Português do Brasil** por padrão, no launcher e no Aurora Setup (o instalador do Windows). "Ajustes" no lugar de "Configurações".
 - **Top Shelf com o Smart Hub da Samsung**: "Continuar assistindo" e os destaques de apps como HBO Max, Disney+ e Spotify, com imagens melhores. Em *Ajustes*, o **Diagnóstico do Smart Hub** mostra o que cada app publica.
 - **Busca com filmes e séries** do TMDB, em alta quando está vazia. O OK num título abre o app de streaming que o tem.
 - **YouTube (TizenTube)**: o Top Shelf mostra os vídeos mais novos dos **seus canais**, com um editor de canais em *Ajustes*.
@@ -43,8 +43,8 @@ A Aurora é a versão publicada de uma evolução pessoal do [APL Launcher](http
 
 **Primeira instalação** (Samsung, o caso testado):
 
-1. Baixe na [release mais recente](https://github.com/tolfo97/Aurora/releases/latest) o pacote `apl-launcher-full-vX.Y.Z.wgt` (Tizen 7 ou mais novo; no Tizen 6, o par `tizen60` ou `tizen65`). Os nomes dos arquivos continuam os do original, para os instaladores o reconhecerem.
-2. Instale com o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (instalação personalizada com o arquivo `.wgt`), que assina o pacote para a sua TV. Ou use o **APL Launcher Setup** (`APL-Launcher-Setup.exe`, na mesma release): ele faz tudo no Windows e fala português. Se o Windows avisar que o app não é assinado: *Mais informações › Executar assim mesmo*.
+1. Baixe na [release mais recente](https://github.com/tolfo97/Aurora/releases/latest) o pacote `aurora-full-vX.Y.Z.wgt` (Tizen 7 ou mais novo; no Tizen 6, o par `tizen60` ou `tizen65`).
+2. Instale com o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (instalação personalizada com o arquivo `.wgt`), que assina o pacote para a sua TV. Ou use o **Aurora Setup** (`Aurora-Setup.exe`, na mesma release): ele faz tudo no Windows e fala português. Se o Windows avisar que o app não é assinado: *Mais informações › Executar assim mesmo*.
 3. Abra a Aurora e, com o Vetro, vá em *Ajustes › Controle e Dispositivos › Configurar os Botões do Controle*.
 
 A Aurora usa o mesmo identificador de pacote do APL Launcher: instalá-la sobre ele o **substitui** (os dois não ficam lado a lado).

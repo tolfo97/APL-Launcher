@@ -2,5 +2,5 @@
 
 ## How it was tested
 - [ ] `python3 tools/check.py`
-- [ ] Tried in the PC preview (APL Launcher Setup › Tools, or `launcher/index.html` in Chrome)
+- [ ] Tried in the PC preview (Aurora Setup › Tools, or `launcher/index.html` in Chrome)
 - [ ] Tried on a screen (model: )

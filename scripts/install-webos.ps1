@@ -1,6 +1,6 @@
 ﻿# ============================================================
-#  install-webos.ps1 — installs APL Launcher on an LG TV (webOS) from this PC.
-#  Started by APL Launcher Setup (LG); also runs on its own in PowerShell.
+#  install-webos.ps1 — installs Aurora on an LG TV (webOS) from this PC.
+#  Started by Aurora Setup (LG); also runs on its own in PowerShell.
 #
 #  Rooted TV (Homebrew Channel, SSH root / alpine):
 #    .\scripts\install-webos.ps1 -TvIp 192.168.1.15 -Rooted
@@ -10,9 +10,9 @@
 #  1. builds the package (.ipk) from launcher\ and webos\service\, with your keys and websites
 #  2. connects to the TV (Windows' own ssh.exe: SSH root on a rooted TV, Developer Mode's key otherwise)
 #  3. sends the package and installs it (LG's own installer, as ares-install does)
-#  4. rooted only: the root scripts of webos\root (Home opens APL Launcher, picture settings, closing apps,
+#  4. rooted only: the root scripts of webos\root (Home opens Aurora, picture settings, closing apps,
 #     Guide = Control Center, debloat, updates blocked), from this PC: nothing is downloaded on the TV
-#  5. opens APL Launcher
+#  5. opens Aurora
 #  -CheckOnly: only says what this PC has (APL-CHECK). -PackageOnly: step 1 only (-OutFile).
 # ============================================================
 param(
@@ -20,7 +20,8 @@ param(
     [switch]$Rooted,
     [string]$Password,        # root's SSH password, base64 of its UTF-8 text (default: alpine)
     [string]$Passphrase,      # Developer Mode's passphrase (not rooted)
-    [string]$Tmdb, [string]$YouTube, [string]$Fanart,
+    [string]$Tmdb, [string]$YouTube, [string]$Fanart, [string]$Trakt, [string]$TraktSecret,
+    [string]$Football, [string]$Spotify, [string]$Omdb, [string]$AniList, [string]$OpenSubtitles,
     [string]$Sites,           # websites as apps: JSON [{"name":"…","url":"https://…"}], or that JSON in base64
     [switch]$NoHome,          # rooted: Home keeps LG's Home
     [switch]$NoDebloat,       # rooted: LG's ads, tracking and extra services are left running
@@ -332,7 +333,7 @@ if (-not $PackageOnly) {
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on an LG TV" "        APL Launcher - installation sur une TV LG" "        APL Launcher - instalação em uma TV LG") -ForegroundColor White
+Write-Host (Tr "        Aurora - install on an LG TV" "        Aurora - installation sur une TV LG" "        Aurora - instalação em uma TV LG") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 
 # ---------- 1. the package ----------
@@ -359,7 +360,7 @@ if ($Unattended) {
             }
         } catch {}
     }
-    $keysJs = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
+    $keysJs = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    trakt: `"$(& $clean $Trakt)`",`r`n    traktsecret: `"$(& $clean $TraktSecret)`",`r`n    football: `"$(& $clean $Football)`",`r`n    spotify: `"$(& $clean $Spotify)`",`r`n    omdb: `"$(& $clean $Omdb)`",`r`n    anilist: `"$(& $clean $AniList)`",`r`n    opensubtitles: `"$(& $clean $OpenSubtitles)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
     New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
     [IO.File]::WriteAllText($keysSaved, $keysJs, (New-Object Text.UTF8Encoding($false)))
 } elseif ($PersonalDir -and (Test-Path -LiteralPath (Join-Path $PersonalDir "js\keys.local.js"))) {
@@ -447,7 +448,7 @@ try {
 } finally { $icon.Dispose() }
 
 $appinfo = [ordered]@{
-    id = $AppId; version = $version; vendor = "Knikt (Gero Corp.)"; type = "web"; main = "index.html"; title = "APL Launcher"
+    id = $AppId; version = $version; vendor = "Knikt (Gero Corp.)"; type = "web"; main = "index.html"; title = "Aurora"
     icon = "icon-80.png"; largeIcon = "icon-130.png"; splashBackground = "splash.png"; bgColor = "#000000"; iconColor = "#1c1c1e"
     resolution = $(if ($FourK) { "3840x2160" } else { "1920x1080" }); disableBackHistoryAPI = $true; handlesRelaunch = $true; transparent = $false; appDescription = "Apple TV style Home Screen"
 }
@@ -459,12 +460,12 @@ foreach ($f in @('index.js', 'ssap.js')) {
     if (-not (Test-Path -LiteralPath $src)) { Fail (Tr "Missing file: webos\service\$f" "Fichier manquant : webos\service\$f" "Arquivo ausente: webos\service\$f") }
     Add-Bytes "$svcBase/$f" ([IO.File]::ReadAllBytes($src))
 }
-Add-Bytes "$svcBase/package.json" $utf8.GetBytes(([ordered]@{ name = $ServiceId; version = $version; main = "index.js"; description = "APL Launcher helper" } | ConvertTo-Json))
-$svcJson = [ordered]@{ id = $ServiceId; description = "LG Connect Apps relay and sleep timer for APL Launcher"; services = @([ordered]@{ name = $ServiceId; description = "APL Launcher helper" }) }
+Add-Bytes "$svcBase/package.json" $utf8.GetBytes(([ordered]@{ name = $ServiceId; version = $version; main = "index.js"; description = "Aurora helper" } | ConvertTo-Json))
+$svcJson = [ordered]@{ id = $ServiceId; description = "LG Connect Apps relay and sleep timer for Aurora"; services = @([ordered]@{ name = $ServiceId; description = "Aurora helper" }) }
 Add-Bytes "$svcBase/services.json" $utf8.GetBytes(($svcJson | ConvertTo-Json -Depth 4))
 Add-Bytes "$pkgBase/packageinfo.json" $utf8.GetBytes(([ordered]@{ id = $AppId; version = $version; app = $AppId; services = @($ServiceId) } | ConvertTo-Json))
 
-$control = "Package: $AppId`nVersion: $version`nSection: misc`nPriority: optional`nArchitecture: all`nInstalled-Size: $installed`nMaintainer: Knikt (Gero Corp.)`nDescription: APL Launcher, an Apple TV style Home Screen`nwebOS-Package-Format-Version: 2`nwebOS-Packager-Version: x.y.x`n"
+$control = "Package: $AppId`nVersion: $version`nSection: misc`nPriority: optional`nArchitecture: all`nInstalled-Size: $installed`nMaintainer: Knikt (Gero Corp.)`nDescription: Aurora, an Apple TV style Home Screen`nwebOS-Package-Format-Version: 2`nwebOS-Packager-Version: x.y.x`n"
 $ctl = New-Object AplTar($mtime)
 $ctl.File('control', $utf8.GetBytes($control), $false)
 
@@ -474,7 +475,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path $OutFile -Parent) | Out-Nu
                     [byte[][]]@($utf8.GetBytes("2.0`n"), $ctl.TarGz(), $data.TarGz()), $mtime)
 $ipkSize = (Get-Item -LiteralPath $OutFile).Length
 $ipkHash = (Get-FileHash -LiteralPath $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
-Write-Host (Tr "        APL Launcher ${version}: $count files, $([Math]::Round($ipkSize / 1MB, 1)) MB" "        APL Launcher $version : $count fichiers, $([Math]::Round($ipkSize / 1MB, 1)) Mo" "        APL Launcher ${version}: $count arquivos, $([Math]::Round($ipkSize / 1MB, 1)) MB") -ForegroundColor Green
+Write-Host (Tr "        Aurora ${version}: $count files, $([Math]::Round($ipkSize / 1MB, 1)) MB" "        Aurora $version : $count fichiers, $([Math]::Round($ipkSize / 1MB, 1)) Mo" "        Aurora ${version}: $count arquivos, $([Math]::Round($ipkSize / 1MB, 1)) MB") -ForegroundColor Green
 if ($PackageOnly) {
     Write-Host "        $OutFile"
     if ($Quiet) { Send-Gui "APL-RESULT ok" }
@@ -536,7 +537,7 @@ if ($Rooted) {
 Save-TvIp $TvIp -Name "webos-ip.txt"
 
 # ---------- 3. send and install ----------
-NextStep (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…" "Instalando o APL Launcher na TV…")
+NextStep (Tr "Installing Aurora on the TV…" "Installation d'Aurora sur la TV…" "Instalando o Aurora na TV…")
 # Sends a package and installs it with LG's own installer (as ares-install does). Returns "" or why it failed.
 function Install-IpkOnTv([string]$LocalIpk, [string]$Name) {
     $hash = (Get-FileHash -LiteralPath $LocalIpk -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -577,7 +578,7 @@ if ($AplTv) {
     $done = $false
     try {
         try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
-        $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60
+        $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'Aurora-Setup' } -TimeoutSec 60
         $asset = @($rel.assets) | Where-Object { $_.name -match '^apl-tv-v.*-lg-webos\.ipk$' } | Select-Object -First 1
         if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no LG package" "APL TV $($rel.tag_name) n'a pas de paquet LG" "O APL TV $($rel.tag_name) não tem pacote LG") }
         $tvIpk = Join-Path $work $asset.name
@@ -595,7 +596,7 @@ if ($AplTv) {
         $done = $true
         Write-Host (Tr "        APL TV installed: open it from the dock or LG's app list." "        APL TV installé : ouvre-le depuis le dock ou la liste des apps LG." "        APL TV instalado: abra-o pelo dock ou pela lista de apps da LG.") -ForegroundColor Green
     } catch {
-        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O APL Launcher está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
+        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). Aurora is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). Aurora est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O Aurora está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
     }
 }
 
@@ -651,17 +652,17 @@ echo APL-ROOT-OK
 }
 
 # ---------- 5. open it ----------
-NextStep (Tr "Opening APL Launcher…" "Ouverture d'APL Launcher…" "Abrindo o APL Launcher…")
+NextStep (Tr "Opening Aurora…" "Ouverture d'Aurora…" "Abrindo o Aurora…")
 if ($Rooted -and -not $NoHome) {
-    # Home opens APL Launcher from now on (app manager restarted: the screen goes black a few seconds)
+    # Home opens Aurora from now on (app manager restarted: the screen goes black a few seconds)
     $r = Invoke-TvSsh -Command 'sh -s' -Script "grep -q ' /usr/palm/applications/com.webos.app.home ' /proc/mounts && echo APL-HOME-ALREADY || { (sh /media/developer/apl-debloat/apl-home.sh </dev/null >/dev/null 2>&1 &); echo APL-HOME-STARTED; }" -TimeoutSec 60
-    if ($r.Out -match 'APL-HOME-STARTED') { Write-Host (Tr "        Home now opens APL Launcher: the screen goes black a few seconds." "        Home ouvre maintenant APL Launcher : l'écran devient noir quelques secondes." "        Agora o Home abre o APL Launcher: a tela fica preta por alguns segundos.") }
+    if ($r.Out -match 'APL-HOME-STARTED') { Write-Host (Tr "        Home now opens Aurora: the screen goes black a few seconds." "        Home ouvre maintenant Aurora : l'écran devient noir quelques secondes." "        Agora o Home abre o Aurora: a tela fica preta por alguns segundos.") }
 }
 if ($Rooted -and $NoHome) {
     $r = Invoke-TvSsh -Command 'sh -s' -Script "grep -q ' /usr/palm/applications/com.webos.app.home ' /proc/mounts && sh /media/developer/apl-debloat/apl-home-undo.sh </dev/null >/dev/null 2>&1; echo done" -TimeoutSec 120
 }
 $r = Invoke-TvSsh -Command 'sh -s' -Script "$luna -n 1 -w 10000 luna://com.webos.applicationManager/launch '{`"id`":`"$AppId`"}'" -TimeoutSec 40
 Write-Host ""
-Write-Host (Tr "  Done: APL Launcher $version is on the TV." "  Terminé : APL Launcher $version est sur la TV." "  Concluído: o APL Launcher $version está na TV.") -ForegroundColor Green
+Write-Host (Tr "  Done: Aurora $version is on the TV." "  Terminé : Aurora $version est sur la TV." "  Concluído: o Aurora $version está na TV.") -ForegroundColor Green
 if ($Quiet) { Send-Gui "APL-RESULT ok" }
 exit 0

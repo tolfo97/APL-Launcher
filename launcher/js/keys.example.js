@@ -1,5 +1,5 @@
 /* ============================================================
-   keys.example.js — TEMPLATE. APL Launcher Setup creates keys.local.js from
+   keys.example.js — TEMPLATE. Aurora Setup creates keys.local.js from
    your answers. keys.local.js is never uploaded to GitHub (.gitignore):
    it stays on your PC (copy in %APPDATA%\APL-Launcher) and in the
    package installed on your screen.

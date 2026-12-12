@@ -55,7 +55,7 @@
                         </Grid.ColumnDefinitions>
                         <Grid x:Name="DoneMark" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource Text.H2}" FontSize="20" Text="APL Launcher is installed"/>
+                            <TextBlock Style="{StaticResource Text.H2}" FontSize="20" Text="Aurora is installed"/>
                             <TextBlock x:Name="DoneText" Style="{StaticResource Text.Secondary}" FontSize="14" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Grid>

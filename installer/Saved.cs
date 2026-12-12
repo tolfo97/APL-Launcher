@@ -13,12 +13,51 @@ namespace APL.Setup
 
     internal sealed class SavedKeys
     {
-        public string Tmdb = "", YouTube = "", Fanart = "";
+        public string Tmdb = "", YouTube = "", Fanart = "", Trakt = "", TraktSecret = "",
+                      Football = "", Spotify = "", Omdb = "", AniList = "", OpenSubtitles = "";
         public List<Site> Sites = new List<Site>();
+
+        /// <summary>By the name keys.local.js uses (KeyDefs.All).</summary>
+        public string Get(string id)
+        {
+            switch (id)
+            {
+                case "tmdb": return Tmdb;
+                case "youtube": return YouTube;
+                case "fanart": return Fanart;
+                case "trakt": return Trakt;
+                case "traktsecret": return TraktSecret;
+                case "football": return Football;
+                case "spotify": return Spotify;
+                case "omdb": return Omdb;
+                case "anilist": return AniList;
+                case "opensubtitles": return OpenSubtitles;
+                default: return "";
+            }
+        }
+
+        public void Set(string id, string value)
+        {
+            switch (id)
+            {
+                case "tmdb": Tmdb = value; break;
+                case "youtube": YouTube = value; break;
+                case "fanart": Fanart = value; break;
+                case "trakt": Trakt = value; break;
+                case "traktsecret": TraktSecret = value; break;
+                case "football": Football = value; break;
+                case "spotify": Spotify = value; break;
+                case "omdb": Omdb = value; break;
+                case "anilist": AniList = value; break;
+                case "opensubtitles": OpenSubtitles = value; break;
+            }
+        }
     }
 
     /// <summary>What the scripts saved in %APPDATA%\APL-Launcher, read to prefill the form. The app itself only
-    /// writes the TV chosen on its first page (setup-platform.txt) and the LG Home choice (setup-lg-home.txt).</summary>
+    /// writes the TV chosen on its first page (setup-platform.txt) and the LG Home choice (setup-lg-home.txt).
+    /// The folder keeps its old name on purpose: the saved keys, the TV addresses and the choices of every
+    /// earlier install are in it, and renaming it would lose them.</summary>
     internal static class Saved
     {
         private static readonly string Dir = Path.Combine(
@@ -51,7 +90,7 @@ namespace APL.Setup
             catch (Exception ex) { Log.Error("setup-platform.txt", ex); }
         }
 
-        /// <summary>setup-lg-home.txt: "lg" once an LG install was started with "Home opens APL Launcher" off. The
+        /// <summary>setup-lg-home.txt: "lg" once an LG install was started with "Home opens Aurora" off. The
         /// next install keeps LG's Home the same way: the Setup never switches the TV's Home without being asked.</summary>
         internal static bool LgHomeIsApl()
         {
@@ -90,11 +129,9 @@ namespace APL.Setup
             {
                 string f = Path.Combine(Dir, "keys.local.js");
                 if (!File.Exists(f)) return k;
-                // window.APL_KEYS = { tmdb: "…", youtube: "…", fanart: "…", webApps: [{ name: "…", url: "…" }] };
+                // window.APL_KEYS = { tmdb: "…", youtube: "…", …, webApps: [{ name: "…", url: "…" }] };
                 string js = File.ReadAllText(f, Encoding.UTF8);
-                k.Tmdb = Field(js, "tmdb");
-                k.YouTube = Field(js, "youtube");
-                k.Fanart = Field(js, "fanart");
+                foreach (var def in KeyDefs.All) k.Set(def.Id, Field(js, def.Id));
                 var list = Regex.Match(js, @"webApps\s*:\s*\[(.*?)\]", RegexOptions.Singleline);
                 if (list.Success)
                 {

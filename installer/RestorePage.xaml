@@ -3,7 +3,7 @@
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="40,34,40,28" MaxWidth="780">
             <TextBlock x:Name="PageTitle" Style="{StaticResource Text.Title}" Text="Restore"/>
-            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Subtitle}" Text="Gives the screen back its Samsung behaviour, in case of trouble or before you stop using APL Launcher."/>
+            <TextBlock x:Name="PageSubtitle" Style="{StaticResource Text.Subtitle}" Text="Gives the screen back its Samsung behaviour, in case of trouble or before you stop using Aurora."/>
 
             <!-- ================= FORM ================= -->
             <StackPanel x:Name="FormView" Margin="0,26,0,0">
@@ -61,7 +61,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel Margin="0,0,20,0" VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource Text.Label}" Text="Also uninstall APL Launcher"/>
+                            <TextBlock Style="{StaticResource Text.Label}" Text="Also uninstall Aurora"/>
                             <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,2,0,0" Text="Removes the launcher from the screen. Leave it off to keep it, ready to come back."/>
                         </StackPanel>
                         <CheckBox x:Name="UninstallToggle" Grid.Column="1" Style="{StaticResource Toggle}" IsChecked="False"/>

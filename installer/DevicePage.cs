@@ -38,13 +38,14 @@ namespace APL.Setup
         private StepList steps;
 
         // the form
-        private TextBox ipBox, passwordBox, passphraseBox, pairPortBox, pairCodeBox, tmdbBox, youTubeBox, fanartBox;
+        private TextBox ipBox, passwordBox, passphraseBox, pairPortBox, pairCodeBox;
+        private KeyFields keyFields;
         private CheckBox homeToggle, debloatToggle, homeServiceToggle, aplTvToggle, fourKToggle;
         private bool withAplTv;     // what the running install was asked for (its list of steps)
 
         private static string AplTvHelp()
         {
-            return T("The IPTV player in the same style, for your own M3U playlists, Xtream accounts and Jellyfin, Emby or Plex servers. It comes with no channels. Its Continue Watching shows on APL Launcher's Home Screen.");
+            return T("The IPTV player in the same style, for your own M3U playlists, Xtream accounts and Jellyfin, Emby or Plex servers. It comes with no channels. Its Continue Watching shows on Aurora's Home Screen.");
         }
         private Grid statusMark;
         private TextBlock statusText, statusHelp, pcText;
@@ -208,18 +209,15 @@ namespace APL.Setup
             // ---- options ----
             StackPanel opts;
             formView.Children.Add(Card("", "Purple", T("Options"), T("All optional. Leave a key empty to do without that feature."), out opts));
-            // The keys: in the package on LG; sent to the app over adb on Android TV (its .apk is signed with APL Launcher's key)
-            opts.Children.Add(Field(T("TMDB key"), T("The live Top Shelf, and artwork for films and series."), out tmdbBox, T("Not set")));
-            opts.Children.Add(Ui.Separator(new Thickness(0)));
-            opts.Children.Add(Field(T("YouTube key"), T("Shows YouTube trends in the Top Shelf."), out youTubeBox, T("Not set")));
-            opts.Children.Add(Ui.Separator(new Thickness(0)));
-            opts.Children.Add(Field(T("Fanart.tv key"), T("HD logos and textless backgrounds."), out fanartBox, T("Not set")));
+            // The keys: in the package on LG; sent to the app over adb on Android TV (its .apk is signed with the launcher's key)
+            keyFields = new KeyFields();
+            opts.Children.Add(keyFields.View);
             if (lg)
             {
                 if (rooted)
                 {
                     opts.Children.Add(Ui.Separator(new Thickness(0)));
-                    opts.Children.Add(ToggleRow(T("Home opens APL Launcher"), T("The TV also starts on it, and Guide opens the Control Center. Settings › General & Privacy switches back to LG's Home."), out homeToggle, Saved.LgHomeIsApl()));
+                    opts.Children.Add(ToggleRow(T("Home opens Aurora"), T("The TV also starts on it, and Guide opens the Control Center. Settings › General & Privacy switches back to LG's Home."), out homeToggle, Saved.LgHomeIsApl()));
                     opts.Children.Add(Ui.Separator(new Thickness(0)));
                     opts.Children.Add(ToggleRow(T("Debloat the TV"), T("Stops LG's ads, viewing tracking, telemetry and extra services (about 390 MB of memory freed on a G5). The TV's software updates stay blocked either way: they would remove the root."), out debloatToggle, true));
                 }
@@ -232,7 +230,7 @@ namespace APL.Setup
             else
             {
                 opts.Children.Add(Ui.Separator(new Thickness(0)));
-                opts.Children.Add(ToggleRow(T("Home opens APL Launcher"), T("Turns on APL Launcher's remote buttons service (Accessibility). Twice Home: the App Switcher; held: the Control Center."), out homeServiceToggle, true));
+                opts.Children.Add(ToggleRow(T("Home opens Aurora"), T("Turns on Aurora's remote buttons service (Accessibility). Twice Home: the App Switcher; held: the Control Center."), out homeServiceToggle, true));
                 opts.Children.Add(Ui.Separator(new Thickness(0)));
                 opts.Children.Add(ToggleRow(T("Also install APL TV"), AplTvHelp(), out aplTvToggle, true));
             }
@@ -299,7 +297,7 @@ namespace APL.Setup
             if (!lg) r = true;
             if (r == rooted && ipBox != null) return;
             string ip = ipBox != null ? ipBox.Text : "", pw = passwordBox != null ? passwordBox.Text : "", pass = passphraseBox != null ? passphraseBox.Text : "";
-            string tm = tmdbBox != null ? tmdbBox.Text : "", yt = youTubeBox != null ? youTubeBox.Text : "", fa = fanartBox != null ? fanartBox.Text : "";
+            var typedKeys = keyFields != null ? keyFields.Values() : null;
             bool tv = aplTvToggle == null || aplTvToggle.IsChecked == true;
             rooted = r;
             passwordBox = passphraseBox = null;
@@ -308,7 +306,7 @@ namespace APL.Setup
             ipBox.Text = ip;
             if (passwordBox != null) passwordBox.Text = pw;
             if (passphraseBox != null) passphraseBox.Text = pass;
-            if (tmdbBox != null) { tmdbBox.Text = tm; youTubeBox.Text = yt; fanartBox.Text = fa; }
+            if (keyFields != null) keyFields.FillValues(typedKeys);
             ShowView("form");
         }
 
@@ -316,7 +314,7 @@ namespace APL.Setup
         {
             ipBox.Text = SavedIp();
             var k = Saved.Keys();
-            tmdbBox.Text = k.Tmdb; youTubeBox.Text = k.YouTube; fanartBox.Text = k.Fanart;
+            keyFields.Fill(k);
             if (lg) sites = k.Sites;
         }
 
@@ -339,10 +337,10 @@ namespace APL.Setup
             Ui.Show(progressView, v == "progress");
             Ui.Show(finishView, v == "finish");
             string tv = lg ? T("LG TV") : "Android TV";
-            title.Text = v == "form" ? T("Install on {0}", lg ? "LG" : "Android TV") : v == "progress" ? T("Installing APL Launcher") : T("Done");
-            subtitle.Text = v == "form" ? (lg ? (rooted ? T("Rooted LG TV: APL Launcher with every root feature, in about a minute.") : T("LG TV without root: APL Launcher through LG's Developer Mode."))
-                                              : T("APL Launcher as the TV's launcher, in a minute."))
-                          : v == "progress" ? T("Keep the TV on and this PC awake.") : T("APL Launcher is on your {0}.", tv);
+            title.Text = v == "form" ? T("Install on {0}", lg ? "LG" : "Android TV") : v == "progress" ? T("Installing Aurora") : T("Done");
+            subtitle.Text = v == "form" ? (lg ? (rooted ? T("Rooted LG TV: Aurora with every root feature, in about a minute.") : T("LG TV without root: Aurora through LG's Developer Mode."))
+                                              : T("Aurora as the TV's launcher, in a minute."))
+                          : v == "progress" ? T("Keep the TV on and this PC awake.") : T("Aurora is on your {0}.", tv);
             scroll.ScrollToTop();
             UpdateActions();
         }
@@ -648,12 +646,12 @@ namespace APL.Setup
             if (!CanInstall) return;
             var args = new List<string> { "-Unattended", "-TvIp", Ip };
             var secrets = new List<string>();
-            string tm = tmdbBox.Text.Trim(), yt = youTubeBox.Text.Trim(), fa = fanartBox.Text.Trim();
-            secrets.AddRange(new[] { tm, yt, fa });
+            secrets.AddRange(keyFields.Secrets());
             if (lg)
             {
                 string sitesJson = "[" + string.Join(",", sites.Select(s => "{\"name\":" + Json.Quote(s.Name) + ",\"url\":" + Json.Quote(s.Url) + "}")) + "]";
-                args.AddRange(new[] { "-Tmdb", tm, "-YouTube", yt, "-Fanart", fa, "-Sites", Convert.ToBase64String(Encoding.UTF8.GetBytes(sitesJson)) });
+                args.AddRange(keyFields.Args());
+                args.AddRange(new[] { "-Sites", Convert.ToBase64String(Encoding.UTF8.GetBytes(sitesJson)) });
                 if (fourKToggle != null && fourKToggle.IsChecked == true) args.Add("-FourK");
                 if (rooted)
                 {
@@ -677,7 +675,7 @@ namespace APL.Setup
                     args.AddRange(new[] { "-PairPort", pairPortBox.Text.Trim(), "-PairCode", pairCodeBox.Text.Trim() });
                     secrets.Add(pairCodeBox.Text.Trim());
                 }
-                args.AddRange(new[] { "-Tmdb", tm, "-YouTube", yt, "-Fanart", fa });
+                args.AddRange(keyFields.Args());
                 if (homeServiceToggle.IsChecked != true) args.Add("-NoHomeService");
             }
             withAplTv = aplTvToggle.IsChecked == true;
@@ -713,14 +711,14 @@ namespace APL.Setup
             var d = new List<string>();
             if (lg)
             {
-                d.AddRange(new[] { T("APL Launcher with your keys"), rooted ? T("SSH, as root") : T("Developer Mode's key"), T("LG's own installer") });
+                d.AddRange(new[] { T("Aurora with your keys"), rooted ? T("SSH, as root") : T("Developer Mode's key"), T("LG's own installer") });
                 if (withAplTv) d.Add(T("The IPTV player, from its latest release"));
                 if (rooted) d.Add(T("Home, picture settings, debloat"));
-                d.Add(T("APL Launcher opens on the TV"));
+                d.Add(T("Aurora opens on the TV"));
             }
             else
             {
-                d.AddRange(new[] { T("adb on this PC"), T("APL Launcher for Android"), T("Allow this PC on the TV"), T("The package, then Home") });
+                d.AddRange(new[] { T("adb on this PC"), T("Aurora for Android"), T("Allow this PC on the TV"), T("The package, then Home") });
                 if (withAplTv) d.Add(T("The IPTV player, from its latest release"));
             }
             return d.ToArray();
@@ -798,13 +796,13 @@ namespace APL.Setup
                 doneText.Text = T("With the root features: picture settings, closing apps, Guide = Control Center.");
                 how = home ? new[]
                 {
-                    T("Press **Home**: APL Launcher opens (twice quickly: the App Switcher). The TV now starts on it."),
+                    T("Press **Home**: Aurora opens (twice quickly: the App Switcher). The TV now starts on it."),
                     T("**Guide** opens the Control Center over the app you are in; Back goes back to it."),
-                    T("LG's Home again: APL Launcher › **Settings › General & Privacy › Start on APL Launcher**.")
+                    T("LG's Home again: Aurora › **Settings › General & Privacy › Start on Aurora**.")
                 } : new[]
                 {
-                    T("Open APL Launcher from LG's app list."),
-                    T("Home opens it later if you want: APL Launcher › **Settings › General & Privacy › Start on APL Launcher**.")
+                    T("Open Aurora from LG's app list."),
+                    T("Home opens it later if you want: Aurora › **Settings › General & Privacy › Start on Aurora**.")
                 };
             }
             else if (lg)
@@ -812,9 +810,9 @@ namespace APL.Setup
                 doneText.Text = T("Through LG's Developer Mode: without the root features.");
                 how = new[]
                 {
-                    T("Open APL Launcher from LG's app list (Home keeps opening LG's Home without root)."),
-                    T("The first time, LG asks whether APL Launcher may control the TV: choose **Allow**."),
-                    T("Developer Mode lasts 1000 hours: APL Launcher renews it by itself every day.")
+                    T("Open Aurora from LG's app list (Home keeps opening LG's Home without root)."),
+                    T("The first time, LG asks whether Aurora may control the TV: choose **Allow**."),
+                    T("Developer Mode lasts 1000 hours: Aurora renews it by itself every day.")
                 };
             }
             else
@@ -822,9 +820,9 @@ namespace APL.Setup
                 doneText.Text = T("As a launcher app, with its remote buttons service.");
                 how = new[]
                 {
-                    T("Press **Home**: APL Launcher opens. Twice quickly: the App Switcher. Held: the Control Center."),
-                    T("If Home still opens the TV's own launcher, APL Launcher's **Settings › Android TV** has the steps."),
-                    T("Never use Force stop on APL Launcher: Android then turns its remote buttons service off.")
+                    T("Press **Home**: Aurora opens. Twice quickly: the App Switcher. Held: the Control Center."),
+                    T("If Home still opens the TV's own launcher, Aurora's **Settings › Android TV** has the steps."),
+                    T("Never use Force stop on Aurora: Android then turns its remote buttons service off.")
                 };
             }
             if (withAplTv) how = how.Concat(new[] { T("**APL TV** is installed too (unless the details above say otherwise): open it and add your playlist from your phone with its QR code.") }).ToArray();

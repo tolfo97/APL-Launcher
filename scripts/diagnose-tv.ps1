@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  diagnose-tv.ps1 — what the screen can do, so the launcher's
-#  interface can control it. Started from APL Launcher Setup › Tools.
+#  interface can control it. Started from Aurora Setup › Tools.
 #
 #  READ-ONLY (except the launcher's relay, which is simply started):
 #   1. Vetro and the launcher's relay (APLauncher.Bridge)
@@ -101,12 +101,12 @@ Add ((Tr "Key tool: " "Outil de touches : " "Ferramenta de chaves: ") + (Run "ls
 Add ((Tr "TV app: " "App TV : " "App da TV: ") + (Run "app_launcher -l 2>/dev/null | grep -iE 'tv-viewer|org.tizen.menu' ; true" 15))
 Add ((Tr "Stores: " "Boutiques : " "Lojas: ") + (Run "app_launcher -l 2>/dev/null | grep -iE 'store|samsungapps|volt' ; true" 15))
 Add ((Tr "Model: " "Modèle : " "Modelo: ") + (Run "cat /etc/info.ini 2>/dev/null | grep -iE 'model|version' | head -5; true" 10))
-# Tizen 6.0 or 6.5 (APL Launcher Setup installs a different APL Overlay on each): what Get-ScreenPlatform reads
+# Tizen 6.0 or 6.5 (Aurora Setup installs a different APL Overlay on each): what Get-ScreenPlatform reads
 $p = Get-ScreenPlatform $base
 if ($p) { Add ((Tr "Platform: " "Plateforme : " "Plataforma: ") + "Tizen $($p.Tizen), version '$($p.Version)', Tizen 6 '$($p.Tizen6)', .NET 6: $($p.DotNet6)") }
 
 $file = Join-Path $Root "diagnostic-tv.txt"
-[IO.File]::WriteAllLines($file, [string[]](@((Tr "APL Launcher - what the screen can do" "APL Launcher - ce que l'écran sait faire" "APL Launcher - o que a TV pode fazer"), (Get-Date).ToString('s')) + $out), (New-Object Text.UTF8Encoding($true)))
+[IO.File]::WriteAllLines($file, [string[]](@((Tr "Aurora - what the screen can do" "Aurora - ce que l'écran sait faire" "Aurora - o que a TV pode fazer"), (Get-Date).ToString('s')) + $out), (New-Object Text.UTF8Encoding($true)))
 Write-Host ""
 Write-Host (Tr "  Report saved: $file" "  Rapport enregistré : $file" "  Relatório salvo: $file") -ForegroundColor Green
 Write-Host (Tr "  Send me this file." "  Envoie-moi ce fichier." "  Envie-me este arquivo.") -ForegroundColor Green

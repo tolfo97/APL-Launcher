@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  install.ps1 — ALL IN ONE. Started by APL Launcher Setup; also runs on its own in PowerShell.
+#  install.ps1 — ALL IN ONE. Started by Aurora Setup; also runs on its own in PowerShell.
 #  1. finds Tizen Studio and sdb on the PC
 #  2. saves the TMDB (and YouTube) key if you have one
 #  3. finds your Samsung certificate
@@ -11,10 +11,11 @@
 # ============================================================
 param(
     [string]$TvIp,
-    [string]$Tmdb, [string]$YouTube, [string]$Fanart,
+    [string]$Tmdb, [string]$YouTube, [string]$Fanart, [string]$Trakt, [string]$TraktSecret,
+    [string]$Football, [string]$Spotify, [string]$Omdb, [string]$AniList, [string]$OpenSubtitles,
     [string]$Sites,       # websites as apps: JSON [{"name":"…","url":"https://…"}], or that JSON in base64
     [switch]$AplTv,       # also installs APL TV, the IPTV player (06-install-apltv.ps1)
-    [switch]$Unattended,  # started by APL Launcher Setup: no questions
+    [switch]$Unattended,  # started by Aurora Setup: no questions
     [switch]$CheckOnly    # only says what this PC has (APL-CHECK); changes nothing
 )
 $ErrorActionPreference = 'Stop'
@@ -45,7 +46,7 @@ function Fail([string]$msg) {
 if (-not $Quiet) { Clear-Host }
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on the screen" "        APL Launcher - installation sur l'écran" "        APL Launcher - instalação na TV") -ForegroundColor White
+Write-Host (Tr "        Aurora - install on the screen" "        Aurora - installation sur l'écran" "        Aurora - instalação na TV") -ForegroundColor White
 Write-Host (Tr "        (installer version 25)" "        (installateur version 25)" "        (versão do instalador 25)") -ForegroundColor DarkGray
 Write-Host "  ==============================================" -ForegroundColor White
 Write-Host (Tr "  The screen must be on, on the same Wi-Fi as this PC." "  L'écran doit être allumé, sur le même Wi-Fi que ce PC." "  A TV deve estar ligada, no mesmo Wi-Fi deste PC.")
@@ -96,7 +97,7 @@ if ($Unattended) {
             }
         } catch {}
     }
-    $content = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
+    $content = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    trakt: `"$(& $clean $Trakt)`",`r`n    traktsecret: `"$(& $clean $TraktSecret)`",`r`n    football: `"$(& $clean $Football)`",`r`n    spotify: `"$(& $clean $Spotify)`",`r`n    omdb: `"$(& $clean $Omdb)`",`r`n    anilist: `"$(& $clean $AniList)`",`r`n    opensubtitles: `"$(& $clean $OpenSubtitles)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $content, (New-Object Text.UTF8Encoding($false)))
     New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
     Copy-Item $keysFile $keysSaved -Force
@@ -395,7 +396,7 @@ function Get-CliProfilesXml {
 
 # Tizen Studio writes its profile and its build files in its own folders. Installed by an administrator, they
 # can refuse a standard account, and the build then fails with "Cannot create the default security profile
-# directory" (#74). Say it plainly before, with the way out: APL Launcher Setup run as administrator.
+# directory" (#74). Say it plainly before, with the way out: Aurora Setup run as administrator.
 function Test-Writable([string]$dir) {
     if (-not $dir -or -not (Test-Path $dir)) { return $true }
     $probe = Join-Path $dir (".apl-write-test-" + [guid]::NewGuid().ToString('N'))
@@ -413,9 +414,9 @@ if ($locked.Count) {
         Write-Host (Tr "        Windows refuses writing in $list, even as administrator. Trying anyway…" "        Windows refuse l'écriture dans $list, même en administrateur. On tente quand même…") -ForegroundColor Yellow
     } else {
         Fail (Tr ("Windows doesn't let this account write in Tizen Studio's folders ($list).`n" +
-                  "  Close APL Launcher Setup, right-click it and choose Run as administrator, then install again.") `
+                  "  Close Aurora Setup, right-click it and choose Run as administrator, then install again.") `
                  ("Windows ne laisse pas ce compte écrire dans les dossiers de Tizen Studio ($list).`n" +
-                  "  Ferme APL Launcher Setup, fais un clic droit dessus et choisis Exécuter en tant qu'administrateur, puis réinstalle."))
+                  "  Ferme Aurora Setup, fais un clic droit dessus et choisis Exécuter en tant qu'administrateur, puis réinstalle."))
     }
 }
 
@@ -488,10 +489,10 @@ try {
 } catch { Fail ((Tr "the build failed: " "la compilation a échoué : " "a compilação falhou: ") + $_.Exception.Message) }
 
 # An expired certificate signs without a word, then the screen refuses the package: say it here.
-$wgt = Join-Path $Root "dist\APL-Launcher.wgt"
+$wgt = Join-Path $Root "dist\Aurora.wgt"
 # Tizen 6: what 03-build-launcher.ps1 could make. No release with the pair yet: the launcher's own package. APL
 # Overlay not signed: the launcher's package without it.
-$overlayTpk = Join-Path $Root "dist\APL-Overlay.tpk"
+$overlayTpk = Join-Path $Root "dist\Aurora-Overlay.tpk"
 $pair = $false
 if ($tizen6) {
     $pair = Test-Path -LiteralPath $overlayTpk
@@ -563,7 +564,7 @@ if ($AplTv) {
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor Green
-Write-Host (Tr "    INSTALLED! APL Launcher is on the screen." "    C'EST INSTALLÉ ! APL Launcher est sur l'écran." "    INSTALADO! O APL Launcher está na TV.") -ForegroundColor Green
+Write-Host (Tr "    INSTALLED! Aurora is on the screen." "    C'EST INSTALLÉ ! Aurora est sur l'écran." "    INSTALADO! O Aurora está na TV.") -ForegroundColor Green
 Write-Host "  ==============================================" -ForegroundColor Green
 Write-Host ""
 if ($Quiet) { Send-Gui "APL-RESULT ok"; exit 0 }
@@ -576,16 +577,16 @@ Write-Host ""
 Write-Host (Tr "   B) On this PC, open  http://$TvIp`:$(Get-VetroPort)  (Vetro) > Remapper tab:" "   B) Sur ce PC, ouvre  http://$TvIp`:$(Get-VetroPort)  (Vetro) > onglet Remapper :" "   B) Neste PC, abra  http://$TvIp`:$(Get-VetroPort)  (Vetro) > aba Remapper:")
 Write-Host (Tr "        in the device list, pick your remote: 'Smart Control 2016' if it is" "        dans la liste des appareils, choisis ta télécommande : « Smart Control 2016 » si elle est" "        na lista de dispositivos, escolha seu controle: 'Smart Control 2016' se ele estiver")
 Write-Host (Tr "        paired over Bluetooth, 'wt61p807 rc device' if it only works over infrared;" "        appairée en Bluetooth, « wt61p807 rc device » si elle marche en infrarouge seulement ;" "        pareado por Bluetooth, 'wt61p807 rc device' se só funcionar por infravermelho;")
-Write-Host (Tr "        listen for a key > press HOME > open the app 'APL Launcher' > Save" "        écouter une touche > appuie sur HOME > ouvrir l'app « APL Launcher » > Enregistrer" "        escute uma tecla > pressione HOME > abra o app 'APL Launcher' > Salvar")
+Write-Host (Tr "        listen for a key > press HOME > open the app 'Aurora' > Save" "        écouter une touche > appuie sur HOME > ouvrir l'app « Aurora » > Enregistrer" "        escute uma tecla > pressione HOME > abra o app 'Aurora' > Salvar")
 Write-Host (Tr "        then turn on the 'Remote interception' switch (it must be blue)," "        puis active l'interrupteur « Remote interception » (il doit être bleu)," "        depois ative a chave 'Remote interception' (ela deve ficar azul),")
 Write-Host (Tr "        and run the installer once more: it hands Home and Pause over to APL Overlay." "        et relance l'installateur une fois : il confie Home et Pause à APL Overlay." "        e execute o instalador mais uma vez: ele passa Home e Pause para o APL Overlay.")
 Write-Host ""
 Write-Host (Tr "  After a full restart of the screen, Vetro takes up to 2 minutes to take" "  Après un redémarrage complet de l'écran, Vetro met jusqu'à 2 minutes à reprendre" "  Após uma reinicialização completa da TV, o Vetro leva até 2 minutos para assumir")
 Write-Host (Tr "  over again: meanwhile, Home still opens the Samsung menu. That is normal." "  la main : pendant ce temps, Home ouvre encore le menu Samsung. C'est normal." "  de novo: nesse meio-tempo, o Home ainda abre o menu Samsung. É normal.")
 Write-Host ""
-Write-Host (Tr "  If the screen asks 'Allow APL Launcher?', answer Allow." "  Si l'écran demande « Autoriser APL Launcher ? », réponds Autoriser." "  Se a TV perguntar 'Allow APL Launcher?', responda Allow.")
+Write-Host (Tr "  If the screen asks 'Allow Aurora?', answer Allow." "  Si l'écran demande « Autoriser Aurora ? », réponds Autoriser." "  Se a TV perguntar 'Allow Aurora?', responda Allow.")
 Write-Host ""
-Write-Host (Tr "  NEXT: Optimize in APL Launcher Setup removes unneeded apps and services." "  ENSUITE : Optimiser, dans APL Launcher Setup, enlève les apps et services inutiles." "  PRÓXIMO: Otimizar no APL Launcher Setup remove apps e serviços desnecessários.") -ForegroundColor Cyan
+Write-Host (Tr "  NEXT: Optimize in Aurora Setup removes unneeded apps and services." "  ENSUITE : Optimiser, dans Aurora Setup, enlève les apps et services inutiles." "  PRÓXIMO: Otimizar no Aurora Setup remove apps e serviços desnecessários.") -ForegroundColor Cyan
 Write-Host (Tr "  Control Center: press Home twice (or the ⏯ button)." "  Centre de contrôle : appuie 2 fois sur Home (ou sur la touche ⏯)." "  Central de Controle: pressione Home duas vezes (ou o botão ⏯).") -ForegroundColor Cyan
 Write-Host ""
 Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar")

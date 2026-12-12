@@ -6,16 +6,19 @@ import android.content.Intent
 import android.util.Log
 import org.json.JSONObject
 
-/* The API keys of the launcher's Top Shelf (TMDB, YouTube, Fanart.tv). On Samsung, APL Launcher Setup writes them into
+/* The API keys of the launcher (TMDB, YouTube, Fanart.tv, Trakt, football-data.org, Spotify, OMDb, AniList,
+   OpenSubtitles). On Samsung, Aurora Setup writes them into
    the package before signing it; the Android .apk is signed with APL Launcher's own key and can't be changed on the
    user's PC, so the published one has none. They are kept here instead, in the app's own storage:
    - typed on the TV, Settings › Appearance › Top Shelf › Online Services (android/web/android.js);
-   - or sent by APL Launcher Setup over adb (scripts/install-android.ps1), through KeysReceiver below.
+   - or sent by Aurora Setup over adb (scripts/install-android.ps1), through KeysReceiver below.
    The page reads them at start (android.js); a key in the package's keys.local.js (your own build) is used when none
    is kept here. */
 object Keys {
-    val NAMES = listOf("tmdb", "youtube", "fanart")
-    private val VALUE = Regex("^[A-Za-z0-9_-]{8,100}$")
+    val NAMES = listOf("tmdb", "youtube", "fanart", "trakt", "traktsecret", "football", "spotify",
+                       "omdb", "anilist", "opensubtitles")
+    /* The AniList token is a long JWT with dots; the others are short. Same alphabet the scripts keep. */
+    private val VALUE = Regex("^[A-Za-z0-9._-]{8,1024}$")
 
     fun json(ctx: Context): String {
         val p = Bridge.prefs(ctx)

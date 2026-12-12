@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  build.ps1 — builds dist\APL Launcher Setup.exe (Windows PowerShell 5.1).
+#  build.ps1 — builds dist\Aurora-Setup.exe (Windows PowerShell 5.1).
 #    powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1
 #  Needs only the C# compiler of Visual Studio Build Tools; the app itself
 #  runs on the .NET Framework 4.8 that comes with Windows 10 and 11.
@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 $Root = Split-Path $Here -Parent
 $Dist = Join-Path $Root "dist"
-$Exe = Join-Path $Dist "APL Launcher Setup.exe"
+$Exe = Join-Path $Dist "Aurora-Setup.exe"
 
 # ---------- compiler ----------
 $csc = $null
@@ -36,7 +36,7 @@ if ($config -notmatch '<widget\b[^>]*?\bversion="([^"]+)"') { throw "No version 
 $version = $Matches[1]
 if ($version -notmatch '^\d+(\.\d+){1,3}$') { throw "Unexpected version '$version' in launcher\config.xml" }
 
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("apl-setup-build-" + [guid]::NewGuid().ToString("N"))
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("aurora-setup-build-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 try {
@@ -63,9 +63,9 @@ try {
     } finally { $zip.Dispose() }
     Write-Host ("  payload: {0} files, {1:N0} KB" -f $count, ((Get-Item $payload).Length / 1KB))
 
-    # ---------- icon: 16/32/48/256 PNG entries from launcher\icon.png ----------
+    # ---------- icon: 16/32/48/256 PNG entries from installer\aurora-icon.png (the Arcos mark) ----------
     Add-Type -AssemblyName System.Drawing
-    $src = [Drawing.Image]::FromFile((Join-Path $Root "launcher\icon.png"))
+    $src = [Drawing.Image]::FromFile((Join-Path $Here "aurora-icon.png"))
     $pngs = @()
     try {
         foreach ($s in 16, 32, 48, 256) {
@@ -113,18 +113,18 @@ try {
     foreach ($r in $refs) { $rsp.Add("/reference:`"$(Join-Path $fw $r)`"") }
     foreach ($x in Get-ChildItem $Here -Filter *.xaml) { $rsp.Add("/resource:`"$($x.FullName)`",$($x.Name)") }
     $rsp.Add("/resource:`"$payload`",payload.zip")
-    $rsp.Add("/resource:`"$(Join-Path $Root 'launcher\icon.png')`",icon.png")
+    $rsp.Add("/resource:`"$(Join-Path $Here 'aurora-icon.png')`",icon.png")
     foreach ($c in Get-ChildItem $Here -Filter *.cs) { $rsp.Add("`"$($c.FullName)`"") }
     $rsp.Add("`"$info`"")
     $rspFile = Join-Path $tmp "build.rsp"
     [IO.File]::WriteAllLines($rspFile, $rsp, (New-Object Text.UTF8Encoding($false)))
 
     if (Test-Path -LiteralPath $Exe) {
-        try { Remove-Item -LiteralPath $Exe -Force } catch { throw "Close APL Launcher Setup first: $Exe is in use." }
+        try { Remove-Item -LiteralPath $Exe -Force } catch { throw "Close Aurora Setup first: $Exe is in use." }
     }
     & $csc /noconfig "@$rspFile"   # /noconfig is only accepted on the command line
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed (csc exit code $LASTEXITCODE)." }
-    Write-Host "  built: $Exe (APL Launcher $version)" -ForegroundColor Green
+    Write-Host "  built: $Exe (Aurora $version)" -ForegroundColor Green
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

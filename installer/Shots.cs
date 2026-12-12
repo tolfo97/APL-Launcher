@@ -29,7 +29,7 @@ namespace APL.Setup
             Directory.CreateDirectory(dir);
             prefix = French ? "fr-" : "en-";
             main = new MainWindow(true);
-            main.Runner.Root = @"C:\APL Launcher";
+            main.Runner.Root = @"C:\Aurora";
             // Render the content on its own: a window that is never shown has no size.
             var root = main.Root;
             main.Window.Content = null;
@@ -61,8 +61,9 @@ namespace APL.Setup
             install.SetCheck(Json.Parse(@"{""tizen"":""C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat"",""sdb"":""C:\\tizen-studio\\tools\\sdb.exe"",
                 ""certificate"":{""dir"":""C:\\Users\\Knikt\\SamsungCertificate\\APLauncher"",""expires"":""2027-05-14"",""valid"":true},
                 ""profile"":""APLauncher"",""csharp"":true,""net6"":false}"));
-            install.SetKeys("8d1f0c2e9b7a4c35e6f1a2b3c4d5e6f7", "", "",
-                new[] { new Site { Name = "Molotov", Url = "https://app.molotov.tv" }, new Site { Name = "Crunchyroll", Url = "https://www.crunchyroll.com" } });
+            var shotKeys = new SavedKeys { Tmdb = "8d1f0c2e9b7a4c35e6f1a2b3c4d5e6f7" };
+            shotKeys.Sites.AddRange(new[] { new Site { Name = "Molotov", Url = "https://app.molotov.tv" }, new Site { Name = "Crunchyroll", Url = "https://www.crunchyroll.com" } });
+            install.SetKeys(shotKeys);
             Shot("01-install", true);
 
             install.ShowScanResults(new List<VetroInfo> { ok, new VetroInfo { Ip = "192.168.1.57", Version = "1.4.0", Model = "QE55Q80T" } }, false);
@@ -76,7 +77,7 @@ namespace APL.Setup
             install.SetCheck(Json.Parse(@"{""tizen"":null,""sdb"":null,
                 ""certificate"":{""dir"":""C:\\Users\\Knikt\\SamsungCertificate\\APL"",""expires"":""2025-09-30"",""valid"":false},
                 ""profile"":null,""csharp"":false,""net6"":false}"));
-            install.SetKeys("", "", "", new Site[0]);
+            install.SetKeys(new SavedKeys());
             Shot("03-install-missing", true);
             install.SetScreen("192.168.1.42", new VetroInfo { Ip = "192.168.1.42", AgentReady = false });
             install.SetCheck(Json.Parse(@"{""tizen"":""C:\\tizen-studio\\tools\\ide\\bin\\tizen.bat"",""sdb"":""C:\\tizen-studio\\tools\\sdb.exe"",""certificate"":null,""profile"":null,""csharp"":true,""net6"":true}"));
@@ -135,9 +136,9 @@ namespace APL.Setup
             main.Navigate("restore");
             Shot("13-restore");
             FindIn<CheckBox>(main.Restore.View, "UninstallToggle").IsChecked = true;
-            _ = main.Ask(T("Restore the screen?"), T("The screen goes back to Samsung's menus. You can install APL Launcher again at any time."),
+            _ = main.Ask(T("Restore the screen?"), T("The screen goes back to Samsung's menus. You can install Aurora again at any time."),
                          T("Restore and uninstall"), danger: true, glyph: "\uE777", tileColor: "Indigo",
-                         bullets: new[] { T("Home goes back to Samsung"), T("Key interception is turned off"), T("The optimization is undone"), T("APL Launcher is uninstalled from the screen") });
+                         bullets: new[] { T("Home goes back to Samsung"), T("Key interception is turned off"), T("The optimization is undone"), T("Aurora is uninstalled from the screen") });
             Shot("14-restore-confirm");
             main.HideSheet();
             main.Runner.Fake(T("Restoring…"));
@@ -178,7 +179,7 @@ namespace APL.Setup
             main.Runner.Fake(T("Installing…"));
             lgPage.BeginProgress();
             lgPage.SetStep(1, 5);
-            lgPage.FakeLine("APL Launcher 1.0.24: 223 files, 5.9 MB");
+            lgPage.FakeLine("Aurora 1.0.24: 223 files, 5.9 MB");
             lgPage.SetStep(2, 5);
             lgPage.FakeLine("Rooted TV, Homebrew Channel found.");
             lgPage.SetStep(3, 5);
@@ -249,7 +250,7 @@ namespace APL.Setup
    {""appId"":""com.samsung.tv.remote-diagnostics"",""name"":""Remote diagnostics"",""area"":""diagnostics""},
    {""appId"":""com.samsung.tv.crash-reporter"",""name"":""Crash reporter"",""area"":""diagnostics""}],
  ""youtube"": [{""appId"":""9Ur5IzDKqV.TizenYouTube"",""name"":""YouTube""}],
- ""kept"": [""APL Launcher"",""Vetro"",""TizenBrew"",""TizenTube"",""Netflix"",""Prime Video"",""Disney+"",""Samsung TV Plus"",""App Store"",""Steam Link"",""Internet""],
+ ""kept"": [""Aurora"",""Vetro"",""TizenBrew"",""TizenTube"",""Netflix"",""Prime Video"",""Disney+"",""Samsung TV Plus"",""App Store"",""Steam Link"",""Internet""],
  ""dnsCount"": 12 }";
 
         // ---------- rendering ----------

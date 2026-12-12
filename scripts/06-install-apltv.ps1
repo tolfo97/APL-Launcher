@@ -1,5 +1,5 @@
-﻿# 06-install-apltv.ps1 — installs APL TV, the IPTV player in APL Launcher's style (your own M3U playlists and
-# Xtream accounts), on the screen. Asked for by APL Launcher Setup ("Also install APL TV"), or on its own:
+﻿# 06-install-apltv.ps1 — installs APL TV, the IPTV player in Aurora's style (your own M3U playlists and
+# Xtream accounts), on the screen. Asked for by Aurora Setup ("Also install APL TV"), or on its own:
 #
 #   .\scripts\06-install-apltv.ps1 -TvIp 192.168.1.50 -ProfileName APLPartner
 #   .\scripts\06-install-apltv.ps1 -TvIp 192.168.1.50 -ProfileName APLPartner -Wgt C:\path\apl-tv-v1.0.0.wgt
@@ -37,7 +37,7 @@ if ($Wgt) {
 } else {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
     $api = "https://api.github.com/repos/$Repo/releases/latest"
-    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60 }
+    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'Aurora-Setup' } -TimeoutSec 60 }
     catch {
         if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { throw (Tr "APL TV has no release on GitHub yet ($Repo)." "APL TV n'a pas encore de version sur GitHub ($Repo)." "O APL TV ainda não tem versão no GitHub ($Repo).") }
         throw (Tr "Could not reach GitHub ($api): $($_.Exception.Message)" "GitHub injoignable ($api) : $($_.Exception.Message)" "Não foi possível acessar o GitHub ($api): $($_.Exception.Message)")

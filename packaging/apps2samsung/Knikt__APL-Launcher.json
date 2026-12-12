@@ -7,12 +7,12 @@
   "branch": "main",
   "assets": [
     {
-      "match": "^apl-launcher-full-v.*[.]wgt$",
+      "match": "^aurora-full-v.*[.]wgt$",
       "variant": "Tizen 7 and newer (full package)",
       "output_name": "APLLauncher.wgt"
     },
     {
-      "match": "^apl-launcher-v.*[.]wgt$",
+      "match": "^aurora-v.*[.]wgt$",
       "variant": "Tizen 6 (launcher alone)",
       "output_name": "APLLauncher-Tizen6.wgt"
     }

@@ -5,25 +5,25 @@
 #   .\scripts\03-build-launcher.ps1 -ProfileName APLauncher
 #   .\scripts\03-build-launcher.ps1 -ProfileName APLauncher -SfProDir "C:\Users\<you>\Downloads\sf-pro-display_2"
 #
-# The package comes from dist\apl-launcher-full-v<version>.wgt when it is there (a build of your own), else
+# The package comes from dist\aurora-full-v<version>.wgt when it is there (a build of your own), else
 # from the GitHub release of the version in launcher\config.xml (the latest release if that one has none),
 # checked against its SHA256SUMS-wgt.txt.
 # Personal files (never published) go into res\wgt\: js\keys.local.js, js\avatars.local.js, your
 # avatars and Memoji, the SF Pro fonts and your sounds.
-# -WebOnly: the launcher's own package instead (apl-launcher-v<version>.wgt, its files at the root, a web
+# -WebOnly: the launcher's own package instead (aurora-v<version>.wgt, its files at the root, a web
 # bridge), for screens where the full package's .NET apps don't run (before Tizen 6, or a Tizen 6 whose
 # version can't be told: install.ps1 decides).
 # -Tizen6 6.0 | 6.5: the two packages made for that Tizen 6 version (tools/make-tizen6.py): the launcher with its
-# .NET bridge and start-up service but without APL Overlay (apl-launcher-tizen6X-v<version>.wgt, filled in like
-# the full package), and APL Overlay alone (apl-overlay-tizen6X-v<version>.tpk, apl.launcher.overlay), signed
+# .NET bridge and start-up service but without APL Overlay (aurora-tizen6X-v<version>.wgt, filled in like
+# the full package), and APL Overlay alone (aurora-overlay-tizen6X-v<version>.tpk, apl.launcher.overlay), signed
 # into -OverlayFile. With no release having them yet (before 1.1.0), the launcher alone, as -WebOnly. If APL
 # Overlay can't be signed, there is no -OverlayFile: the launcher is installed on its own.
 param(
     [string]$ProfileName = "APLauncher",
     [string]$TizenCli,
     [string]$LauncherDir = (Join-Path (Split-Path $PSScriptRoot -Parent) "launcher"),
-    [string]$OutFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\APL-Launcher.wgt"),
-    [string]$OverlayFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\APL-Overlay.tpk"),
+    [string]$OutFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\Aurora.wgt"),
+    [string]$OverlayFile = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\Aurora-Overlay.tpk"),
     [string]$SfProDir,   # optional: copies the SF Pro fonts before building
     [string]$Repo = "tolfo97/APL-Launcher",
     [switch]$WebOnly,
@@ -65,20 +65,22 @@ if ($dist -and -not (Test-Path -LiteralPath $dist)) { New-Item -ItemType Directo
 # An APL Overlay signed by an earlier run must not go with this launcher
 if (Test-Path -LiteralPath $OverlayFile) { Remove-Item -LiteralPath $OverlayFile -Force }
 
-# The files this install needs: <Prefix><version>.<Ext>, the launcher's package first
+# The files this install needs: <Prefix><version>.<Ext>, the launcher's package first. Alt is the
+# name releases before the Aurora rename used, still accepted so an older release installs as before.
 function Get-Wanted {
     if ($Tizen6) {
         $t = "tizen" + ($Tizen6 -replace '\.', '')
-        return @([pscustomobject]@{ Prefix = "apl-launcher-$t-v"; Ext = "wgt" }, [pscustomobject]@{ Prefix = "apl-overlay-$t-v"; Ext = "tpk" })
+        return @([pscustomobject]@{ Prefix = "aurora-$t-v"; Alt = "apl-launcher-$t-v"; Ext = "wgt" },
+                 [pscustomobject]@{ Prefix = "aurora-overlay-$t-v"; Alt = "apl-overlay-$t-v"; Ext = "tpk" })
     }
-    $kind = if ($WebOnly) { "apl-launcher-v" } else { "apl-launcher-full-v" }
-    return @([pscustomobject]@{ Prefix = $kind; Ext = "wgt" })
+    if ($WebOnly) { return @([pscustomobject]@{ Prefix = "aurora-v"; Alt = "apl-launcher-v"; Ext = "wgt" }) }
+    return @([pscustomobject]@{ Prefix = "aurora-full-v"; Alt = "apl-launcher-full-v"; Ext = "wgt" })
 }
 
 # The release's files and its SHA256SUMS-wgt.txt, or $null when that release (or one of the files) does not exist
 function Get-Release([string]$Tag, $Wanted) {
     $api = "https://api.github.com/repos/$Repo/releases/" + $(if ($Tag) { "tags/$Tag" } else { "latest" })
-    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60 }
+    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'Aurora-Setup' } -TimeoutSec 60 }
     catch {
         if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return $null }
         throw (Tr "Could not reach GitHub ($api): $($_.Exception.Message)" "GitHub injoignable ($api) : $($_.Exception.Message)" "Não foi possível acessar o GitHub ($api): $($_.Exception.Message)")
@@ -86,6 +88,7 @@ function Get-Release([string]$Tag, $Wanted) {
     $files = @()
     foreach ($w in $Wanted) {
         $asset = @($rel.assets) | Where-Object { $_.name -match ('^' + [regex]::Escape($w.Prefix) + '.+[.]' + $w.Ext + '$') } | Select-Object -First 1
+        if (-not $asset) { $asset = @($rel.assets) | Where-Object { $_.name -match ('^' + [regex]::Escape($w.Alt) + '.+[.]' + $w.Ext + '$') } | Select-Object -First 1 }
         if (-not $asset) { return $null }
         $files += [pscustomobject]@{ Name = $asset.name; Url = $asset.browser_download_url }
     }
@@ -97,7 +100,10 @@ function Get-Release([string]$Tag, $Wanted) {
 $sources = $null
 while (-not $sources) {
     $wanted = @(Get-Wanted)
-    $local = @($wanted | ForEach-Object { Join-Path $dist "$($_.Prefix)$version.$($_.Ext)" })
+    $local = @($wanted | ForEach-Object {
+        $new = Join-Path $dist "$($_.Prefix)$version.$($_.Ext)"
+        if (Test-Path -LiteralPath $new) { $new } else { Join-Path $dist "$($_.Alt)$version.$($_.Ext)" }
+    })
     if (-not @($local | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) {
         foreach ($f in $local) { Write-Host (Tr "Package: $f (local build)" "Paquet : $f (version locale)" "Pacote: $f (compilação local)") }
         $sources = $local
@@ -181,7 +187,7 @@ foreach ($pair in @(@("fonts", "*.otf"), @("fonts", "*.ttf"), @("sounds", "*.wav
         Get-ChildItem -LiteralPath $src -Filter $pair[1] -File | Copy-Item -Destination (Join-Path $web $pair[0]) -Force
     }
 }
-$unsigned = Join-Path $dist "apl-launcher-unsigned.wgt"
+$unsigned = Join-Path $dist "aurora-unsigned.wgt"
 if (Test-Path -LiteralPath $unsigned) { Remove-Item -LiteralPath $unsigned -Force }
 # Entries written by hand: the screen needs "/" in the paths, whatever this Windows' .NET would write
 $rootLength = (Get-Item -LiteralPath $work).FullName.TrimEnd('\').Length + 1
@@ -215,7 +221,7 @@ Remove-Item -LiteralPath $unsigned -Force -ErrorAction SilentlyContinue
 # ---------- Tizen 6: APL Overlay's own package, signed with the same certificate ----------
 if ($Tizen6) {
     Write-Title (Tr "Signing APL Overlay for Tizen $Tizen6 (profile '$ProfileName')" "Signature d'APL Overlay pour Tizen $Tizen6 (profil '$ProfileName')" "Assinando o APL Overlay para o Tizen $Tizen6 (perfil '$ProfileName')")
-    $tpk = Join-Path $dist "apl-overlay-signing.tpk"
+    $tpk = Join-Path $dist "aurora-overlay-signing.tpk"
     try {
         Copy-Item -LiteralPath $sources[1] -Destination $tpk -Force
         # Any signature in it goes (the release's has none): it is signed for this screen
@@ -225,7 +231,7 @@ if ($Tizen6) {
             $zip = [IO.Compression.ZipFile]::Open($tpk, 'Update')
             try { @($zip.Entries | Where-Object { $_.FullName -match '^(author-)?signature\d*\.xml$' }) | ForEach-Object { $_.Delete() } } finally { $zip.Dispose() }
         }
-        # Signed in place, as APL Launcher Setup signed APL Overlay's package before 1.0.10
+        # Signed in place, as Aurora Setup signed APL Overlay's package before 1.0.10
         $r = Invoke-Native $tizen @('package', '--type', 'tpk', '--sign', $ProfileName, '--', $tpk)
         Write-Host $r.Output
         if ($r.ExitCode -ne 0 -or $r.Output -match 'fail|not exist|Invalid') { throw (Tr "Tizen's message: $($r.Output)" "message de Tizen : $($r.Output)" "Mensagem do Tizen: $($r.Output)") }

@@ -35,7 +35,7 @@ catch {
     throw $msg
 }
 if (-not $have) {
-    $msg = Tr "APL Overlay is not on the screen: install APL Launcher first." "APL Overlay n'est pas sur l'écran : installe d'abord APL Launcher." "O APL Overlay não está na TV: instale o APL Launcher primeiro."
+    $msg = Tr "APL Overlay is not on the screen: install Aurora first." "APL Overlay n'est pas sur l'écran : installe d'abord Aurora." "O APL Overlay não está na TV: instale o Aurora primeiro."
     if ($RemapOnly) { Send-Gui ("APL-RESULT fail " + $msg); exit 1 }
     throw $msg
 }

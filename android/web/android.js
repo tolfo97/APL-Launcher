@@ -352,7 +352,7 @@
        KeysReceiver.kt), typed in Settings › Apps › Online Services or sent by APL Launcher
        Setup over adb. liveshelf.js and autoart.js read the same window.APL_KEYS object: filled in place here,
        before launcher.js starts. A key kept by the app wins over the one in the package (your own build). */
-    var KEY_NAMES = ["tmdb", "youtube", "fanart"];
+    var KEY_NAMES = ["tmdb", "youtube", "fanart", "trakt", "traktsecret", "football", "spotify", "omdb", "anilist", "opensubtitles"];
     var KEYS = global.APL_KEYS = global.APL_KEYS || {};
     var builtIn = {};
     KEY_NAMES.forEach(function (n) { builtIn[n] = KEYS[n] || ""; });
@@ -817,11 +817,20 @@
     }
 
     /* Online Services: each key is typed on the TV (Android's keyboard, or the Google TV app on a phone) */
-    var KEY_LABELS = { tmdb: "TMDB Key", youtube: "YouTube Key", fanart: "Fanart.tv Key" };
+    var KEY_LABELS = { tmdb: "TMDB Key", youtube: "YouTube Key", fanart: "Fanart.tv Key", trakt: "Trakt Client ID",
+                       traktsecret: "Trakt Client Secret", football: "football-data.org Token", spotify: "Spotify Client ID",
+                       omdb: "OMDb Key", anilist: "AniList Token", opensubtitles: "OpenSubtitles Api-Key" };
     var KEY_DESCS = {
         tmdb: "Films and series in What's Popular. Free on themoviedb.org › Settings › API (API Key). OK to type it.",
         youtube: "Optional: trending videos in YouTube's Top Shelf (YouTube Data API v3, console.cloud.google.com). OK to type it.",
-        fanart: "Optional: HD backgrounds for movies and shows (fanart.tv › your profile › API Key). OK to type it."
+        fanart: "Optional: HD backgrounds for movies and shows (fanart.tv › your profile › API Key). OK to type it.",
+        trakt: "Optional: Continue Watching and Watchlist, from your own app at trakt.tv/oauth/applications. OK to type it.",
+        traktsecret: "Optional: the secret of the same Trakt app. OK to type it.",
+        football: "Optional: Brasileirão Série A, free token at football-data.org. OK to type it.",
+        spotify: "Optional: Now Playing and playlists, from your own app at developer.spotify.com/dashboard. OK to type it.",
+        omdb: "Optional: IMDb and Rotten Tomatoes ratings, free key at omdbapi.com/apikey.aspx. OK to type it.",
+        anilist: "Optional: your Watching list, token from anilist.co/settings/developer. OK to type it.",
+        opensubtitles: "Optional: Portuguese subtitle availability, free Api-Key at opensubtitles.com/consumers. OK to type it."
     };
     function keyRows() {
         var rows = KEY_NAMES.map(function (n) {
@@ -841,7 +850,7 @@
         var box = document.createElement("div");
         box.className = "pprompt";
         box.innerHTML = '<div class="pprompt__box"><h2 class="pprompt__title"></h2>' +
-            '<input class="pprompt__input" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+            '<input class="pprompt__input" type="text" maxlength="1024" autocomplete="off" autocapitalize="off" spellcheck="false">' +
             '<p class="pprompt__hint"></p></div>';
         box.querySelector("h2").textContent = T(KEY_LABELS[name]);
         box.querySelector("p").textContent = T("Type the key, then OK. The Google TV app on your phone can type it too. Back to cancel.");
@@ -853,7 +862,7 @@
             var v = String(input.value || "").replace(/\s+/g, "");
             if (box.parentNode) box.parentNode.removeChild(box);
             if (!ok || !v) return;
-            if (!/^[A-Za-z0-9_-]{8,100}$/.test(v)) { toast(T("This doesn't look like a key.")); return; }
+            if (!/^[A-Za-z0-9._-]{8,1024}$/.test(v)) { toast(T("This doesn't look like a key.")); return; }
             function save() {
                 if (!B.setKey(name, v)) { toast(T("This doesn't look like a key.")); return; }
                 applyKeys();

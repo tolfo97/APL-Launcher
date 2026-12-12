@@ -80,7 +80,7 @@ have_avatars = not release and os.path.exists(avatars)
 if have_avatars:
     shutil.copy2(avatars, os.path.join(app_dir, "js", "avatars.local.js"))
 elif release:
-    # The Memoji for the profiles, as APL Launcher Setup gives Samsung screens (never your own avatars)
+    # The Memoji for the profiles, as Aurora Setup gives Samsung screens (never your own avatars)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import memoji
     names = memoji.fetch(os.path.join(app_dir, "images", "avatars", "memoji"))

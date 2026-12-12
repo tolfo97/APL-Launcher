@@ -1,17 +1,17 @@
 """Builds the two packages for Tizen 6 screens (6.0 and 6.5) from the full package of the same version.
 
-    python3 tools/make-tizen6.py <apl-launcher-full-v<version>.wgt> [output-dir]   (default: the .wgt's folder)
+    python3 tools/make-tizen6.py <aurora-full-v<version>.wgt> [output-dir]   (default: the .wgt's folder)
 
 On Tizen 6, opening the launcher (the web app) of the hybrid package starts the package's .NET UI app, APL
 Overlay, instead: same pid, and the launcher never shows (#10, #21). The .NET services start normally. So
 Tizen 6 gets two packages, for each of Tizen 6.0 (TizenFX API 8) and Tizen 6.5 (API 9):
 
-    apl-launcher-tizen6X-v<version>.wgt   the full package without APL Overlay: the launcher, the .NET bridge
+    aurora-tizen6X-v<version>.wgt   the full package without APL Overlay: the launcher, the .NET bridge
                                           and the start-up service, these two built for Tizen 6
-    apl-overlay-tizen6X-v<version>.tpk    APL Overlay alone, package and app apl.launcher.overlay (an id the
+    aurora-overlay-tizen6X-v<version>.tpk    APL Overlay alone, package and app apl.launcher.overlay (an id the
                                           launcher knows, launcher/js/overlay.js), from overlay/tizen-manifest.xml
 
-and SHA256SUMS-wgt.txt again, with every apl-launcher-*.wgt and apl-overlay-*.tpk of the output folder.
+and SHA256SUMS-wgt.txt again, with every aurora-*.wgt and aurora-overlay-*.tpk of the output folder.
 
 The .NET parts are compiled with csc against .NET Core 3.1 (what Tizen 6 runs: 3.1.3 on The Frame 2022 and on
 an AU7700) and the TizenFX reference assemblies of the screen's API level, with the TIZEN6 symbol (the code
@@ -19,8 +19,8 @@ for Tizen 6 in overlay/). Two builds, not one: View.CornerRadius is a float in A
 and an API 8 build stops on Tizen 6.5 (MissingMethodException set_CornerRadius). The reference packages come
 from nuget.org, pinned and checked (REFS).
 
-Both packages are left unsigned: every screen needs its own signature anyway, and APL Launcher Setup
-(scripts/03-build-launcher.ps1) or Apps2Samsung signs them for it. What APL Launcher Setup installs with them
+Both packages are left unsigned: every screen needs its own signature anyway, and Aurora Setup
+(scripts/03-build-launcher.ps1) or Apps2Samsung signs them for it. What Aurora Setup installs with them
 (the API keys, avatars, fonts) goes into res/wgt/ of the launcher package, as in the full package.
 
 csc: $CSC if set (a csc.exe, or a csc.dll run with dotnet), else the newest .NET SDK's (dotnet --list-sdks),
@@ -249,7 +249,7 @@ def check(path, files, apps):
 
 def main():
     if len(sys.argv) not in (2, 3):
-        die("usage: make-tizen6.py <apl-launcher-full-v<version>.wgt> [output-dir]")
+        die("usage: make-tizen6.py <aurora-full-v<version>.wgt> [output-dir]")
     full = os.path.abspath(sys.argv[1])
     out_dir = os.path.abspath(sys.argv[2] if len(sys.argv) == 3 else os.path.dirname(full))
     os.makedirs(out_dir, exist_ok=True)
@@ -268,8 +268,8 @@ def main():
             folder = os.path.join(work, tag)
             os.makedirs(folder)
             dlls = build_all(csc, refs, api, folder)
-            wgt = os.path.join(out_dir, "apl-launcher-%s-v%s.wgt" % (tag, version))
-            tpk = os.path.join(out_dir, "apl-overlay-%s-v%s.tpk" % (tag, version))
+            wgt = os.path.join(out_dir, "aurora-%s-v%s.wgt" % (tag, version))
+            tpk = os.path.join(out_dir, "aurora-overlay-%s-v%s.tpk" % (tag, version))
             launcher_package(full, api_version, dlls, wgt)
             overlay_package(full, api_version, version, dlls["APLOverlay.dll"], tpk)
             check(wgt, ["config.xml", "tizen-manifest.xml", "bin/APLBoot.dll", "bin/Bridge.dll", "bin/Bridge.runtimeconfig.json",
@@ -281,8 +281,8 @@ def main():
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
-    # Every package of the folder, as APL Launcher Setup checks them (03-build-launcher.ps1)
-    packages = sorted(glob.glob(os.path.join(out_dir, "apl-launcher-*.wgt")) + glob.glob(os.path.join(out_dir, "apl-overlay-*.tpk")))
+    # Every package of the folder, as Aurora Setup checks them (03-build-launcher.ps1)
+    packages = sorted(glob.glob(os.path.join(out_dir, "aurora-*.wgt")) + glob.glob(os.path.join(out_dir, "aurora-overlay-*.tpk")))
     with open(os.path.join(out_dir, "SHA256SUMS-wgt.txt"), "w", encoding="utf-8", newline="\n") as f:
         for p in packages:
             f.write("%s  %s\n" % (hashlib.sha256(open(p, "rb").read()).hexdigest(), os.path.basename(p)))
