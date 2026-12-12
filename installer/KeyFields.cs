@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -45,7 +46,7 @@ namespace APL.Setup
                 "https://www.football-data.org/client/register", "football-data.org", true),
             new KeyDef("spotify", "-Spotify", "Spotify Client ID",
                 "Now Playing, controls and your playlists (control needs Premium). In your app, add the redirect URI http://127.0.0.1:8888/callback. Sign-in happens on the TV, by QR code; it cannot be tested here.",
-                "https://developer.spotify.com/dashboard", "developer.spotify.com/dashboard", false),
+                "https://developer.spotify.com/dashboard", "developer.spotify.com/dashboard", true),
             new KeyDef("omdb", "-Omdb", "OMDb key",
                 "IMDb, Rotten Tomatoes and Metascore ratings (free key, 1,000 calls a day).",
                 "https://www.omdbapi.com/apikey.aspx", "omdbapi.com/apikey.aspx", true),
@@ -56,6 +57,58 @@ namespace APL.Setup
                 "Portuguese subtitle availability badge (free key; nothing is downloaded).",
                 "https://www.opensubtitles.com/consumers", "opensubtitles.com/consumers", true),
         };
+    }
+
+    /// <summary>A pasted key arrives dirty: label ("spotify: …"), quotes, spaces.
+    /// Clean keeps only the key itself (the scripts' old punctuation strip glued
+    /// the label onto it); FormatOk knows the certain shapes, Spotify's Client
+    /// ID included, so a wrong paste is flagged before installing.</summary>
+    internal static class KeyClean
+    {
+        private static readonly Dictionary<string, int> Hex = new Dictionary<string, int>
+        { { "tmdb", 32 }, { "fanart", 32 }, { "football", 32 }, { "spotify", 32 }, { "trakt", 64 }, { "traktsecret", 64 } };
+
+        internal static string Clean(string id, string value)
+        {
+            string t = value ?? "";
+            var lab = Regex.Match(t, @"\b" + id + @"\b[^A-Za-z0-9]{0,24}[:=]\s*", RegexOptions.IgnoreCase);
+            if (lab.Success) t = t.Substring(lab.Index + lab.Length);
+            else
+            {
+                var named = Regex.Match(t, @"(?:client[ _-]?id|client[ _-]?secret|api[ _-]?key|token|chave)\s*[:=]\s*", RegexOptions.IgnoreCase);
+                if (named.Success) t = t.Substring(named.Index + named.Length);
+            }
+            t = Regex.Replace(t, "[\"\'‘’“”]", "");
+            t = Regex.Replace(t, @"\s+", "");
+            int n;
+            if (Hex.TryGetValue(id, out n))
+            {
+                var hx = Regex.Match(t, "[a-f0-9]{" + n + "}", RegexOptions.IgnoreCase);
+                if (hx.Success) return hx.Value;
+            }
+            if (id == "youtube") { var yt = Regex.Match(t, "AIza[A-Za-z0-9_-]{35}"); if (yt.Success) return yt.Value; }
+            if (id == "anilist" || id == "tmdb") { var jwt = Regex.Match(t, "eyJ[A-Za-z0-9_.-]+"); if (jwt.Success) return jwt.Value; }
+            return Regex.Replace(t, "[^A-Za-z0-9._-]", "");
+        }
+
+        internal static bool FormatOk(string id, string value)
+        {
+            string k = Clean(id, value);
+            if (k.Length == 0) return false;
+            int n;
+            if (Hex.TryGetValue(id, out n) && !(id == "tmdb" && k.StartsWith("eyJ")))
+                return Regex.IsMatch(k, "^[a-f0-9]{" + n + "}$", RegexOptions.IgnoreCase);
+            if (id == "youtube") return Regex.IsMatch(k, "^AIza[A-Za-z0-9_-]{35}$");
+            if (id == "omdb") return Regex.IsMatch(k, "^[A-Za-z0-9]{8}$");
+            if (id == "anilist") return Regex.IsMatch(k, "^eyJ[A-Za-z0-9_.-]+$");
+            return Regex.IsMatch(k, "^[A-Za-z0-9._-]{8,}$");
+        }
+
+        internal static string Hint(string id, string value)
+        {
+            string k = Clean(id, value);
+            return k.Length == 0 ? "" : k.Length + " · " + k.Substring(0, 2) + "…" + k.Substring(k.Length - 2);
+        }
     }
 
     /// <summary>Tries a key against its service, the way the TV does before keeping it
@@ -182,7 +235,7 @@ namespace APL.Setup
         internal Dictionary<string, string> Values()
         {
             var v = new Dictionary<string, string>();
-            foreach (var def in KeyDefs.All) v[def.Id] = boxes[def.Id].Text.Trim();
+            foreach (var def in KeyDefs.All) v[def.Id] = KeyClean.Clean(def.Id, boxes[def.Id].Text);
             return v;
         }
 
@@ -199,7 +252,7 @@ namespace APL.Setup
         internal List<string> Args()
         {
             var args = new List<string>();
-            foreach (var def in KeyDefs.All) { args.Add(def.Param); args.Add(boxes[def.Id].Text.Trim()); }
+            foreach (var def in KeyDefs.All) { args.Add(def.Param); args.Add(KeyClean.Clean(def.Id, boxes[def.Id].Text)); }
             return args;
         }
 
@@ -207,7 +260,7 @@ namespace APL.Setup
         internal List<string> Secrets()
         {
             var list = new List<string>();
-            foreach (var def in KeyDefs.All) list.Add(boxes[def.Id].Text.Trim());
+            foreach (var def in KeyDefs.All) { list.Add(boxes[def.Id].Text.Trim()); list.Add(KeyClean.Clean(def.Id, boxes[def.Id].Text)); }
             return list;
         }
 
@@ -215,11 +268,17 @@ namespace APL.Setup
         {
             TextBlock result;
             if (!results.TryGetValue(id, out result)) return;
-            string key = boxes[id].Text.Trim();
+            string key = KeyClean.Clean(id, boxes[id].Text);
             if (key.Length == 0) { result.Text = T("Nothing to test yet."); return; }
+            if (!KeyClean.FormatOk(id, key))
+            {
+                result.Text = "✗ " + T("Wrong shape ({0}): paste only the key, without its label", KeyClean.Hint(id, key));
+                return;
+            }
+            if (id == "spotify") { result.Text = "✓ " + T("Shape OK ({0}); sign-in on the TV proves it", KeyClean.Hint(id, key)); return; }
             result.Text = T("Testing…");
             bool? ok = await KeyTest.Check(id, key);
-            if (boxes[id].Text.Trim() != key) { result.Text = ""; return; }   // changed while testing
+            if (KeyClean.Clean(id, boxes[id].Text) != key) { result.Text = ""; return; }   // changed while testing
             result.Text = ok == true ? "✓ " + T("Accepted")
                         : ok == false ? "✗ " + T("Refused: check the key")
                         : "? " + T("Could not check (network?)");

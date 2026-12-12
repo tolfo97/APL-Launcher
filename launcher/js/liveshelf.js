@@ -40,7 +40,7 @@
         function fill(text) {
             var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist|opensubtitles)\s*:\s*"([A-Za-z0-9_.-]+)"/g;
             while ((m = re.exec(String(text || "")))) {
-                if (!K[m[1]]) { K[m[1]] = m[2]; if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = m[2]; }
+                if (!K[m[1]]) { K[m[1]] = cleanKey(m[1], m[2]); if (typeof PKG_KEYS !== "undefined" && PKG_KEYS) PKG_KEYS[m[1]] = K[m[1]]; }
             }
         }
         try {
@@ -89,15 +89,66 @@
     /* Keys typed on the TV (Settings > Apps > API Keys, with the phone's keyboard from SmartThings): kept
        in the app, and first over the ones the installer wrote. */
     var KEY_STORE = "apl.keys", KEY_NAMES = PROVIDERS.map(function (p) { return p.id; });
+    /* A pasted key arrives dirty: label ("spotify: …", "Spotify Client ID: …"),
+       quotes, spaces and line breaks from the dashboard, the Setup (whose clean
+       used to strip punctuation and glue the label onto the key) or a backup.
+       cleanKey keeps only the key itself; keyFormatOk knows the shapes that
+       are certain, so a wrong paste is refused before a QR code is shown. */
+    var KEY_HEX = { tmdb: 32, fanart: 32, football: 32, spotify: 32, trakt: 64, traktsecret: 64 };
+    function cleanKey(id, value) {
+        var t = String(value == null ? "" : value);
+        var lab = new RegExp("\\b" + id + "\\b[^A-Za-z0-9]{0,24}[:=]\\s*", "i");
+        var m = t.match(lab);
+        if (m) t = t.slice(m.index + m[0].length);
+        else {
+            var named = t.match(/(?:client[ _-]?id|client[ _-]?secret|api[ _-]?key|token|chave)\s*[:=]\s*/i);
+            if (named) t = t.slice(named.index + named[0].length);
+        }
+        t = t.replace(/["'‘’“”]/g, "").replace(/\s+/g, "");
+        if (KEY_HEX[id]) {
+            var hx = t.match(new RegExp("[a-f0-9]{" + KEY_HEX[id] + "}", "i"));
+            if (hx) return hx[0];
+            return t.replace(/[^A-Za-z0-9._-]/g, "");
+        }
+        if (id === "youtube") { var yt = t.match(/AIza[A-Za-z0-9_-]{35}/); if (yt) return yt[0]; }
+        if (id === "anilist" || id === "tmdb") { var jwt = t.match(/eyJ[A-Za-z0-9_.-]+/); if (jwt) return jwt[0]; }
+        return t.replace(/[^A-Za-z0-9._-]/g, "");
+    }
+    function keyFormatOk(id, value) {
+        var k = cleanKey(id, value);
+        if (!k) return false;
+        if (KEY_HEX[id] && !(id === "tmdb" && /^eyJ/.test(k)))
+            return new RegExp("^[a-f0-9]{" + KEY_HEX[id] + "}$", "i").test(k);
+        if (id === "youtube") return /^AIza[A-Za-z0-9_-]{35}$/.test(k);
+        if (id === "omdb") return /^[A-Za-z0-9]{8}$/.test(k);
+        if (id === "anilist") return /^eyJ[A-Za-z0-9_.-]+$/.test(k);
+        return /^[A-Za-z0-9._-]{8,}$/.test(k);   /* opensubtitles: shape not certain */
+    }
+    function keyHint(id, value) {
+        var k = cleanKey(id, value);
+        if (!k) return "";
+        return k.length + " · " + k.slice(0, 2) + "…" + k.slice(-2);
+    }
+    APL.cleanKey = cleanKey; APL.keyFormatOk = keyFormatOk; APL.keyHint = keyHint;
     function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
     var PKG_KEYS = {};                      // the keys the installer wrote, before the typed ones take over
-    KEY_NAMES.forEach(function (n) { if (global.APL_KEYS[n]) PKG_KEYS[n] = global.APL_KEYS[n]; });
-    (function () { var sk = savedKeys(); KEY_NAMES.forEach(function (n) { if (typeof sk[n] === "string" && sk[n]) global.APL_KEYS[n] = sk[n]; }); })();
+    KEY_NAMES.forEach(function (n) { if (global.APL_KEYS[n]) { global.APL_KEYS[n] = cleanKey(n, global.APL_KEYS[n]); PKG_KEYS[n] = global.APL_KEYS[n]; } });
+    (function () {
+        var sk = savedKeys(), changed = false;
+        KEY_NAMES.forEach(function (n) {
+            if (typeof sk[n] === "string" && sk[n]) {
+                var c = cleanKey(n, sk[n]);
+                if (c !== sk[n]) { sk[n] = c; changed = true; }
+                if (c) global.APL_KEYS[n] = c;
+            }
+        });
+        if (changed) { try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); } catch (e) {} }
+    })();
     /* Whatever was pasted: the whole keys.local.js, JSON, or  tmdb: "…"  lines (a one-line field loses the line breaks) */
     function readKeys(text) {
         var t = String(text || ""), out = {}, m;
         var re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist|opensubtitles)\w*\W{0,3}?\s*[:=]\s*[^A-Za-z0-9_.\-\s]{0,3}\s*([A-Za-z0-9_.-]{8,})/gi;
-        while ((m = re.exec(t))) out[m[1].toLowerCase()] = m[2];
+        while ((m = re.exec(t))) out[m[1].toLowerCase()] = cleanKey(m[1].toLowerCase(), m[2]);
         if (!Object.keys(out).length) {                 /* bare keys, no name: guess each from its shape, one at a time or all together */
             var yt = t.match(/AIza[A-Za-z0-9_-]{35}/), hx = t.match(/\b[a-f0-9]{32}\b/gi) || [], sk = savedKeys();
             if (yt) out.youtube = yt[0];
@@ -1433,11 +1484,20 @@
         if (kBusy) return;
         var v = String(kField.value || ""), found = readKeys(v), cand = {};
         if (kCur) {
-            var key = found[kCur.id] || v.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
-            if (!/^[A-Za-z0-9_.-]{8,}$/.test(key)) { kNote.textContent = APL.t("That doesn't look like a key. Type or paste only the key."); kNav.focus(0); return; }
+            var key = cleanKey(kCur.id, found[kCur.id] || v);
+            if (!keyFormatOk(kCur.id, key)) {
+                kNote.textContent = APL.t("That doesn't look like a {name} key ({hint}). Paste only the key, without its label.", { name: kCur.name, hint: keyHint(kCur.id, key) || "0" });
+                kNav.focus(0); return;
+            }
             cand[kCur.id] = key;
         } else {
             cand = found;
+            var badFmt = Object.keys(cand).filter(function (n) { return !keyFormatOk(n, cand[n]); });
+            if (badFmt.length) {
+                kNote.textContent = APL.t("That doesn't look like a {name} key ({hint}). Paste only the key, without its label.",
+                    { name: badFmt.map(kName).join(", "), hint: badFmt.map(function (n) { return keyHint(n, cand[n]); }).join(", ") });
+                kNav.focus(0); return;
+            }
             if (!Object.keys(cand).length) { kNote.textContent = APL.t("No key found in this text. Paste the keys.local.js file or lines like tmdb: \"…\"."); kNav.focus(0); return; }
         }
         kBusy = true;

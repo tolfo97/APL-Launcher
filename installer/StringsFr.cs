@@ -571,6 +571,8 @@ namespace APL.Setup
             { "Refused: check the key", "Refusée : vérifie la clé" },
             { "Could not check (network?)", "Impossible de vérifier (réseau ?)" },
             { "Nothing to test yet.", "Rien à tester pour l'instant." },
+            { "Wrong shape ({0}): paste only the key, without its label", "Format incorrect ({0}) : collez seulement la clé, sans son libellé" },
+            { "Shape OK ({0}); sign-in on the TV proves it", "Format correct ({0}) ; la connexion sur la TV le confirmera" },
             { "Testing only asks each service whether the key is accepted; nothing is saved or sent anywhere else, and a key that cannot be checked (no network) never blocks installing.",
               "Le test demande seulement à chaque service si la clé est acceptée ; rien n'est enregistré ni envoyé ailleurs, et une clé impossible à vérifier (pas de réseau) n'empêche jamais l'installation." },
             { "Your YouTube channels, your Brasileirão team, the screen saver album and the settings backup (AURB1) stay on the TV, in Settings: the Setup has no way to send them, and reinstalling keeps them. The backup code is created and restored on the TV itself (Settings › System › Settings Backup).",
