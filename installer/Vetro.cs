@@ -256,5 +256,78 @@ namespace APL.Setup
             }
             return found.OrderBy(f => f.Ip.Length).ThenBy(f => f.Ip, StringComparer.Ordinal).ToList();
         }
+
+        // ---------- the Settings page's calls (1.99.62): what the PC can reach on the screen ----------
+        // The same endpoints the launcher uses through its bridge (bridge/service.js allows
+        // /status /screen /tv-settings /exec /components/action /control /apps /remap /quick):
+        // from the PC they are plain HTTP to Vetro, with the pairing key when there is one.
+        // Nothing here invents TV data: a call that fails throws, and the page says so.
+
+        /// <summary>GET a Vetro path ("/apps", "/remap", "/status"…), parsed JSON or null.</summary>
+        internal static async Task<object> GetAsync(string ip, string path, int timeoutMs = 15000)
+        {
+            return await CallAsync(ip, HttpMethod.Get, path, null, timeoutMs).ConfigureAwait(false);
+        }
+
+        /// <summary>POST a JSON body (already serialized) to a Vetro path, parsed JSON or null.</summary>
+        internal static async Task<object> PostAsync(string ip, string path, string jsonBody, int timeoutMs = 15000)
+        {
+            return await CallAsync(ip, HttpMethod.Post, path, jsonBody, timeoutMs).ConfigureAwait(false);
+        }
+
+        private static async Task<object> CallAsync(string ip, HttpMethod method, string path, string jsonBody, int timeoutMs)
+        {
+            if (!IsIPv4(ip)) throw new InvalidOperationException(Strings.T("Choose the TV first (Your TV page), so the Setup knows where to ask."));
+            using (var cts = new CancellationTokenSource(timeoutMs))
+            using (var req = new HttpRequestMessage(method, "http://" + ip.Trim() + ":" + Port + path))
+            {
+                string key = Key(ip);
+                if (key != null) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+                if (jsonBody != null) req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+                using (var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseContentRead, cts.Token).ConfigureAwait(false))
+                {
+                    string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                    if (resp.StatusCode == HttpStatusCode.Unauthorized)
+                        throw new InvalidOperationException(Strings.T("Vetro wants this PC paired first: open Install and pair with the code on the screen."));
+                    if (!resp.IsSuccessStatusCode)
+                        throw new InvalidOperationException(Strings.T("Vetro answered {0} for {1}.", (int)resp.StatusCode, path));
+                    object json;
+                    return body.Length > 0 && Json.TryParse(body, out json) ? json : null;
+                }
+            }
+        }
+
+        /// <summary>One shell command on the screen through Vetro /exec (root agent). The output,
+        /// cleaned of terminal colours (system.js cleanText). Throws when Vetro refuses.</summary>
+        internal static async Task<string> ExecAsync(string ip, string cmd, int timeoutMs = 30000)
+        {
+            string body = "{\"cmd\":" + Json.Quote(cmd) + "}";
+            object r = await PostAsync(ip, "/exec", body, timeoutMs).ConfigureAwait(false);
+            if (r == null || Json.Get(r, "sent") != null)
+                throw new InvalidOperationException(Strings.T("Vetro is not responding (open Vetro once on the screen)"));
+            string output = Json.Str(r, "output") ?? "";
+            if (Json.Get(r, "ok") is bool && !Json.Bool(r, "ok"))
+            {
+                string err = CleanText(Json.Str(r, "stderr") ?? Json.Str(r, "error") ?? "").Trim();
+                throw new InvalidOperationException(err.Length > 0 ? err : Strings.T("The screen refused that command."));
+            }
+            return CleanText(output);
+        }
+
+        internal static string CleanText(string s)
+        {
+            s = Regex.Replace(s ?? "", "\u001b\\[[0-9;]*[A-Za-z]", "");
+            s = Regex.Replace(s, "\\[[0-9;]*m", "");
+            return Regex.Replace(s, "[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]", "");
+        }
+
+        /// <summary>Smart Hub tile addresses can carry an app's token (Plex): hidden before
+        /// anything is shown or written down (liveshelf.js dClean, the same rule).</summary>
+        internal static string HideTokens(string url)
+        {
+            string u = Regex.Replace(url ?? "", @"([?&;](?:X-Plex-Token|token|access_token|auth|sig|signature|key)=)[^&\s]*",
+                                     "$1…", RegexOptions.IgnoreCase);
+            return u.Length > 150 ? u.Substring(0, 100) + " … " + u.Substring(u.Length - 45) : u;
+        }
     }
 }
