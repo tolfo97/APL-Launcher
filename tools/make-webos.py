@@ -107,10 +107,10 @@ splash.save(os.path.join(app_dir, "splash.png"))
 appinfo = {
     "id": APP_ID,
     "version": version,
-    "vendor": "Knikt (Gero Corp.)",
+    "vendor": "tolfo97, based on APL Launcher by Knikt",
     "type": "web",
     "main": "index.html",
-    "title": "APL Launcher",
+    "title": "Aurora",
     "icon": "icon-80.png",
     "largeIcon": "icon-130.png",
     "splashBackground": "splash.png",
@@ -127,13 +127,13 @@ json.dump(appinfo, open(os.path.join(app_dir, "appinfo.json"), "w", encoding="ut
 # ---- the helper service
 for f in ("index.js", "ssap.js", "aerial.js"):          # aerial.js: Apple's Aerial videos (#72, #77)
     shutil.copy2(os.path.join(ROOT, "webos", "service", f), os.path.join(svc_dir, f))
-json.dump({"name": SERVICE_ID, "version": version, "main": "index.js", "description": "APL Launcher helper"},
+json.dump({"name": SERVICE_ID, "version": version, "main": "index.js", "description": "Aurora helper"},
           open(os.path.join(svc_dir, "package.json"), "w", encoding="utf-8", newline="\n"), indent=2)
-json.dump({"id": SERVICE_ID, "description": "LG Connect Apps relay and sleep timer for APL Launcher",
-           "services": [{"name": SERVICE_ID, "description": "APL Launcher helper"}]},
+json.dump({"id": SERVICE_ID, "description": "LG Connect Apps relay and sleep timer for Aurora",
+           "services": [{"name": SERVICE_ID, "description": "Aurora helper"}]},
           open(os.path.join(svc_dir, "services.json"), "w", encoding="utf-8", newline="\n"), indent=2)
 
-print("APL Launcher", version, "for webOS:", "release" if release else "personal (%d files of yours)" % len(copied), "->", work)
+print("Aurora", version, "for webOS:", "release" if release else "personal (%d files of yours)" % len(copied), "->", work)
 
 if "--no-package" in sys.argv:
     sys.exit(0)

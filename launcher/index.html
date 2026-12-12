@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=1920, height=1080, user-scalable=no">
-    <title>APL Launcher</title>
+    <title>Aurora</title>
     <link id="apl-css" rel="stylesheet" href="css/launcher.css">
     <!-- The Home app's own screen (js/home-app.js) -->
     <link id="home-app-css" rel="stylesheet" href="css/home-app.css">
@@ -50,19 +50,18 @@
     <div id="homeApp" class="home-app" hidden></div>
 
     <div id="toast" class="toast" aria-live="polite"></div>
-    <!-- Start-up: the mark and a thin line while the settings, the profiles and
+    <!-- Start-up: the three arcs form while the settings, the profiles and
          the apps are read. Plain black before, which read as a fault - and a
          screen that has to put its settings back shows this while it does. -->
     <div id="boot" class="boot" aria-hidden="true">
         <div class="boot__mark boot__mark--aurora">
-            <div class="boot__logo" aria-hidden="true">
-                <span class="boot__halo"></span>
-                <img class="boot__icon" src="icon.png" alt="" width="256" height="256">
-                <span class="boot__shine"><i></i></span>
+            <div class="boot__arcs" aria-hidden="true">
+                <span class="boot__arc boot__arc--1"></span>
+                <span class="boot__arc boot__arc--2"></span>
+                <span class="boot__arc boot__arc--3"></span>
             </div>
-            <span class="boot__a boot__word">APL</span>
+            <span class="boot__a boot__word">Aurora</span>
             <span class="boot__sub">Launcher</span>
-            <span class="boot__bar"><i></i></span>
         </div>
     </div>
 

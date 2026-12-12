@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://apl.launcher/home" version="1.99.55" viewmodes="maximized">
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://apl.launcher/home" version="1.99.56" viewmodes="maximized">
     <!--
-      APL Launcher — Apple-TV-style home screen for Samsung Tizen TVs / Smart Monitors.
+      Aurora — Apple-TV-style home screen for Samsung Tizen TVs / Smart Monitors.
       package id = APLauncher   (Tizen requires EXACTLY 10 characters [0-9A-Za-z])
       appId      = APLauncher.Home
     -->
     <tizen:application id="APLauncher.Home" package="APLauncher" required_version="2.4"/>
     <tizen:profile name="tv"/>
 
-    <name>APL Launcher</name>
-    <author href="https://github.com/Knikt/APL-Launcher">Knikt (Gero Corp.)</author>
-    <description>Apple-TV-style app launcher for Samsung Tizen.</description>
+    <name>Aurora</name>
+    <author href="https://github.com/tolfo97/Aurora">tolfo97, based on APL Launcher by Knikt (Gero Corp.)</author>
+    <description>Aurora: an Apple-TV-style app launcher for Samsung Tizen, based on APL Launcher by Knikt.</description>
 
     <icon src="icon.png"/>
     <content src="index.html"/>
@@ -58,15 +58,15 @@
          the screen starts up, to open the launcher. -->
     <tizen:service id="APLauncher.Bridge" on-boot="true" auto-restart="false">
         <tizen:content src="bridge/service.js"/>
-        <tizen:name>APL Launcher Bridge</tizen:name>
-        <tizen:description>Private relay between APL Launcher and Vetro</tizen:description>
+        <tizen:name>Aurora Bridge</tizen:name>
+        <tizen:description>Private relay between Aurora and Vetro</tizen:description>
         <tizen:category name="http://tizen.org/category/service"/>
     </tizen:service>
 
     <access origin="*" subdomains="true"/>
     <!-- Frames from other sites (the trailers' YouTube player and its relay, #56): without it the screen leaves every
-         such frame empty - seen on a Samsung M8, YouTube's own embed as much as the relay. Takes effect when APL
-         Launcher Setup installs the package again, not through the automatic updates. -->
+         such frame empty - seen on a Samsung M8, YouTube's own embed as much as the relay. Takes effect when Aurora
+         Setup installs the package again, not through the automatic updates. -->
     <tizen:allow-navigation>*</tizen:allow-navigation>
     <!-- Allows the automatic updates' code (kept on the screen) and the image sources -->
     <tizen:content-security-policy>default-src * file: data: blob: 'unsafe-inline'; script-src * file: data: blob: 'unsafe-inline'; style-src * file: data: 'unsafe-inline'; img-src * file: data: blob:; media-src * file: blob:; connect-src *; font-src * file: data:</tizen:content-security-policy>

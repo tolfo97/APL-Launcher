@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.56 · 11/12/2026
+
+- **A TV vira Aurora de verdade.** O pacote que o Aurora Setup instala agora nasce Aurora: nome **Aurora** no Samsung (`config.xml`), LG (webOS) e Android, **Aurora Overlay**, **Aurora Bridge**, título Aurora e abertura com os **três arcos se formando** (sem barra; Reduzir Movimento mostra a imagem final). Ícone Arcos no pacote. Antes só o Setup e o export eram Aurora — instalar abria "APL Launcher". IDs (`APLauncher`, `APLauncher.Home`, `APLauncher.Bridge`, `apl.launcher.overlay`) e ajustes/chaves (`apl.prefs*`) não mudam: reinstalar por cima mantém tudo, sem refazer chaves. Crédito ao Knikt em Sobre/Apoiar/README; APL TV (app externo) fica. A versão continua na série 1.99.x e a atualização automática continua vindo do laboratório por enquanto — a Aurora 2.1.0 segue no canal de teste até ser aprovada na TV.
+
 ## 1.99.55 · 11/12/2026
 
 - **Trakt sem Client Secret.** Aplicativo novo do Trakt entra com PKCE e não emite secret ("Not issued"), então o login por código passa a pedir só o **Client ID** — na TV, no Aurora Setup e nos textos; o campo do secret continua existindo como opcional, para aplicativo antigo, e é enviado quando preenchido. As rotas OAuth do Trakt vão para o host oficial `auth.trakt.tv` (a API continua em `api.trakt.tv`). Não testado com conta real ainda.

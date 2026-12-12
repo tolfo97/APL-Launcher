@@ -62,7 +62,7 @@
     </queries>
 
     <application
-        android:label="APL Launcher"
+        android:label="Aurora"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:allowBackup="false"
