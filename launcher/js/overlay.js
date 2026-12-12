@@ -270,6 +270,9 @@
         openSamsungHome: openSamsungHome,
         setUpButtons: setUpButtonsNow,
         giveHomeBack: giveHomeBackNow,
+        /* The same, without its own alert: the configuration package
+           (backup.js) asks once for everything and reports once. */
+        giveHomeBackQuiet: giveHomeBack,
         isInstalled: function () { return installed; }
     };
 })(window);

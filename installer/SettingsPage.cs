@@ -15,7 +15,8 @@ namespace APL.Setup
     /// Settings (Ajustes): everything that left the TV's Settings in the lean TV (1.99.61),
     /// edited on the PC. Values are kept in SetupState (%APPDATA%\APL-Launcher\
     /// setup-settings.json, the Home Assistant token encrypted apart) in the exact shape
-    /// the TV saves, ready for the configuration package (1.99.63) to pack into AURB1.
+    /// the TV saves, ready for the configuration package (SettingsPackage.cs)
+    /// to pack into an AURB1 code the TV applies.
     /// What the PC can reach on the screen through Vetro (fine picture/sound, remote
     /// buttons, installed apps, diagnostics) also acts/read there right away, in
     /// SettingsTv.cs; what it cannot reach is said plainly, never invented.
@@ -56,7 +57,7 @@ namespace APL.Setup
 
         // What the controls showed when the page opened: saving writes only what was
         // actually edited, so an untouched section never overwrites the TV's value
-        // with a default when the package (1.99.63) is applied.
+        // with a default when the package is applied.
         private string initialRegion, initialArt, initialWall, initialChannels, initialProfiles;
         private bool initialYtMine;
 
@@ -80,6 +81,7 @@ namespace APL.Setup
             saverProfileId = currentProfile;
             weatherPlace = state.Pref("weatherPlace") as Dictionary<string, object>;
             sections.Children.Clear();
+            sections.Children.Add(PackageCard());
             sections.Children.Add(WeatherCard());
             sections.Children.Add(YouTubeCard());
             sections.Children.Add(SaverCard());
@@ -96,7 +98,7 @@ namespace APL.Setup
 
         private void RefreshStateText()
         {
-            stateText.Text = T("Saved on this PC in {0} ({1} edited values). Nothing is sent to the TV from here yet: the configuration package (1.99.63) carries these values to the screen, and what you do not edit keeps the TV's value. Fine picture/sound and the remote buttons can also be applied to the TV right away, below. API keys stay on the Install page.",
+            stateText.Text = T("Saved on this PC in {0} ({1} edited values). Build the configuration package below and apply its code on the TV; what you do not edit keeps the TV's value. Fine picture/sound and the remote buttons can also be applied to the TV right away, below. API keys stay on the Install page.",
                                SetupState.FilePath, state.CountEdits());
         }
 
@@ -661,7 +663,8 @@ namespace APL.Setup
 
         // ---------- save ----------
 
-        private void Save()
+        /// <returns>True when everything validated and was saved.</returns>
+        private bool Save()
         {
             var errors = new List<string>();
 
@@ -743,20 +746,23 @@ namespace APL.Setup
             {
                 saveResult.Text = "✗ " + string.Join("\n✗ ", errors);
                 Reveal(saveResult);
-                return;
+                return false;
             }
             try
             {
                 state.Save();
                 RefreshStateText();
-                saveResult.Text = "✓ " + T("Saved. The TV gets these values with the configuration package (1.99.63); until then, what is already on the TV keeps working.");
+                saveResult.Text = "✓ " + T("Saved. Build the configuration package above and apply its code on the TV; until then, what is already on the TV keeps working.");
             }
             catch (Exception ex)
             {
                 Log.Error("setup settings save", ex);
                 saveResult.Text = "✗ " + ex.Message;
+                Reveal(saveResult);
+                return false;
             }
             Reveal(saveResult);
+            return true;
         }
     }
 }

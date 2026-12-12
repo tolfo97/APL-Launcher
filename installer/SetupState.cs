@@ -11,25 +11,25 @@ namespace APL.Setup
 {
     /// <summary>
     /// The settings Aurora Setup edits since the lean TV (1.99.61), kept on this PC until
-    /// the configuration package (1.99.63) carries them to the screen.
+    /// the configuration package (Package.cs) carries them to the screen.
     ///
     /// File: %APPDATA%\APL-Launcher\setup-settings.json — plain JSON, no secret in it:
-    ///   { "format": "aurora-setup-settings", "version": 1, "updatedAt": "…", "app": "1.99.62",
+    ///   { "format": "aurora-setup-settings", "version": 1, "updatedAt": "…", "app": "1.99.63",
     ///     "data":     { … }   exactly the AURB1 backup map (launcher/js/backup.js): the keys
     ///                         "apl.prefs", "apl.profiles", "apl.prefs.&lt;id&gt;" with the same
-    ///                         preference names and values the TV saves, so 1.99.63 packs this
+    ///                         preference names and values the TV saves, so the package packs this
     ///                         map into an AURB1 code as it is. Only what was edited here is
     ///                         present; an absent preference means "keep the TV's".
     ///     "native":   { "tint": 15, … }   fine picture/sound values (sys.native ids). They are
     ///                         the screen's own settings, not preferences, so they never enter
-    ///                         AURB1 v1; 1.99.63 applies them on the TV after a restore.
+    ///                         the AURB1 backup; the package applies them on the TV, one by one.
     ///     "requests": { "artworkSearchAt": "…", "remoteRules": [ { "code": 560, "appId": "…" } ],
     ///                   "haUrl": "http://…" }   one-off actions/desired state that is not a
     ///                         preference. The Home Assistant address is here (not a secret);
     ///                         its token is not.
     ///     "secrets":  { "haToken": true }   presence only. The token itself lives in
     ///                         setup-secrets.dat, encrypted for this Windows user (DPAPI, like
-    ///                         the Vetro pairing keys), and is never logged. In 1.99.63 it may
+    ///                         the Vetro pairing keys), and is never logged. It may
     ///                         travel only in the warned variant of the package, like the API
     ///                         keys; the AniList token never travels at all.
     ///   }

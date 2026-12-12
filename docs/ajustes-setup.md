@@ -2,7 +2,7 @@
 
 Desde a TV enxuta (1.99.61), o que se digita ou escolhe uma vez só é editado na
 página **Ajustes** do Aurora Setup (1.99.62). Este documento define onde esses
-valores ficam no PC e como a 1.99.63 os empacota para a TV.
+valores ficam no PC e como o pacote de configuração (1.99.63) os leva para a TV.
 
 ## Arquivos no PC
 
@@ -24,7 +24,7 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
   "format": "aurora-setup-settings",
   "version": 1,
   "updatedAt": "2026-12-12T19:00:00Z",
-  "app": "1.99.62",
+  "app": "1.99.63",
   "data": {
     "apl.prefs": {
       "weather": true,
@@ -56,7 +56,7 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
 
 `data` é o mesmo mapa que `launcher/js/backup.js` coleta e restaura: as chaves
 `apl.prefs`, `apl.profiles` e `apl.prefs.<id>` (por perfil), com os mesmos nomes
-e valores de preferência que a TV salva. A 1.99.63 empacota esse mapa num código
+e valores de preferência que a TV salva. O pacote empacota esse mapa num código
 AURB1 como ele está — nenhuma tradução de formato.
 
 Regras:
@@ -69,7 +69,10 @@ Regras:
 - `weather`/`weatherPlace` entraram nos padrões da TV na 1.99.62 justamente
   para o AURB1 não descartá-los na restauração (antes não estavam em
   `DEFAULTS` e o `cleanPrefs` os ignorava).
-- Ao aplicar, a TV mostra o resumo e pede confirmação, como o backup já faz.
+- Ao aplicar, a TV mostra o resumo (quantas chaves/canais/perfis e o que muda)
+  e pede confirmação destrutiva, como o backup já faz. Aplicar é **mesclar**:
+  cada preferência do pacote entra por cima da sua, e o que o pacote não
+  menciona mantém o valor da TV — diferente do backup v1, que substitui tudo.
   Perfis removidos aqui somem lá com suas preferências (o restore já faz isso);
   layout e aplicativos ocultos de cada perfil **não** são tocados pelo Setup.
 
@@ -78,8 +81,9 @@ Regras:
 Valores dos ajustes da própria TV (`sys.native`: `tint`, `shadow`, `gamma`,
 `blur`, `judder`, `contrastUp`, `colorSpace`, `colorTone`, `clarity`,
 `balance`, `eq0`–`eq4`, `delay`, `earc`, `feedback`), nas faixas que a TV
-aceita. Não são preferências e **não entram no AURB1 v1**; a 1.99.63 os aplica
-na TV depois da restauração, um a um, avisando o que a TV recusar. No Setup,
+aceita. Não são preferências e **não entram no backup v1**; no pacote vão em
+`native` e a TV os aplica um a um (`native.set` escreve e relê), avisando o
+que ela recusar. No Setup,
 eles também podem ser lidos da TV e aplicados na hora pelo Vetro.
 
 ### `requests` — pedidos e estado desejado
@@ -87,10 +91,11 @@ eles também podem ser lidos da TV e aplicados na hora pelo Vetro.
 O que não é preferência:
 
 - `haUrl` — endereço do Home Assistant (não é segredo). O token fica no
-  `setup-secrets.dat` e, na 1.99.63, só viaja na **variante avisada** do
+  `setup-secrets.dat` e só viaja na **variante avisada** do
   pacote, como as chaves de API. O token do AniList nunca viaja.
-- `artworkSearchAt` — pedido de buscar arte de novo; a busca roda na TV ao
-  aplicar o pacote (limpa a arte encontrada e busca para todos os aplicativos).
+- `artworkSearchAt` — pedido de buscar arte de novo; ao aplicar, a TV limpa a
+  arte encontrada e a busca roda de novo para todos os aplicativos na
+  reinicialização que segue a aplicação (com os ajustes novos).
 - `remoteRules` — botões de atalho desejados (`code` físico do Vetro →
   `appId`). Também aplicáveis na hora pelo Setup. Home (63) e Play/Pause (244)
   não podem apontar para fora do Aurora; OK (28) nunca é atalho.
@@ -115,3 +120,54 @@ informa aos menus dela), a imagem de papel de parede de pen drive (vive no
 armazenamento da TV), layout/aplicativos ocultos por perfil, e em LG/Android
 TV toda a parte que conversa com a TV pelo Vetro (os valores continuam salvos
 para o pacote).
+
+## O pacote de configuração (AURB1 v2, Fase 1)
+
+Um pacote só, três portas — Setup do PC gera, Setup do celular gerará, a TV
+aplica — sem rede nova (a descoberta na rede local é a Fase 2, depois que a
+Fase 1 estiver provada na TV). O código tem o mesmo embrulho do backup
+(`AURB1.<payload>.<crc32>`, LZ77 próprio + base64url, partes de até 360
+caracteres para QR), com o corpo versionado:
+
+```json
+{ "v": 2, "kind": "package", "app": "1.99.63", "at": "2026-12-12T19:00:00Z",
+  "data":     { "apl.prefs": {…}, "apl.profiles": {…}, "apl.prefs.p1": {…},
+                "apl.keys": {…} },
+  "native":   { "tint": 15 },
+  "requests": { "haUrl": "…", "artworkSearchAt": "…",
+                "remoteRules": [ { "code": 560, "appId": "…" } ],
+                "giveHomeBack": true },
+  "secrets":  { "haToken": "…" } }
+```
+
+- `data` é o mapa acima, parcial. `apl.keys` (chaves de API) e
+  `secrets.haToken` (token do Home Assistant, tratado como chave) só entram na
+  **variante avisada** — o botão "Gerar com chaves de API e token do Home
+  Assistant", com o aviso "guarde como uma senha" no Setup e no resumo da TV.
+  O token do AniList nunca viaja; contas (Trakt, Spotify, AniList) nunca
+  viajam e sempre conectam na TV, por código/QR.
+- No Setup, o cartão **Pacote de configuração** (primeiro da página Ajustes)
+  gera o código (salvando antes), mostra as partes em QR uma a uma e copia o
+  código inteiro. Na TV, *Ajustes › Sistema › Backup dos Ajustes › Restaurar ou
+  aplicar um código* aceita o código colado ou as partes do QR uma a uma,
+  mostra o resumo e só aplica com confirmação.
+- Ao aplicar, a TV mescla `data` (preferência ausente mantém o valor dela;
+  perfil removido no Setup some com suas preferências; layout e aplicativos
+  ocultos de cada perfil não são tocados), grava endereço/token do Home
+  Assistant em `apl.ha.conn`, e executa onde alcança: `native` um a um com
+  releitura e recusa avisada, `remoteRules` pelas regras do Vetro,
+  `giveHomeBack` pelo overlay e `artworkSearchAt` limpando a arte para buscar
+  de novo na reinicialização. Depois mostra o resultado e reinicia o launcher.
+- **Whitelist dos dois lados.** Setup e TV só aceitam as listas conhecidas
+  (buckets e preferências editáveis, nomes de chave sem `anilist`, ids/faixas
+  de `native`, `requests` validados, token só no formato do Home Assistant);
+  o resto é contado como ignorado no resumo. Um código malicioso não escreve
+  fora dessas listas, e CRC errado não muda nada.
+- **Compatibilidade:** o backup antigo da TV (v1) continua restaurando como
+  sempre, substituindo os ajustes. Uma TV antiga (≤ 1.99.62) recusa o pacote
+  v2 dizendo que o formato é mais novo. E o caminho de volta existe: o Setup
+  importa um código gerado na TV (backup v1 ou pacote v2) para editar — só
+  entra o que a página Ajustes edita (cidade, canais, temas, álbum, perfis,
+  nativos, pedidos), chaves importadas são salvas como as da página Instalar
+  (preservando sites e o token do AniList do PC) e o token do Home Assistant
+  volta criptografado.

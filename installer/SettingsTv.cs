@@ -445,7 +445,7 @@ namespace APL.Setup
         private async void GiveHomeBack()
         {
             bool yes = await Main.Ask(T("Give Home Back to Samsung?"),
-                T("Home and the other buttons open Samsung's own screens again. Aurora stays installed, and Check the remote buttons brings it back. Start on Aurora and Return to the Launcher are preferences on the TV: they are turned off when the configuration package is applied (1.99.63), so until then the TV may still come back to Aurora when an app closes."),
+                T("Home and the other buttons open Samsung's own screens again. Aurora stays installed, and Check the remote buttons brings it back. Start on Aurora and Return to the Launcher are preferences on the TV: they are turned off when the configuration package is applied on the TV, so until then the TV may still come back to Aurora when an app closes."),
                 T("Give It Back"), danger: true, glyph: "\uE7F4", tileColor: "Orange");
             if (!yes) return;
             remoteResult.Text = T("Giving Home back to Samsung…");
@@ -601,7 +601,7 @@ namespace APL.Setup
         private Border ArtworkCard()
         {
             var card = Card("App Artwork",
-                            "Finding logos and artwork online. The search itself runs on the TV, where the apps are: asking here records the request, and the configuration package (1.99.63) makes the TV search again when it is applied.");
+                            "Finding logos and artwork online. The search itself runs on the TV, where the apps are: asking here records the request, and the configuration package makes the TV search again when it is applied on the TV.");
             var body = Body(card);
             autoArtToggle = new CheckBox { Style = Ui.Res<Style>("Toggle"), IsChecked = BoolOr(state.Pref("autoArt"), true) };
             initialAutoArt = autoArtToggle.IsChecked == true;

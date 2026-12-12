@@ -185,9 +185,9 @@ namespace APL.Setup
             foot.Children.Add(Ui.Text(T("Testing only asks each service whether the key is accepted; nothing is saved or sent anywhere else, and a key that cannot be checked (no network) never blocks installing."),
                                       "Secondary", new Thickness(2, 8, 0, 0)));
             // What left the TV's Settings (1.99.61) is edited on the Settings page of this
-            // Setup and carried by the configuration package (1.99.63); the Brasileirão team
-            // and the backup code itself still live on the TV.
-            foot.Children.Add(Ui.Text(T("Your YouTube channels, the screen saver album, the weather city and the rest of what left the TV's Settings are edited on the Settings page of this Setup. Your Brasileirão team stays on the TV, and the settings backup code (AURB1) is created and restored on the TV itself (Ajustes › Sistema › Backup dos ajustes). Reinstalling keeps everything on the TV."),
+            // Setup and carried by the configuration package code; the Brasileirão team
+            // still lives on the TV, and the backup code is made and restored there.
+            foot.Children.Add(Ui.Text(T("Your YouTube channels, the screen saver album, the weather city and the rest of what left the TV's Settings are edited on the Settings page of this Setup, and the configuration package code built there carries them to the TV. Your Brasileirão team stays on the TV, and the settings backup code (AURB1) is created and restored on the TV itself (Ajustes › Sistema › Backup dos Ajustes). Reinstalling keeps everything on the TV."),
                                       "Secondary", new Thickness(2, 8, 0, 0)));
             View.Children.Add(foot);
         }
