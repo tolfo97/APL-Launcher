@@ -850,7 +850,7 @@
     function gpVisible(tile) {
         var view = gp.wrap ? gp.wrap.clientHeight : 348, top = tile.offsetTop, h = tile.offsetHeight;
         if (top + gp.y < 8) gp.y = -top + 8;
-        else if (top + h + gp.y > view - 8) gp.y = view - 8 - top - h;
+        else if (top + h + gp.y > view - 30) gp.y = view - 30 - top - h;   // clear of the fade at the bottom
         if (gp.grid) gp.grid.style.transform = "translateY(" + gp.y + "px)";
     }
     function gpFocus(i, tile) {
