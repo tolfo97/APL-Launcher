@@ -104,7 +104,7 @@ namespace APL.Setup
             if (android)
             {
                 rootTitle.Text = T("No root needed");
-                rootText.Text = T("APL Launcher runs as a real launcher app on Android TV and Google TV.");
+                rootText.Text = T("Aurora runs as a real launcher app on Android TV and Google TV.");
             }
             else
             {
@@ -129,18 +129,18 @@ namespace APL.Setup
             {
                 case "tizen":
                     howText.Text = rooted ? T("The Setup builds the launcher with your keys and installs it through Vetro. It needs Tizen Studio and your Samsung certificate on this PC.")
-                                          : T("Without root, install APL Launcher with Apps2Samsung (the package apl-launcher-full of each release): the launcher works, without the parts above.");
+                                          : T("Without root, install Aurora with Apps2Samsung (the package aurora-full of each release): the launcher works, without the parts above.");
                     phoneText.Text = T("Apps2Samsung installs the package from your phone too. With root, Vetro's own page can install it as well.");
                     break;
                 case "webos":
                     howText.Text = rooted ? T("The Setup builds the package with your keys, sends it over SSH and turns the root features on. Root password: alpine, unless you changed it. Tested on an LG OLED G5 (webOS 26), Homebrew Channel 0.7.3.")
-                                          : T("Without root, the Setup installs through LG's Developer Mode (a free LG developer account, the Developer Mode app on the TV). APL Launcher renews its 1000 hours by itself.");
-                    phoneText.Text = rooted ? T("In the Homebrew Channel: Settings › Add repository, type {0}, then install APL Launcher. For the root features, from an SSH app on your phone (root, alpine): {1}", HbcRepo, RootOneLiner)
-                                            : T("Without root, LG only lets a PC install apps (Developer Mode). Once rooted, the Homebrew Channel installs APL Launcher on its own.");
+                                          : T("Without root, the Setup installs through LG's Developer Mode (a free LG developer account, the Developer Mode app on the TV). Aurora renews its 1000 hours by itself.");
+                    phoneText.Text = rooted ? T("In the Homebrew Channel: Settings › Add repository, type {0}, then install Aurora. For the root features, from an SSH app on your phone (root, alpine): {1}", HbcRepo, RootOneLiner)
+                                            : T("Without root, LG only lets a PC install apps (Developer Mode). Once rooted, the Homebrew Channel installs Aurora on its own.");
                     break;
                 default:
-                    howText.Text = T("The Setup installs the package with adb (USB or Network debugging, in the TV's Developer options) and turns on the remote buttons service: Home then opens APL Launcher.");
-                    phoneText.Text = T("With the Downloader app on the TV: type the code {0}, install, then open APL Launcher: it asks for what Home needs.", "9890834");
+                    howText.Text = T("The Setup installs the package with adb (USB or Network debugging, in the TV's Developer options) and turns on the remote buttons service: Home then opens Aurora.");
+                    phoneText.Text = T("With the Downloader app on the TV: type the code {0}, install, then open Aurora: it asks for what Home needs.", "9890834");
                     break;
             }
             bool apps2Samsung = choice == "tizen" && !rooted;
@@ -157,7 +157,7 @@ namespace APL.Setup
                 case "tizen":
                     return new[]
                     {
-                        T("Home opens APL Launcher, and the screen starts on it"),
+                        T("Home opens Aurora, and the screen starts on it"),
                         T("The Control Center over apps (APL Overlay)"),
                         T("Continue Watching from your apps (Hot Player, AquaPlay, Stremio…)"),
                         T("Optimize: Samsung's ads, tracking and unused apps removed"),
@@ -166,7 +166,7 @@ namespace APL.Setup
                 case "webos":
                     return new[]
                     {
-                        T("Home opens APL Launcher, and the TV starts on it"),
+                        T("Home opens Aurora, and the TV starts on it"),
                         T("The TV's picture settings inside the launcher"),
                         T("Closing the apps left open (Free Up Memory, App Switcher)"),
                         T("Guide opens the Control Center"),
@@ -176,7 +176,7 @@ namespace APL.Setup
                     return new[]
                     {
                         T("The Home Screen, Search, profiles, Control Center and screen saver"),
-                        T("Home opens APL Launcher (remote buttons service, turned on by the Setup)"),
+                        T("Home opens Aurora (remote buttons service, turned on by the Setup)"),
                         T("Closing apps up to Android 13 (later versions keep it to Android)")
                     };
             }

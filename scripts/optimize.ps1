@@ -1,5 +1,5 @@
 ﻿# ============================================================
-#  optimize.ps1 — slims the screen down as much as possible. Started by APL Launcher Setup (Optimize).
+#  optimize.ps1 — slims the screen down as much as possible. Started by Aurora Setup (Optimize).
 #
 #  Goes through Vetro (already installed on the screen, root access) and respects
 #  its safeguards: "protected" components and those the system
@@ -7,7 +7,7 @@
 #  touched, nor Bluetooth / HDMI-CEC.
 #
 #  KEPT: TizenTube, TizenBrew (+ its service), Steam Link, Moonlight, Hot IPTV, Samsung Internet, Vetro,
-#           APL Launcher, App Store, HDMI sources, Samsung TV Plus, AirPlay,
+#           Aurora, App Store, HDMI sources, Samsung TV Plus, AirPlay,
 #           Multi View, screen mirroring + everything the system needs.
 #  CUT: SmartThings and extra Samsung services (not the Samsung account).
 #  Unneeded DOWNLOADED APPS        -> uninstalled (can be reinstalled from the Store)
@@ -21,7 +21,7 @@
 param(
     [string]$TvIp,
     [switch]$Plan,           # only says what would change (APL-PLAN), changes nothing
-    [switch]$Unattended,     # started by APL Launcher Setup: no questions
+    [switch]$Unattended,     # started by Aurora Setup: no questions
     [string]$Uninstall,      # with -Unattended: the downloaded apps to uninstall (appId;appId;…)
     [switch]$RemoveYouTube   # with -Unattended: also delete Samsung's YouTube
 )
@@ -40,7 +40,7 @@ function Ask-YesNo([string]$q) { return ((Read-Host ("  $q " + (Tr "(y/N)" "(o/N
 if (-not $Quiet) { Clear-Host }
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - screen optimization" "        APL Launcher - optimisation de l'écran" "        APL Launcher - otimização da TV") -ForegroundColor White
+Write-Host (Tr "        Aurora - screen optimization" "        Aurora - optimisation de l'écran" "        Aurora - otimização da TV") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 $savedIp = Get-SavedTvIp
 if (-not $TvIp -and -not $Quiet) { $TvIp = Read-Host ((Tr "  Screen IP address" "  Adresse IP de l'écran" "  Endereço IP da TV") + $(if ($savedIp) { " [$savedIp]" } else { "" })) }
@@ -229,8 +229,8 @@ if ($r -and -not $r.error) { Write-Host (Tr "    ok  ad filter on ($($domains.Co
 $r = Post '/leftovers' @{ action = 'clear' }
 if ($r -and -not $r.error) { Write-Host (Tr "    ok  installation leftovers cleaned up" "    ok  restes d'installation nettoyés" "    ok  restos de instalação limpos") -ForegroundColor Green }
 if ((Get-VconfValue $base 'db/appfw/home_appid') -like 'APLauncher*') {
-    # Start on APL Launcher: Autorun Smart Hub opens the screen's home app, the launcher, so it stays on
-    Write-Host (Tr "    ok  the screen starts on APL Launcher (Smart Hub at power-on left on: it opens the launcher)" "    ok  l'écran démarre sur APL Launcher (Smart Hub à l'allumage laissé activé : il ouvre le launcher)" "    ok  a TV inicia no APL Launcher (Smart Hub ao ligar mantido ativado: ele abre o launcher)") -ForegroundColor Green
+    # Start on Aurora: Autorun Smart Hub opens the screen's home app, the launcher, so it stays on
+    Write-Host (Tr "    ok  the screen starts on Aurora (Smart Hub at power-on left on: it opens the launcher)" "    ok  l'écran démarre sur Aurora (Smart Hub à l'allumage laissé activé : il ouvre le launcher)" "    ok  a TV inicia no Aurora (Smart Hub ao ligar mantido ativado: ele abre o launcher)") -ForegroundColor Green
 } else {
     try {
         Invoke-VetroExec $base "vconftool set -f -t int db/menu/smart_hub/ontvsetting/auto_start 0" | Out-Null
@@ -248,7 +248,7 @@ if ($failed.Count) {
 }
 Write-Host ""
 Write-Host (Tr "  Backup: $backupFile" "  Sauvegarde : $backupFile" "  Backup: $backupFile")
-Write-Host (Tr "  To put everything back: Restore, in APL Launcher Setup." "  Pour tout remettre : Restaurer, dans APL Launcher Setup." "  Para restaurar tudo: Restaurar, no APL Launcher Setup.")
+Write-Host (Tr "  To put everything back: Restore, in Aurora Setup." "  Pour tout remettre : Restaurer, dans Aurora Setup." "  Para restaurar tudo: Restaurar, no Aurora Setup.")
 Write-Host (Tr "  Restart the screen (unplug it for 30 s) for a fresh start." "  Redémarre l'écran (débranche 30 s) pour repartir à neuf." "  Reinicie a TV (desligue da tomada por 30 s) para começar do zero.") -ForegroundColor Cyan
 if ($Quiet) { Send-Progress 100 (Tr "Done" "Terminé" "Concluído"); Send-Gui "APL-RESULT ok"; exit 0 }
 Read-Host (Tr "  Press Enter to close" "  Appuie sur Entrée pour fermer" "  Pressione Enter para fechar")

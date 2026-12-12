@@ -22,7 +22,8 @@ namespace APL.Setup
         private readonly ScrollViewer scroll;
         private readonly TextBlock title, subtitle;
         private readonly StackPanel formView, progressView, finishView;
-        private readonly TextBox ipBox, tmdbBox, youTubeBox, fanartBox, logBox;
+        private readonly TextBox ipBox, logBox;
+        private readonly KeyFields keyFields;
         private readonly Button findButton, checkAgain, addSite, installButton, retryButton, backButton, openVetro, remapButton, continueButton, newInstall;
         private readonly CheckBox optimizeAfter, aplTvToggle;
         private readonly Grid vetroMark, footerMark, failMark, doneMark;
@@ -53,9 +54,8 @@ namespace APL.Setup
             progressView = F<StackPanel>("ProgressView");
             finishView = F<StackPanel>("FinishView");
             ipBox = F<TextBox>("IpBox");
-            tmdbBox = F<TextBox>("TmdbBox");
-            youTubeBox = F<TextBox>("YouTubeBox");
-            fanartBox = F<TextBox>("FanartBox");
+            keyFields = new KeyFields();
+            F<StackPanel>("KeyFieldsHost").Children.Add(keyFields.View);
             logBox = F<TextBox>("LogBox");
             findButton = F<Button>("FindButton");
             checkAgain = F<Button>("CheckAgain");
@@ -107,7 +107,7 @@ namespace APL.Setup
             {
                 T("Open Vetro, then **Remapper**."),
                 T("In the device list, pick your remote: **Smart Control 2016** over Bluetooth, or **wt61p807 rc device** for infrared only."),
-                T("Map **Home** to **APL Launcher**."),
+                T("Map **Home** to **Aurora**."),
                 T("Turn on **Remote interception**.")
             };
             for (int i = 0; i < howTo.Length; i++) vsteps.Children.Add(Numbered(i + 1, howTo[i]));
@@ -142,7 +142,7 @@ namespace APL.Setup
         internal void Prefill()
         {
             var keys = Saved.Keys();
-            SetKeys(keys.Tmdb, keys.YouTube, keys.Fanart, keys.Sites);
+            SetKeys(keys);
             ipBox.Text = Saved.TvIp();
             recheck.Start();
         }
@@ -168,10 +168,10 @@ namespace APL.Setup
             Ui.Show(footer, v == "form");
             Ui.Show(progressView, v == "progress");
             Ui.Show(finishView, v == "finish");
-            title.Text = v == "form" ? T("Install") : v == "progress" ? T("Installing APL Launcher") : T("Almost done");
-            subtitle.Text = v == "form" ? T("Puts APL Launcher on your Samsung screen in a few minutes.")
+            title.Text = v == "form" ? T("Install") : v == "progress" ? T("Installing Aurora") : T("Almost done");
+            subtitle.Text = v == "form" ? T("Puts Aurora on your Samsung screen in a few minutes.")
                           : v == "progress" ? T("Keep the screen on and this PC awake. It takes a few minutes.")
-                          : T("APL Launcher is on your screen. Two settings to finish, only once.");
+                          : T("Aurora is on your screen. Two settings to finish, only once.");
             scroll.ScrollToTop();
             UpdateActions();
         }
@@ -563,13 +563,11 @@ namespace APL.Setup
             return nameBox;
         }
 
-        internal void SetKeys(string tmdb, string youtube, string fanart, IEnumerable<Site> sites)
+        internal void SetKeys(SavedKeys keys)
         {
-            tmdbBox.Text = tmdb;
-            youTubeBox.Text = youtube;
-            fanartBox.Text = fanart;
+            keyFields.Fill(keys);
             sitesList.Children.Clear();
-            foreach (var s in sites) AddSite(s.Name, s.Url);
+            foreach (var s in keys.Sites) AddSite(s.Name, s.Url);
             if (sitesList.Children.Count == 0) AddSite("", "");
         }
 
@@ -636,18 +634,19 @@ namespace APL.Setup
         {
             if (!CanInstall) return;
             optimizeChosen = optimizeAfter.IsChecked == true;
-            string tmdb = tmdbBox.Text.Trim(), yt = youTubeBox.Text.Trim(), fanart = fanartBox.Text.Trim();
             string sitesJson = "[" + string.Join(",", Sites().Select(s => "{\"name\":" + Json.Quote(s.Name) + ",\"url\":" + Json.Quote(s.Url) + "}")) + "]";
             // Base64: JSON quotes do not survive powershell.exe's command line reliably.
             string sitesArg = Convert.ToBase64String(Encoding.UTF8.GetBytes(sitesJson));
-            var args = new List<string> { "-Unattended", "-TvIp", Main.Ip, "-Tmdb", tmdb, "-YouTube", yt, "-Fanart", fanart, "-Sites", sitesArg };
+            var args = new List<string> { "-Unattended", "-TvIp", Main.Ip };
+            args.AddRange(keyFields.Args());
+            args.AddRange(new[] { "-Sites", sitesArg });
             if (aplTvToggle.IsChecked == true) args.Add("-AplTv");
 
             BeginProgress();
             ScriptResult r;
             try
             {
-                r = await Main.Runner.Run("install.ps1", args.ToArray(), T("Installing…"), OnLine, new[] { tmdb, yt, fanart }, true);
+                r = await Main.Runner.Run("install.ps1", args.ToArray(), T("Installing…"), OnLine, keyFields.Secrets(), true);
             }
             catch (Exception ex)
             {

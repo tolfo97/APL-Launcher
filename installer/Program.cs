@@ -8,9 +8,9 @@ using System.Windows.Threading;
 
 // Without this attribute the runtime falls back to .NET 4.0 behaviour (no per-monitor DPI in WPF).
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyTitle("APL Launcher Setup")]
-[assembly: AssemblyProduct("APL Launcher")]
-[assembly: AssemblyDescription("Installs APL Launcher on a Samsung Tizen screen through Vetro")]
+[assembly: AssemblyTitle("Aurora Setup")]
+[assembly: AssemblyProduct("Aurora")]
+[assembly: AssemblyDescription("Installs Aurora (based on APL Launcher by Knikt) on Samsung, LG and Android TV screens")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Knikt (Gero Corp.) — MIT License")]
 [assembly: AssemblyVersion(APL.Setup.BuildInfo.Version)]
 [assembly: AssemblyFileVersion(APL.Setup.BuildInfo.Version)]
@@ -55,8 +55,8 @@ namespace APL.Setup
                 Log.Error("startup", ex);
                 if (ShotFolder != null) return 1;
                 // Last resort only: the themed window could not even be built.
-                MessageBox.Show(Strings.T("APL Launcher Setup could not start.") + "\n\n" + ex.Message +
-                                "\n\n" + Log.FilePath, "APL Launcher Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(Strings.T("Aurora Setup could not start.") + "\n\n" + ex.Message +
+                                "\n\n" + Log.FilePath, "Aurora Setup", MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
         }

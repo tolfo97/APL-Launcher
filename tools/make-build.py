@@ -22,7 +22,7 @@ SCRIPTS = [
     "js/updater.js", "js/ha.js", "js/home-app.js", "js/homeassistant.js", "js/launcher.js", "js/trailer.js", "js/glass.js", "js/preview.js",
 ]
 STYLES = ["css/launcher.css", "css/home-app.css", "css/glass.css"]
-LOADER = 1          # raise it when boot.js changes: the screens will ask for APL Launcher Setup
+LOADER = 1          # raise it when boot.js changes: the screens will ask for Aurora Setup
 REINSTALL = "1.0.0"  # minimum installed version: raise it when config.xml changes (permissions…)
 
 notes = ""

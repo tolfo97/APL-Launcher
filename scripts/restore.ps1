@@ -1,15 +1,15 @@
 ﻿# ============================================================
-#  restore.ps1 — PUTS EVERYTHING BACK AS BEFORE. Started by APL Launcher Setup (Restore).
-#   1. Vetro: deletes the "Home → APL Launcher" rule and turns off
+#  restore.ps1 — PUTS EVERYTHING BACK AS BEFORE. Started by Aurora Setup (Restore).
+#   1. Vetro: deletes the "Home → Aurora" rule and turns off
 #      key interception (Home opens the Samsung menu again)
-#   2. uninstalls APL Launcher from the screen (if you ask for it)
+#   2. uninstalls Aurora from the screen (if you ask for it)
 #   3. reminds you of the 2 Samsung settings to set back
 #  Touches nothing else.
 # ============================================================
 param(
     [string]$TvIp,
-    [switch]$Unattended,        # started by APL Launcher Setup: no questions, the optimization is undone
-    [switch]$UninstallLauncher  # with -Unattended: also uninstall APL Launcher
+    [switch]$Unattended,        # started by Aurora Setup: no questions, the optimization is undone
+    [switch]$UninstallLauncher  # with -Unattended: also uninstall Aurora
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\lib.ps1"
@@ -45,7 +45,7 @@ try {
     Write-Host (Tr "        Vetro unreachable ($($_.Exception.Message))." "        Vetro injoignable ($($_.Exception.Message))." "        Vetro inacessível ($($_.Exception.Message)).") -ForegroundColor DarkYellow
     Write-Host (Tr "        If Home doesn't work, open $vetro in the browser > Remapper > delete the Home rule." "        Si Home ne marche pas, ouvre $vetro dans le navigateur > Remapper > supprime la règle Home." "        Se o Home não funcionar, abra $vetro no navegador > Remapper > exclua a regra do Home.")
 }
-# The screen's home app (Start on APL Launcher): its own again, before the launcher may be uninstalled below,
+# The screen's home app (Start on Aurora): its own again, before the launcher may be uninstalled below,
 # so the screen never starts on an app that is gone
 try {
     $homeBack = Reset-ScreenHomeApp $vetro
@@ -57,8 +57,8 @@ try {
 # ---------- 2. uninstall (optional) ----------
 Write-Host ""
 # y/yes/o/oui means yes whatever the language shown; anything else (or Enter) means no.
-Send-Gui ("APL-STEP 2 3 " + (Tr "APL Launcher and the optimization" "APL Launcher et l'optimisation" "APL Launcher e a otimização"))
-$ans = if ($Unattended) { if ($UninstallLauncher) { 'y' } else { 'n' } } else { Read-Host (Tr "  [2/3] Also uninstall APL Launcher from the screen? (y/N)" "  [2/3] Désinstaller aussi APL Launcher de l'écran ? (o/N)" "  [2/3] Desinstalar também o APL Launcher da TV? (s/N)") }
+Send-Gui ("APL-STEP 2 3 " + (Tr "Aurora and the optimization" "Aurora et l'optimisation" "Aurora e a otimização"))
+$ans = if ($Unattended) { if ($UninstallLauncher) { 'y' } else { 'n' } } else { Read-Host (Tr "  [2/3] Also uninstall Aurora from the screen? (y/N)" "  [2/3] Désinstaller aussi Aurora de l'écran ? (o/N)" "  [2/3] Desinstalar também o Aurora da TV? (s/N)") }
 if ($ans -match '^[oOyY]') {
     $done = $false
     if (Test-Vetro $TvIp) {
@@ -73,10 +73,10 @@ if ($ans -match '^[oOyY]') {
             $done = $true
         } catch {}
     }
-    if ($done) { Write-Host (Tr "        APL Launcher uninstalled." "        APL Launcher désinstallé." "        APL Launcher desinstalado.") -ForegroundColor Green }
-    else { Write-Host (Tr "        Not possible from the PC: on the screen, Apps > APL Launcher > Delete." "        Pas possible depuis le PC : sur l'écran, Applis > APL Launcher > Supprimer." "        Não é possível pelo PC: na TV, Apps > APL Launcher > Excluir.") -ForegroundColor DarkYellow }
+    if ($done) { Write-Host (Tr "        Aurora uninstalled." "        Aurora désinstallé." "        Aurora desinstalado.") -ForegroundColor Green }
+    else { Write-Host (Tr "        Not possible from the PC: on the screen, Apps > Aurora > Delete." "        Pas possible depuis le PC : sur l'écran, Applis > Aurora > Supprimer." "        Não é possível pelo PC: na TV, Apps > Aurora > Excluir.") -ForegroundColor DarkYellow }
 } else {
-    Write-Host (Tr "        APL Launcher stays installed (it opens from Apps)." "        APL Launcher reste installé (il s'ouvre depuis Applis)." "        O APL Launcher continua instalado (abre pelo menu Apps).")
+    Write-Host (Tr "        Aurora stays installed (it opens from Apps)." "        Aurora reste installé (il s'ouvre depuis Applis)." "        O Aurora continua instalado (abre pelo menu Apps).")
 }
 
 # ---------- 2b. undo the optimization ----------

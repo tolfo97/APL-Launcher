@@ -1,6 +1,6 @@
 ﻿# ============================================================
 #  repair-tizenbrew.ps1 — checks and repairs TizenBrew / TizenTube.
-#  Started from APL Launcher Setup › Tools. Goes through Vetro.
+#  Started from Aurora Setup › Tools. Goes through Vetro.
 #
 #  1. Are TizenBrew, TizenTube and the official YouTube installed?
 #  2. Developer mode: on, with Host PC IP = 127.0.0.1?
@@ -35,7 +35,7 @@ function Post($path, $body) {
 }
 function Save-Report {
     $file = Join-Path $Root "diagnostic-tizenbrew.txt"
-    $head = @((Tr "APL Launcher - TizenBrew / TizenTube diagnostic" "APL Launcher - diagnostic TizenBrew / TizenTube" "APL Launcher - diagnóstico do TizenBrew / TizenTube"), (Get-Date).ToString('s'), "")
+    $head = @((Tr "Aurora - TizenBrew / TizenTube diagnostic" "Aurora - diagnostic TizenBrew / TizenTube" "Aurora - diagnóstico do TizenBrew / TizenTube"), (Get-Date).ToString('s'), "")
     [IO.File]::WriteAllLines($file, [string[]]($head + $report), (New-Object Text.UTF8Encoding($true)))
     Write-Host ""
     Write-Host (Tr "  Report saved: $file" "  Rapport enregistré : $file" "  Relatório salvo: $file") -ForegroundColor Cyan

@@ -1,19 +1,20 @@
 ﻿# ============================================================
-#  install-android.ps1 — installs APL Launcher on an Android TV or Google TV from this PC.
-#  Started by APL Launcher Setup (Android TV); also runs on its own in PowerShell.
+#  install-android.ps1 — installs Aurora on an Android TV or Google TV from this PC.
+#  Started by Aurora Setup (Android TV); also runs on its own in PowerShell.
 #
 #    .\scripts\install-android.ps1 -TvIp 192.168.1.30
 #    .\scripts\install-android.ps1 -TvIp 192.168.1.30 -PairPort 37123 -PairCode 482913   (Wireless debugging)
 #
 #  1. adb: Android's own tool (platform-tools), found on this PC or downloaded once from Google
-#  2. the packages: -Apk, else dist\apl-launcher-v*-android.apk, else the latest GitHub release's .apk; and APL Launcher
-#     Home Button, the optional module with the remote buttons service (dist\apl-launcher-home-button-v*-android.apk,
+#  2. the packages: -Apk, else dist\apl-launcher-v*-android.apk, else the latest GitHub release's .apk; and
+#     APL Launcher Home Button, the optional module with the remote buttons service (dist\apl-launcher-home-button-v*-android.apk,
 #     or the release's). It is a second app because Play Protect blocks a sideloaded app that declares an accessibility
 #     service: adb installs it all the same.
 #  3. connects to the TV (USB or Network debugging: the TV asks to allow this PC once)
-#  4. installs them, turns on the module's remote buttons service (Home opens APL Launcher), lets the launcher draw
-#     over apps (its Control Center over the app in front), gives it your TMDB, YouTube and
-#     Fanart.tv keys (-Tmdb -YouTube -Fanart, else the ones saved by APL Launcher Setup) and opens it
+#  4. installs them, turns on the module's remote buttons service (Home opens Aurora), lets the launcher draw
+#     over apps (its Control Center over the app in front), gives it your API keys (TMDB, YouTube,
+#     Fanart.tv, Trakt, football-data.org, Spotify, OMDb, AniList, OpenSubtitles; else the ones
+#     saved by Aurora Setup) and opens it
 #  -CheckOnly: only says what this PC has (APL-CHECK).
 # ============================================================
 param(
@@ -23,7 +24,9 @@ param(
     [string]$PairCode,
     [string]$Apk,
     [switch]$NoHomeService,     # no APL Launcher Home Button (Home keeps the TV's own launcher)
-    [string]$Tmdb, [string]$YouTube, [string]$Fanart,   # the Top Shelf's keys; none given: the Setup's saved ones
+    [string]$Tmdb, [string]$YouTube, [string]$Fanart, [string]$Trakt, [string]$TraktSecret,
+    [string]$Football, [string]$Spotify, [string]$Omdb, [string]$AniList, [string]$OpenSubtitles,
+    # the API keys; none given: the Setup's saved ones
     [string]$Repo = "Knikt/APL-Launcher",
     [switch]$AplTv,             # also installs APL TV (apl-tv-android.apk of Knikt/APL-TV's latest release)
     [string]$AplTvRepo = "Knikt/APL-TV",
@@ -102,7 +105,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
-Write-Host (Tr "        APL Launcher - install on Android TV" "        APL Launcher - installation sur Android TV" "        APL Launcher - instalação na Android TV") -ForegroundColor White
+Write-Host (Tr "        Aurora - install on Android TV" "        Aurora - installation sur Android TV" "        Aurora - instalação na Android TV") -ForegroundColor White
 Write-Host "  ==============================================" -ForegroundColor White
 
 # ---------- 1. adb ----------
@@ -127,12 +130,12 @@ function Adb([string[]]$a) { Invoke-Native $adb $a }
 Adb @('start-server') | Out-Null
 
 # ---------- 2. the package ----------
-Step 2 (Tr "Getting APL Launcher for Android…" "Récupération d'APL Launcher pour Android…" "Obtendo o APL Launcher para Android…")
+Step 2 (Tr "Getting Aurora for Android…" "Récupération d'Aurora pour Android…" "Obtendo o Aurora para Android…")
 if (-not $Apk) { $Apk = Find-LocalApk }
 $ModuleApk = if ($NoHomeService) { $null } else { Find-LocalApk "apl-launcher-home-button-v" }
 if (-not $Apk -or (-not $NoHomeService -and -not $ModuleApk)) {
     $api = "https://api.github.com/repos/$Repo/releases/latest"
-    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60 }
+    try { $rel = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'Aurora-Setup' } -TimeoutSec 60 }
     catch { Fail (Tr "Could not reach GitHub ($api): $($_.Exception.Message)" "GitHub injoignable ($api) : $($_.Exception.Message)" "Não foi possível acessar o GitHub ($api): $($_.Exception.Message)") }
     if (-not $Apk) {
         try { $Apk = Get-ReleaseApk $rel '^apl-launcher-v.*-android\.apk$' 'apl-launcher-android.apk' } catch { Fail $_.Exception.Message }
@@ -177,20 +180,20 @@ $sdk = (Adb @('-s', $serial, 'shell', 'getprop', 'ro.build.version.sdk')).Output
 Write-Host (Tr "        Connected: $model (Android API $sdk)" "        Connecté : $model (API Android $sdk)" "        Conectado: $model (Android API $sdk)") -ForegroundColor Green
 
 # ---------- 4. install, Home, open ----------
-Step 4 (Tr "Installing APL Launcher on the TV…" "Installation d'APL Launcher sur la TV…" "Instalando o APL Launcher na TV…")
+Step 4 (Tr "Installing Aurora on the TV…" "Installation d'Aurora sur la TV…" "Instalando o Aurora na TV…")
 $r = Adb @('-s', $serial, 'install', '-r', $Apk)
 Write-Host "        $($r.Output.Trim())"
 if ($r.Output -notmatch 'Success') {
-    if ($r.Output -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') { Fail (Tr "Another APL Launcher (signed with another key) is installed: uninstall it on the TV first." "Un autre APL Launcher (signé avec une autre clé) est installé : désinstalle-le d'abord sur la TV." "Outro APL Launcher (assinado com outra chave) está instalado: desinstale-o na TV primeiro.") }
+    if ($r.Output -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') { Fail (Tr "Another Aurora (signed with another key) is installed: uninstall it on the TV first." "Un autre Aurora (signé avec une autre clé) est installé : désinstalle-le d'abord sur la TV." "Outro Aurora (assinado com outra chave) está instalado: desinstale-o na TV primeiro.") }
     Fail (Tr "The TV did not install the package: $($r.Output.Trim())" "La TV n'a pas installé le paquet : $($r.Output.Trim())" "A TV não instalou o pacote: $($r.Output.Trim())")
 }
 if ($ModuleApk) {
-    # Home opens APL Launcher: APL Launcher Home Button and its accessibility service (docs/android.md, way A), added to
+    # Home opens Aurora: APL Launcher Home Button and its accessibility service (docs/android.md, way A), added to
     # the services already on, without the launcher's own one of 1.1.3 and before
     $r = Adb @('-s', $serial, 'install', '-r', $ModuleApk)
     Write-Host "        $($r.Output.Trim())"
     if ($r.Output -notmatch 'Success') {
-        Write-Host (Tr "        APL Launcher Home Button could not be installed: Home keeps the TV's own launcher. APL Launcher shows how to get it (Settings › Android TV)." "        APL Launcher Home Button n'a pas pu être installé : Home garde le launcher de la TV. APL Launcher explique comment l'obtenir (Réglages › Android TV)." "        Não foi possível instalar o APL Launcher Home Button: o Home mantém o launcher da própria TV. O APL Launcher mostra como obtê-lo (Ajustes › Android TV).") -ForegroundColor Yellow
+        Write-Host (Tr "        APL Launcher Home Button could not be installed: Home keeps the TV's own launcher. Aurora shows how to get it (Settings › Android TV)." "        APL Launcher Home Button n'a pas pu être installé : Home garde le launcher de la TV. Aurora explique comment l'obtenir (Réglages › Android TV)." "        Não foi possível instalar o APL Launcher Home Button: o Home mantém o launcher da própria TV. O Aurora mostra como obtê-lo (Ajustes › Android TV).") -ForegroundColor Yellow
     } else {
         $cur = (Adb @('-s', $serial, 'shell', 'settings', 'get', 'secure', 'enabled_accessibility_services')).Output.Trim()
         if ($cur -eq 'null') { $cur = '' }
@@ -198,40 +201,56 @@ if ($ModuleApk) {
         Adb @('-s', $serial, 'shell', 'settings', 'put', 'secure', 'enabled_accessibility_services', ($list -join ':')) | Out-Null
         Adb @('-s', $serial, 'shell', 'settings', 'put', 'secure', 'accessibility_enabled', '1') | Out-Null
         $now = (Adb @('-s', $serial, 'shell', 'settings', 'get', 'secure', 'enabled_accessibility_services')).Output
-        if ($now -match [regex]::Escape($KeyService)) { Write-Host (Tr "        Remote buttons on: Home opens APL Launcher." "        Boutons de la télécommande activés : Home ouvre APL Launcher." "        Botões do controle ativados: Home abre o APL Launcher.") -ForegroundColor Green }
-        else { Write-Host (Tr "        The remote buttons service could not be turned on: APL Launcher will offer it at its first start." "        Le service des boutons n'a pas pu être activé : APL Launcher le proposera à son premier démarrage." "        Não foi possível ativar o serviço dos botões do controle: o APL Launcher o oferecerá na primeira inicialização.") -ForegroundColor Yellow }
+        if ($now -match [regex]::Escape($KeyService)) { Write-Host (Tr "        Remote buttons on: Home opens Aurora." "        Boutons de la télécommande activés : Home ouvre Aurora." "        Botões do controle ativados: Home abre o Aurora.") -ForegroundColor Green }
+        else { Write-Host (Tr "        The remote buttons service could not be turned on: Aurora will offer it at its first start." "        Le service des boutons n'a pas pu être activé : Aurora le proposera à son premier démarrage." "        Não foi possível ativar o serviço dos botões do controle: o Aurora o oferecerá na primeira inicialização.") -ForegroundColor Yellow }
     }
     # Its Control Center over the app in front: "draw over other apps" (also in the TV's Settings › Apps › Special app access)
     Adb @('-s', $serial, 'shell', 'appops', 'set', $AppId, 'SYSTEM_ALERT_WINDOW', 'allow') | Out-Null
 }
 # What You're Watching: the apps' Watch Next row (Nuvio's Continue Watching…), Android 11+; else Android asks once
 Adb @('-s', $serial, 'shell', 'pm', 'grant', $AppId, 'android.permission.READ_TV_LISTINGS') | Out-Null
-# The API keys: the published .apk has none and can't be changed here (it is signed with APL Launcher's key), so
+# The API keys: the published .apk has none and can't be changed here (it is signed with Aurora's key), so
 # they go to the app itself (KeysReceiver.kt, which only adb and the system may call). Never written to the log.
 $keyArgs = @()
-$given = $PSBoundParameters.ContainsKey('Tmdb') -or $PSBoundParameters.ContainsKey('YouTube') -or $PSBoundParameters.ContainsKey('Fanart')
-$k = @{ tmdb = $Tmdb; youtube = $YouTube; fanart = $Fanart }
+$keyNames = @('tmdb', 'youtube', 'fanart', 'trakt', 'traktsecret', 'football', 'spotify', 'omdb', 'anilist', 'opensubtitles')
+$given = @('Tmdb', 'YouTube', 'Fanart', 'Trakt', 'TraktSecret', 'Football', 'Spotify', 'Omdb', 'AniList', 'OpenSubtitles') |
+    Where-Object { $PSBoundParameters.ContainsKey($_) }
+$k = @{ tmdb = $Tmdb; youtube = $YouTube; fanart = $Fanart; trakt = $Trakt; traktsecret = $TraktSecret
+        football = $Football; spotify = $Spotify; omdb = $Omdb; anilist = $AniList; opensubtitles = $OpenSubtitles }
 $keysSaved = Join-Path $env:APPDATA "APL-Launcher\keys.local.js"
 if (-not $given -and (Test-Path -LiteralPath $keysSaved)) {
     $txt = [IO.File]::ReadAllText($keysSaved)
-    foreach ($n in @('tmdb', 'youtube', 'fanart')) { $m = [regex]::Match($txt, "\b$n\s*:\s*`"([A-Za-z0-9_-]+)`""); if ($m.Success) { $k[$n] = $m.Groups[1].Value } }
+    foreach ($n in $keyNames) { $m = [regex]::Match($txt, "\b$n\s*:\s*`"([A-Za-z0-9._-]+)`""); if ($m.Success) { $k[$n] = $m.Groups[1].Value } }
 }
-foreach ($n in @('tmdb', 'youtube', 'fanart')) {
-    $v = ("" + $k[$n]) -replace '[^A-Za-z0-9_-]', ''
+foreach ($n in $keyNames) {
+    $v = ("" + $k[$n]) -replace '[^A-Za-z0-9._-]', ''
     if ($v.Length -ge 8) { $keyArgs += @('--es', $n, $v) }
+}
+if ($given) {
+    # The Setup's saved copy (%APPDATA%\APL-Launcher, the old folder name kept for compatibility):
+    # written from what was given, so the next install prefills every key. Sites are Samsung/LG only.
+    $clean = { param($v) ("" + $v) -replace '[^A-Za-z0-9._-]', '' }
+    $sites = '[]'   # websites as apps are Samsung/LG only: keep the ones a previous install saved
+    if (Test-Path -LiteralPath $keysSaved) {
+        $m = [regex]::Match([IO.File]::ReadAllText($keysSaved), 'webApps\s*:\s*(\[.*?\])', 'Singleline')
+        if ($m.Success) { $sites = $m.Groups[1].Value }
+    }
+    $saved = "window.APL_KEYS = {`r`n" + (($keyNames | ForEach-Object { "    $_`: `"$(& $clean $k[$_])`"" }) -join ",`r`n") + ",`r`n    webApps: $sites`r`n};`r`n"
+    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
+    [IO.File]::WriteAllText($keysSaved, $saved, (New-Object Text.UTF8Encoding($false)))
 }
 if ($keyArgs.Count) {
     $r = Adb (@('-s', $serial, 'shell', 'am', 'broadcast', '-a', 'com.knikt.apllauncher.SET_KEYS', '-n', "$AppId/.KeysReceiver") + $keyArgs)
     $n = $keyArgs.Count / 3
-    if ($r.Output -match 'result=1') { Write-Host (Tr "        $n key(s) given to APL Launcher (Top Shelf)." "        $n clé(s) donnée(s) à APL Launcher (Top Shelf)." "        $n chave(s) entregue(s) ao APL Launcher (Top Shelf).") -ForegroundColor Green }
-    else { Write-Host (Tr "        The keys could not be given to APL Launcher: type them on the TV, Settings › Appearance › Top Shelf › Online Services." "        Les clés n'ont pas pu être données à APL Launcher : tape-les sur la TV, Réglages › Apparence › Top Shelf › Services en ligne." "        Não foi possível entregar as chaves ao APL Launcher: digite-as na TV, Ajustes › Aparência › Top Shelf › Serviços online.") -ForegroundColor Yellow }
+    if ($r.Output -match 'result=1') { Write-Host (Tr "        $n key(s) given to Aurora (Top Shelf)." "        $n clé(s) donnée(s) à Aurora (Top Shelf)." "        $n chave(s) entregue(s) ao Aurora (Top Shelf).") -ForegroundColor Green }
+    else { Write-Host (Tr "        The keys could not be given to Aurora: type them on the TV, Settings › Appearance › Top Shelf › Online Services." "        Les clés n'ont pas pu être données à Aurora : tape-les sur la TV, Réglages › Apparence › Top Shelf › Services en ligne." "        Não foi possível entregar as chaves ao Aurora: digite-as na TV, Ajustes › Aparência › Top Shelf › Serviços online.") -ForegroundColor Yellow }
 }
 
 # ---------- APL TV (optional: never stops the install) ----------
 if ($AplTv) {
     Step 5 (Tr "Installing APL TV…" "Installation d'APL TV…" "Instalando o APL TV…")
     try {
-        $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'APL-Launcher-Setup' } -TimeoutSec 60
+        $rel = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$AplTvRepo/releases/latest" -Headers @{ 'User-Agent' = 'Aurora-Setup' } -TimeoutSec 60
         $asset = @($rel.assets) | Where-Object { $_.name -match '^apl-tv-v.*-android\.apk$' } | Select-Object -First 1
         if (-not $asset) { $asset = @($rel.assets) | Where-Object { $_.name -eq 'apl-tv-android.apk' } | Select-Object -First 1 }
         if (-not $asset) { throw (Tr "APL TV $($rel.tag_name) has no Android package" "APL TV $($rel.tag_name) n'a pas de paquet Android" "O APL TV $($rel.tag_name) não tem pacote Android") }
@@ -248,11 +267,11 @@ if ($AplTv) {
         if ($r.Output -notmatch 'Success') { throw $r.Output.Trim() }
         Write-Host (Tr "        APL TV installed ($($asset.name))." "        APL TV installé ($($asset.name))." "        APL TV instalado ($($asset.name)).") -ForegroundColor Green
     } catch {
-        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). APL Launcher is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). APL Launcher est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O APL Launcher está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
+        Write-Host (Tr "        APL TV could not be installed ($($_.Exception.Message)). Aurora is fine; APL TV can be installed later from its releases." "        APL TV n'a pas pu être installé ($($_.Exception.Message)). Aurora est bien installé ; APL TV peut s'installer plus tard depuis ses versions." "        Não foi possível instalar o APL TV ($($_.Exception.Message)). O Aurora está bem; o APL TV pode ser instalado depois a partir das versões dele.") -ForegroundColor Yellow
     }
 }
 Adb @('-s', $serial, 'shell', 'am', 'start', '-n', "$AppId/.MainActivity") | Out-Null
 Write-Host ""
-Write-Host (Tr "  Done: APL Launcher is on the TV." "  Terminé : APL Launcher est sur la TV." "  Concluído: o APL Launcher está na TV.") -ForegroundColor Green
+Write-Host (Tr "  Done: Aurora is on the TV." "  Terminé : Aurora est sur la TV." "  Concluído: o Aurora está na TV.") -ForegroundColor Green
 if ($Quiet) { Send-Gui "APL-RESULT ok" }
 exit 0

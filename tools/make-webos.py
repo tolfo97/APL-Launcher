@@ -71,7 +71,7 @@ if "$WEBAPIS" in html:
 open(os.path.join(app_dir, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
 
 # Keys, avatars, fonts: yours on your own TV; in the published package, empty keys and the Memoji of the profiles
-# (downloaded from wimell/tapback-memojis, MIT, as APL Launcher Setup does for Samsung: tools/memoji.py)
+# (downloaded from wimell/tapback-memojis, MIT, as Aurora Setup does for Samsung: tools/memoji.py)
 keys_src = os.path.join(personal, "js", "keys.local.js")
 if release or not os.path.exists(keys_src):
     keys_src = os.path.join(L, "js", "keys.example.js")

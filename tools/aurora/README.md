@@ -36,4 +36,4 @@ Rules: `teste` is never behind `main`; versions only go up; the version in `conf
 
 ## Moving the screen from the laboratory to Aurora
 
-The package id (`APLauncher`) is the same, so installing Aurora's package replaces the laboratory's on the screen; `boot.js` ignores a download kept from another repository, so the laboratory's last update is not run by mistake. Install it like the launcher always was (Apps2Samsung's custom install with the `.wgt`, or APL Launcher Setup). Only after the screen runs Aurora, the laboratory's repository can be made private: the old installation stops updating when it is.
+The package id (`APLauncher`) is the same, so installing Aurora's package replaces the laboratory's on the screen; `boot.js` ignores a download kept from another repository, so the laboratory's last update is not run by mistake. Install it like the launcher always was (Apps2Samsung's custom install with the `.wgt`, or Aurora Setup). Only after the screen runs Aurora, the laboratory's repository can be made private: the old installation stops updating when it is.

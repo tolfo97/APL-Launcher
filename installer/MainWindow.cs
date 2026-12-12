@@ -56,7 +56,7 @@ namespace APL.Setup
             Current = this;
             Offline = offline;
             Window = (Window)Ui.LoadXaml("MainWindow.xaml");
-            Window.Title = T("APL Launcher Setup");
+            Window.Title = T("Aurora Setup");
             Root = Ui.Find<Grid>(Window, "Root");
             Ui.Translate(Root);
             Runner = new ScriptRunner(Window.Dispatcher);

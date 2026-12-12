@@ -6,7 +6,7 @@
 #
 param(
     [Parameter(Mandatory = $true)][string]$TvIp,
-    [string]$Wgt = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\APL-Launcher.wgt"),
+    [string]$Wgt = (Join-Path (Split-Path $PSScriptRoot -Parent) "dist\Aurora.wgt"),
     [string]$AppId = "APLauncher.Home",
     [string]$Sdb,
     [string]$TizenCli,

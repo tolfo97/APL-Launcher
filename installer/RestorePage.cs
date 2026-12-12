@@ -46,7 +46,7 @@ namespace APL.Setup
             F<TextBlock>("LastAppName").Text = T("Autorun Last App");
 
             steps = new StepList(F<StackPanel>("Steps"),
-                new[] { T("Home button"), T("APL Launcher and the optimization"), T("Samsung settings") },
+                new[] { T("Home button"), T("Aurora and the optimization"), T("Samsung settings") },
                 new[] { T("Given back to Samsung, key interception off"), T("The optimization is undone from its backup"), T("Two settings to set back on the screen") });
 
             restoreButton.Click += (s, e) => Run(true);
@@ -83,8 +83,8 @@ namespace APL.Setup
             if (confirm)
             {
                 var bullets = new List<string> { T("Home goes back to Samsung"), T("Key interception is turned off"), T("The optimization is undone") };
-                if (uninstallAsked) bullets.Add(T("APL Launcher is uninstalled from the screen"));
-                bool go = await Main.Ask(T("Restore the screen?"), T("The screen goes back to Samsung's menus. You can install APL Launcher again at any time."),
+                if (uninstallAsked) bullets.Add(T("Aurora is uninstalled from the screen"));
+                bool go = await Main.Ask(T("Restore the screen?"), T("The screen goes back to Samsung's menus. You can install Aurora again at any time."),
                                          uninstallAsked ? T("Restore and uninstall") : T("Restore"), danger: uninstallAsked,
                                          glyph: "", tileColor: "Indigo", bullets: bullets);
                 if (!go) return;
@@ -145,7 +145,7 @@ namespace APL.Setup
         {
             F<TextBlock>("PageTitle").Text = running ? T("Restoring the screen") : T("Restore");
             F<TextBlock>("PageSubtitle").Text = running ? T("Keep the screen on. It takes less than a minute.")
-                : T("Gives the screen back its Samsung behaviour, in case of trouble or before you stop using APL Launcher.");
+                : T("Gives the screen back its Samsung behaviour, in case of trouble or before you stop using Aurora.");
         }
 
         internal void SetStep(int n, int total)
@@ -163,8 +163,8 @@ namespace APL.Setup
             steps.AllDone();
             if (Main.Offline) overallBar.Value = 100; else Ui.SetProgress(overallBar, 100);
             overallText.Text = T("Done");
-            doneText.Text = uninstalled ? T("Home opens Samsung's menu again, and APL Launcher was uninstalled.")
-                                        : T("Home opens Samsung's menu again. APL Launcher stays installed, ready to come back.");
+            doneText.Text = uninstalled ? T("Home opens Samsung's menu again, and Aurora was uninstalled.")
+                                        : T("Home opens Samsung's menu again. Aurora stays installed, ready to come back.");
             Ui.Show(doneCard, true);
             Ui.Show(doneBack, true);
             SetHeader(false);

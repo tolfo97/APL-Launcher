@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the launcher packages attached to GitHub Releases, version from launcher/config.xml:
 #
-#   apl-launcher-v<version>.wgt        the launcher and its web bridge, as APL Launcher Setup builds it
-#   apl-launcher-full-v<version>.wgt   with --overlay: one hybrid package for Apps2Samsung, the launcher
+#   aurora-v<version>.wgt        the launcher and its web bridge, as Aurora Setup builds it
+#   aurora-full-v<version>.wgt   with --overlay: one hybrid package for Apps2Samsung, the launcher
 #                                      + APL Overlay and its .NET bridge and start-up service
-#   SHA256SUMS-wgt.txt                 every apl-launcher-*.wgt and apl-overlay-*.tpk in the output folder
+#   SHA256SUMS-wgt.txt                 every aurora-*.wgt and aurora-overlay-*.tpk in the output folder
 #
 # The Tizen 6 packages (the launcher and APL Overlay in two packages, for 6.0 and 6.5) are made from the
 # full one afterwards by tools/make-tizen6.py, which writes SHA256SUMS-wgt.txt again.
@@ -13,7 +13,7 @@
 # package signed with a certificate that embeds its own DUID, so it does NOT install as is:
 # Apps2Samsung re-signs it for the user's screen.
 #
-# What differs from a build made by APL Launcher Setup:
+# What differs from a build made by Aurora Setup:
 #   - js/keys.local.js is keys.example.js with empty keys. Apps2Samsung asks for the TMDB,
 #     YouTube and Fanart.tv keys and writes them in before re-signing
 #     (packaging/apps2samsung/, user_settings). Personal websites stay empty.
@@ -115,10 +115,10 @@ echo "== Package"
 WGT="$WORK/signed.wgt"
 if [ -n "$TPK" ]; then
     run_cli "$TZ" pack -t wgt -k "$TPK" -b "$WORK/web.wgt" -o "$WGT"
-    NAME="apl-launcher-full-v$VERSION.wgt"
+    NAME="aurora-full-v$VERSION.wgt"
 else
     run_cli "$TZ" pack -t wgt -b "$WORK/web.wgt" -o "$WGT"
-    NAME="apl-launcher-v$VERSION.wgt"
+    NAME="aurora-v$VERSION.wgt"
 fi
 [ -f "$WGT" ] || { echo "tz pack produced no $WGT" >&2; exit 1; }
 
@@ -140,5 +140,5 @@ fi
 for f in $FILES; do
     grep -q " $f\$" <<<"$LIST" || { echo "$f is missing from $NAME" >&2; exit 1; }
 done
-(cd "$OUT" && shopt -s nullglob && sha256sum apl-launcher-*.wgt apl-overlay-*.tpk > SHA256SUMS-wgt.txt)
+(cd "$OUT" && shopt -s nullglob && sha256sum aurora-*.wgt aurora-overlay-*.tpk > SHA256SUMS-wgt.txt)
 ls -l "$OUT"

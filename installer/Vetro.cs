@@ -120,7 +120,7 @@ namespace APL.Setup
         internal static async Task<string> PairAsync(string ip, int onPort)
         {
             using (var cts = new CancellationTokenSource(15000))
-            using (var body = new StringContent("{\"name\":\"APL Launcher Setup\"}", Encoding.UTF8, "application/json"))
+            using (var body = new StringContent("{\"name\":\"Aurora Setup\"}", Encoding.UTF8, "application/json"))
             using (var resp = await Http.PostAsync("http://" + ip.Trim() + ":" + onPort + "/auth/pair", body, cts.Token).ConfigureAwait(false))
             {
                 string text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);

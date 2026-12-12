@@ -1,8 +1,8 @@
 {
- "version": "1.99.53",
+ "version": "1.99.54",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Aurora Setup completo: todas as chaves de API com teste, pacotes aurora-*.wgt",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
