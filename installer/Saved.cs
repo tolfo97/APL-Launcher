@@ -146,6 +146,38 @@ namespace APL.Setup
             return k;
         }
 
+        /// <summary>Writes imported API keys (configuration package, 1.99.63) into
+        /// keys.local.js, merging over what is saved: the sites as apps and the
+        /// AniList token already on this PC stay (the token never travels in a
+        /// code, so an import must not erase it). Same file shape the install
+        /// scripts write; values are never logged.</summary>
+        internal static void SaveKeysMerge(Dictionary<string, string> incoming)
+        {
+            if (incoming == null || incoming.Count == 0) return;
+            var k = Keys();
+            foreach (var kv in incoming)
+                if (kv.Key != "anilist") k.Set(kv.Key, KeyClean.Clean(kv.Key, kv.Value));
+            Directory.CreateDirectory(Dir);
+            var sb = new StringBuilder();
+            sb.Append("window.APL_KEYS = {\r\n");
+            foreach (var def in KeyDefs.All)
+                sb.Append("    ").Append(def.Id).Append(": ").Append(Json.Quote(k.Get(def.Id))).Append(",\r\n");
+            sb.Append("    webApps: [");
+            for (int i = 0; i < k.Sites.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append("{ name: ").Append(Json.Quote(k.Sites[i].Name))
+                  .Append(", url: ").Append(Json.Quote(k.Sites[i].Url)).Append(" }");
+            }
+            sb.Append("]\r\n};\r\n");
+            string tmp = Path.Combine(Dir, "keys.local.js.tmp");
+            File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
+            string f = Path.Combine(Dir, "keys.local.js");
+            if (File.Exists(f)) File.Delete(f);
+            File.Move(tmp, f);
+            Log.Info("api keys saved from a configuration code (" + incoming.Count + " keys)");
+        }
+
         // name: "value" or 'value', with the key itself possibly quoted
         private static string Field(string js, string name)
         {

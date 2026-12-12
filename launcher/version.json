@@ -1,8 +1,8 @@
 {
- "version": "1.99.62",
+ "version": "1.99.63",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Pacote de configuração AURB1: o Setup gera o código, a TV aplica com resumo e confirmação.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
