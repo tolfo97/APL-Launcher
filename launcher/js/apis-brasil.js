@@ -1038,7 +1038,9 @@
     var SPOTIFY_API = "https://api.spotify.com/v1", SPOTIFY_AUTH = "apl.spotify.auth";
     var SPOTIFY_REDIRECT = "http://127.0.0.1:8888/callback";
     var SPOTIFY_SCOPES = "user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private";
-    function spotifyConfigured() { return !!KEYS.spotify; }
+    function spotifyId() { return APL.cleanKey ? APL.cleanKey("spotify", KEYS.spotify) : String(KEYS.spotify || ""); }
+    function spotifyConfigured() { return !!spotifyId(); }
+    function spotifyIdOk() { return APL.keyFormatOk ? APL.keyFormatOk("spotify", KEYS.spotify) : /^[a-f0-9]{32}$/i.test(spotifyId()); }
     function spotifyAuth() {
         try { return JSON.parse(global.localStorage.getItem(SPOTIFY_AUTH) || "null"); } catch (e) { return null; }
     }
@@ -1119,7 +1121,7 @@
     function spotifyAuthorizeUrl() {
         spotifyVerifier = randomText(64);
         return "https://accounts.spotify.com/authorize?response_type=code" +
-            "&client_id=" + encodeURIComponent(KEYS.spotify) +
+            "&client_id=" + encodeURIComponent(spotifyId()) +
             "&scope=" + encodeURIComponent(SPOTIFY_SCOPES) +
             "&redirect_uri=" + encodeURIComponent(SPOTIFY_REDIRECT) +
             "&code_challenge_method=S256&code_challenge=" + b64url(sha256(spotifyVerifier));
@@ -1127,7 +1129,7 @@
     function spotifyExchange(code, stillWanted) {
         return fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
             grant_type: "authorization_code", code: code, redirect_uri: SPOTIFY_REDIRECT,
-            client_id: KEYS.spotify, code_verifier: spotifyVerifier
+            client_id: spotifyId(), code_verifier: spotifyVerifier
         } }).then(function (d) {
             if (stillWanted && !stillWanted()) return false;   // cancelled meanwhile: nothing is saved
             if (!d || !d.access_token) throw new Error("spotify no token");
@@ -1145,7 +1147,7 @@
         if (!a.refresh) { spotifySaveAuth(null); return Promise.resolve(null); }
         if (spotifyRefresh) return spotifyRefresh;   // single-flight
         spotifyRefresh = fetchRaw("https://accounts.spotify.com/api/token", { method: "POST", form: {
-            grant_type: "refresh_token", refresh_token: a.refresh, client_id: KEYS.spotify
+            grant_type: "refresh_token", refresh_token: a.refresh, client_id: spotifyId()
         } }).then(function (d) {
             spotifyRefresh = null;
             if (!d || !d.access_token) return null;   // invalid answer: keep the old auth
@@ -1275,12 +1277,19 @@
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
+        if (!spotifyIdOk()) {
+            showPanel("Spotify", APL.t("The Spotify Client ID saved here doesn't look right ({hint}): it should be 32 letters and numbers, without a label. Type it again in Settings › Apps › Online Services › API Keys.",
+                { hint: APL.keyHint ? APL.keyHint("spotify", KEYS.spotify) : "" }),
+                [{ label: APL.t("Back"), run: closePanel }]);
+            return;
+        }
         if (!spotifyConnected()) {
             var url = spotifyAuthorizeUrl();
             showPanel("Spotify",
                 APL.t("1. Scan the QR code and approve on your phone.") + "\n" +
                 APL.t("2. The browser lands on {uri} and the page will not load — that is expected. Copy the code after code= in the address.", { uri: SPOTIFY_REDIRECT }) + "\n" +
-                APL.t("3. Come back here and type or paste that code. It works once and expires in minutes."),
+                APL.t("3. Come back here and type or paste that code. It works once and expires in minutes.") + "\n" +
+                APL.t("Client ID on this TV: {hint}", { hint: APL.keyHint ? APL.keyHint("spotify", KEYS.spotify) : "" }),
                 [{ label: APL.t("Type the Code"), run: function () {
                     showFieldPanel("Spotify", APL.t("Type or paste the code from the address (or the whole address)."),
                         function (value) {
