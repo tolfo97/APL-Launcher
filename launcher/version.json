@@ -1,8 +1,8 @@
 {
- "version": "1.99.50",
+ "version": "1.99.51",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Settings backup: save and restore your settings as a QR/text code",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
@@ -20,6 +20,7 @@
   "js/apis-brasil.js",
   "js/icons.js",
   "js/qr.js",
+  "js/backup.js",
   "js/apps.js",
   "js/autoart.js",
   "js/genart.js",
