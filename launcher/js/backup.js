@@ -83,6 +83,52 @@
         list.forEach(function (k) { set[k] = 1; });
         return set;
     }
+    /* Change Icon (appIcons, 1.99.65): { appId: tile } where tile is one of
+       the launcher's own catalogue pictures (launcher.js iconChoices: the
+       catalogue tiles plus its four own) or an https image address the
+       viewer chose in Aurora Setup. The same shape rules live in
+       installer/Package.cs and the Android Setup; here a local tile must
+       also be one this screen actually has, so a code cannot point a tile
+       at a picture that does not exist. At most 64 icons, app ids of at
+       most 80 characters, addresses of at most 512, https only and no
+       credential in the address. An empty map is a real value: it clears
+       every chosen icon on this screen. */
+    var ICON_MAX = 64, ICON_URL_MAX = 512;
+    var OWN_ICON_TILES = ["images/tile-tizentube.png", "images/tile-tizenbrew.png",
+                          "images/tile-internet.png", "images/tile-hotiptv.png"];
+    function knownIconTiles() {
+        var set = {}, i, cat = global.APL_CATALOG;
+        OWN_ICON_TILES.forEach(function (tile) { set[tile] = 1; });
+        if (cat && cat.length) {
+            for (i = 0; i < cat.length; i++) if (cat[i] && cat[i].tile) set[cat[i].tile] = 1;
+            return set;
+        }
+        return null;      // no catalogue loaded: the shape below is the check
+    }
+    function iconValueOk(value, knownTiles) {
+        if (typeof value !== "string" || !value) return false;
+        if (/^images\/(apps\/[a-z0-9][a-z0-9-]*-tile\.png|tile-[a-z0-9][a-z0-9-]*\.png)$/.test(value))
+            return !knownTiles || !!knownTiles[value];
+        if (value.length > ICON_URL_MAX) return false;
+        var m = /^https:\/\/([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::[0-9]{1,5})?(\/[^\s'"<>\\]*)?$/.exec(value);
+        if (!m || m[1].indexOf(".") < 0 || m[1].indexOf("..") >= 0) return false;
+        return true;
+    }
+    /* The appIcons map rebuilt entry by entry; null when it is not a map. */
+    function cleanAppIcons(value, counter) {
+        if (!value || typeof value !== "object" || value instanceof Array) return null;
+        var out = {}, knownTiles = knownIconTiles(), kept = 0;
+        Object.keys(value).forEach(function (appId) {
+            if (kept >= ICON_MAX || !/^[A-Za-z0-9_.-]{1,80}$/.test(appId) ||
+                !iconValueOk(value[appId], knownTiles)) {
+                if (counter) counter.ignored++;
+                return;
+            }
+            out[appId] = value[appId];
+            kept++;
+        });
+        return out;
+    }
     /* A copy of a preferences object without the transient keys; with
        `known`, also without keys this version does not know (counted). */
     function cleanPrefs(value, known, counter) {
@@ -91,6 +137,12 @@
         Object.keys(value).forEach(function (k) {
             if (TRANSIENT[k]) return;
             if (known && !known[k]) { if (counter) counter.ignored++; return; }
+            if (k === "appIcons") {
+                var icons = cleanAppIcons(value[k], counter);
+                if (icons) out[k] = icons;
+                else if (counter) counter.ignored++;
+                return;
+            }
             out[k] = value[k];
         });
         return out;
@@ -595,6 +647,7 @@
                      profiles: list ? list.length : 0,
                      profileNames: list ? list.map(function (p) { return p.name; }) : [],
                      channels: prefs.ytChannels && prefs.ytChannels.length ? prefs.ytChannels.length : 0,
+                     icons: prefs.appIcons ? Object.keys(prefs.appIcons).length : 0,
                      city: prefs.weatherPlace && prefs.weatherPlace.name ? prefs.weatherPlace.name : "",
                      keys: keys, includesKeys: keys.length > 0,
                      haUrl: (parsed.requests && parsed.requests.haUrl) || "",
@@ -615,10 +668,12 @@
         });
         var prefs2 = data["apl.prefs"];
         if (prefs2 && prefs2.ytChannels && prefs2.ytChannels.length) channels = prefs2.ytChannels.length;
+        var icons2 = prefs2 && prefs2.appIcons && typeof prefs2.appIcons === "object"
+            ? Object.keys(cleanAppIcons(prefs2.appIcons, null) || {}).length : 0;
         var list2 = data["apl.profiles"] && data["apl.profiles"].list;
         return { kind: "backup", at: parsed.at || "", app: parsed.app || "", items: items,
                  profiles: list2 && list2.length ? list2.length : profiles,
-                 channels: channels, includesKeys: !!data[API_KEYS],
+                 channels: channels, icons: icons2, includesKeys: !!data[API_KEYS],
                  ignored: counter.ignored };
     }
     /* apply(parsed) -> { applied:[keys], ignored:n, removed:[profile keys] }.
@@ -952,7 +1007,7 @@
         homeReturn: "Return to the Launcher", aerialHidden: "Aerial Themes and Places",
         saverShuffleAerial: "Shuffle: Aerial Videos", saverShuffleArt: "Shuffle: App Artwork",
         saverShufflePhotos: "Shuffle: Photos", saverPhotoUrl: "Photo Album",
-        saverPhotoSecs: "Time per Photo"
+        saverPhotoSecs: "Time per Photo", appIcons: "App Icons"
     };
     var NATIVE_LABELS = {
         tint: "Tint (G/R)", shadow: "Shadow Detail", gamma: "Gamma",
@@ -974,6 +1029,7 @@
         if (s.changed.length) lines.push(t("Changes: {list}", { list: labels(s.changed, PREF_LABELS) }));
         if (s.profileNames.length) lines.push(t("Profiles: {list}", { list: s.profileNames.join(", ") }));
         if (s.city) lines.push(t("Weather city: {city}", { city: s.city }));
+        if (s.icons) lines.push(t("App icons: {n} (inside Aurora only, not on the Samsung home screen).", { n: s.icons }));
         if (s.keys.length) lines.push(t("API keys: {n} ({list}). Keep this code like a password. The AniList token is never in a code.",
                                         { n: s.keys.length, list: s.keys.join(", ") }));
         if (s.haUrl) lines.push(t("Home Assistant address: {url}", { url: s.haUrl }));
@@ -1056,6 +1112,7 @@
             s.includesKeys ? t("Includes API keys (the AniList token is never in a code).") : t("No API keys, no accounts."),
             t("This replaces the settings and profiles on this screen. Accounts stay connected here; on another screen, reconnect them after.")
         ];
+        if (s.icons) lines.push(t("App icons: {n} (inside Aurora only, not on the Samsung home screen).", { n: s.icons }));
         if (s.ignored) lines.push(t("{n} unknown settings in the code will be ignored.", { n: s.ignored }));
         var doApply = function () {
             apply(r);

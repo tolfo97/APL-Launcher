@@ -103,6 +103,8 @@ namespace APL.Setup
                 "✓ " + T("Package built: {0} settings, {1} profile(s), {2} YouTube channel(s), {3} part(s).",
                          summary.Settings, summary.Profiles, summary.Channels, packageParts.Count)
             };
+            if (summary.Icons > 0)
+                lines.Add(T("App icons: {0} (inside Aurora only, not on the Samsung home screen).", summary.Icons));
             if (summary.Keys.Count > 0)
                 lines.Add(T("API keys included: {0} ({1}). Keep this code like a password.",
                             summary.Keys.Count, string.Join(", ", summary.Keys)));
@@ -159,6 +161,8 @@ namespace APL.Setup
             };
             if (s.ProfileNames.Count > 0) lines.Add(T("Profiles: {0}", string.Join(", ", s.ProfileNames)));
             if (s.City.Length > 0) lines.Add(T("Weather city: {0}", s.City));
+            if (s.Icons > 0)
+                lines.Add(T("App icons: {0} (inside Aurora only, not on the Samsung home screen).", s.Icons));
             if (s.Keys.Count > 0)
                 lines.Add(T("API keys: {0} ({1}), saved on this PC like the Install page's. Keep the code like a password.",
                             s.Keys.Count, string.Join(", ", s.Keys)));

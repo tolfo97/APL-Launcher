@@ -843,19 +843,9 @@
         } catch (e) { /* image from another origin: keep the default colour */ }
     }
 
-    function makeTile(app, row) {
-        var tile = document.createElement("div");
-        tile.className = "tile";
-        tile.dataset.row = row;
-
-        var card = document.createElement("div");
-        card.className = "tile__card";
-
-        var chosen = iconOf(app);
-        if (chosen) {
-            // Change Icon (hold OK): the picture chosen for this app
-            card.style.background = "#111 center / cover no-repeat url('" + escUrl(asset(chosen)) + "')";
-        } else if (app.web) {
+    /* The app's own tile, with no chosen icon over it. */
+    function paintOwnTile(card, app) {
+        if (app.web) {
             card.appendChild(webPlate(app));
         } else if (app.tileHtml) {
             card.innerHTML = app.tileHtml;
@@ -884,6 +874,36 @@
             card.appendChild(img);
         } else {
             card.appendChild(fallbackPlate(app));
+        }
+    }
+
+    function makeTile(app, row) {
+        var tile = document.createElement("div");
+        tile.className = "tile";
+        tile.dataset.row = row;
+
+        var card = document.createElement("div");
+        card.className = "tile__card";
+
+        var chosen = iconOf(app);
+        if (chosen && !iconIsUrl(chosen)) {
+            // Change Icon (hold OK): the picture chosen for this app
+            card.style.background = "#111 center / cover no-repeat url('" + escUrl(asset(chosen)) + "')";
+        } else if (chosen) {
+            /* An image address from Aurora Setup: the app's own tile shows
+               first and stays if the image does not load (no network, a
+               dead address), so a broken icon never leaves a blank card. */
+            paintOwnTile(card, app);
+            var probe = new Image();
+            probe.onload = function () {
+                card.innerHTML = "";
+                card.classList.remove("tile__card--icon");
+                card.style.background = "#111 center / cover no-repeat url('" + escUrl(chosen) + "')";
+            };
+            probe.onerror = function () { /* the app's own tile is already there */ };
+            probe.src = chosen;
+        } else {
+            paintOwnTile(card, app);
         }
 
         var label = document.createElement("div");
@@ -2128,8 +2148,18 @@
         { name: "Hot IPTV", tile: "images/tile-hotiptv.png" }
     ];
     function iconOf(app) { return app && !app.folder ? (APL.sys.pref("appIcons") || {})[app.id] || "" : ""; }
-    /* The picture a tile shows: the chosen one, else the app's own (folders.js, profiles.js). */
-    APL.tileOf = function (app) { var p = iconOf(app); return p ? asset(p) : app && app.tile; };
+    /* A chosen icon is a catalogue picture or, since 1.99.65, an https image
+       address chosen in Aurora Setup (it travels in the AURB1 package;
+       backup.js validates the shape). It changes the tile inside Aurora
+       only, never the Samsung home screen. */
+    function iconIsUrl(p) { return /^https:\/\//i.test(p || ""); }
+    /* The picture a tile shows: the chosen one, else the app's own (folders.js, profiles.js).
+       An address is used as it is; a catalogue picture goes through asset(). */
+    APL.tileOf = function (app) {
+        var p = iconOf(app);
+        if (!p) return app && app.tile;
+        return iconIsUrl(p) ? p : asset(p);
+    };
 
     function iconChoices() {
         var seen = {}, list = [];
@@ -2172,6 +2202,12 @@
             img.src = app.icon;
             art.appendChild(img);
         }, "");
+        if (now && iconIsUrl(now)) {
+            // The image address from Aurora Setup, as the current choice
+            item(APL.t("Image from Aurora Setup"), function (art) {
+                art.style.backgroundImage = "url('" + escUrl(now) + "')";
+            }, now);
+        }
         iconChoices().forEach(function (c) {
             item(c.name, function (art) { art.style.backgroundImage = "url('" + asset(c.tile) + "')"; }, c.tile);
         });

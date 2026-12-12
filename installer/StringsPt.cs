@@ -763,6 +763,7 @@ namespace APL.Setup
             { "Settings this page edits: {0} · Profiles: {1} · YouTube channels: {2}", "Ajustes que esta página edita: {0} · Perfis: {1} · Canais do YouTube: {2}" },
             { "Profiles: {0}", "Perfis: {0}" },
             { "Weather city: {0}", "Cidade do clima: {0}" },
+            { "App icons: {0} (inside Aurora only, not on the Samsung home screen).", "Ícones de aplicativos: {0} (só dentro do Aurora, não na tela inicial da Samsung)." },
             { "API keys: {0} ({1}), saved on this PC like the Install page's. Keep the code like a password.", "Chaves de API: {0} ({1}), salvas neste PC como as da página Instalar. Guarde o código como uma senha." },
             { "Home Assistant token included, kept encrypted on this PC.", "Token do Home Assistant incluído, guardado criptografado neste PC." },
             { "Loading replaces the values here that the code mentions; the rest is kept. Nothing is sent to the TV until you build a package and apply it there.", "Carregar substitui os valores daqui que o código menciona; o resto é mantido. Nada é enviado para a TV até você gerar um pacote e aplicá-lo lá." },
