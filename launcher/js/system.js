@@ -1136,32 +1136,62 @@
         if (!isFinite(n) || Math.floor(n) !== n) throw new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
         return template.replace(/(^|\s)V(?=\s|$)/, "$1" + n);
     }
-    /* Writes then reads back: the value read back is what counts. */
-    function nativeSet(id, value) {
+    /* A note for the confirmation toast when a write needed a hand (Eye
+       Saver turning Intelligent Mode on): read once, then gone. */
+    var nativeNote = "";
+    /* One write, then read back: resolves with what the screen kept. */
+    function nativeWrite(id, value) {
         var d = NATIVE[id];
-        if (PREVIEW) { MOCK_NATIVE[id] = value; return Promise.resolve(value); }
-        // Start on APL Launcher first: it has no D-Bus method, and reading d.set below threw before anything was
-        // written, so OK only showed "…" on every screen (an S90F). The timeout covers the read back too.
-        if (d.home) return withTimeout(homeAppSet(value).then(function (r) { return homeAppCheck(value, r); }), 20000);
         var write = d.vconf ? "vconftool set -f -t int " + d.vconf + " " + Number(value) + " 2>&1" : AVOC + nativeCommand(d.set, value) + " 2>&1";
         /* Keep the write's own answer and give the screen a moment before reading
            back (Game Mode waits 1 s): a D-Bus error used to be discarded, so a
            refusal and our own bad command looked identical (Auto Volume, TV test). */
         return tvExec(write).then(function (w) {
             return new Promise(function (resolve) { setTimeout(resolve, id === "autoVolume" ? 700 : 120); })
-                .then(function () { return nativeGet(id); })
-                .then(function (back) {
-                    if (back === value) return back;
-                    /* No raw tool output in the message, ever: a plain sentence
-                       and where to change it on the Samsung itself. */
-                    if (id === "autoVolume") {
-                        throw new Error(APL.t("The TV kept Auto Volume as it was. If it stays, change it in the Samsung settings, Sound, Expert Settings, Auto Volume; a soundbar or Bluetooth output can lock it there too."));
-                    }
-                    if (id === "eyeSaver") {
-                        throw new Error(APL.t("The TV did not accept Eye Saver Mode from here. On this Samsung it lives in the Samsung settings, General and Privacy, Intelligent Mode, EyeComfort, and it needs the TV clock set. If EyeComfort is not there, this model does not offer it."));
-                    }
-                    throw new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
+                .then(function () { return nativeGet(id); });
+        });
+    }
+    function nativeRefused(id) {
+        /* No raw tool output in the message, ever: a plain sentence
+           and where to change it on the Samsung itself. */
+        if (id === "autoVolume") {
+            return new Error(APL.t("The TV kept Auto Volume as it was. If it stays, change it in the Samsung settings, Sound, Expert Settings, Auto Volume; a soundbar or Bluetooth output can lock it there too."));
+        }
+        if (id === "eyeSaver") {
+            return new Error(APL.t("The TV did not accept Eye Saver Mode from here, even with Intelligent Mode on. This model is listed with EyeComfort: in the Samsung settings, General and Privacy, Intelligent Mode, turn Intelligent Mode on, set the TV clock, and switch EyeComfort there."));
+        }
+        return new Error(APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
+    }
+    /* Writes then reads back: the value read back is what counts. */
+    function nativeSet(id, value) {
+        var d = NATIVE[id];
+        nativeNote = "";
+        if (PREVIEW) { MOCK_NATIVE[id] = value; return Promise.resolve(value); }
+        // Start on APL Launcher first: it has no D-Bus method, and reading d.set below threw before anything was
+        // written, so OK only showed "…" on every screen (an S90F). The timeout covers the read back too.
+        if (d.home) return withTimeout(homeAppSet(value).then(function (r) { return homeAppCheck(value, r); }), 20000);
+        return nativeWrite(id, value).then(function (back) {
+            if (back === value) return back;
+            if (id !== "eyeSaver") throw nativeRefused(id);
+            /* EyeComfort lives inside Intelligent Mode (the e-Manual of this
+               line lists the model with it): with Intelligent Mode off the
+               direct write is refused. Turn Adaptive Picture on — the same
+               switch, readable and reversible — and try once more. If it
+               still refuses, Adaptive Picture goes back as it was. */
+            return nativeGet("adaptive").then(function (adapt) {
+                if (adapt === 1) throw nativeRefused(id);
+                return nativeWrite("adaptive", 1).then(function (adaptBack) {
+                    if (adaptBack !== 1) throw nativeRefused(id);
+                    return nativeWrite(id, value).then(function (back2) {
+                        if (back2 === value) {
+                            nativeNote = APL.t("Intelligent Mode (Adaptive Picture) was turned on for it.");
+                            return back2;
+                        }
+                        return nativeWrite("adaptive", 0).then(function () { throw nativeRefused(id); },
+                                                                  function () { throw nativeRefused(id); });
+                    });
                 });
+            }, function () { throw nativeRefused(id); });
         });
     }
     function withTimeout(p, ms) {
@@ -1223,7 +1253,7 @@
     /* Gradual adjustment (◀ ▶): the displayed value changes right away, the write
        goes out 350 ms after the last key press, one at a time. */
     var tvTimers = {}, tvWriting = {};
-    function tvAdjust(id, delta, onChange) {
+    function tvAdjust(id, delta, onChange, onConfirmed) {
         return tvItem(id).then(function (it) {
             if (!it || !it.writable) throw new Error(APL.t("This setting is not available on this TV."));
             if (it.target === undefined) it.target = it.value;
@@ -1235,8 +1265,9 @@
                 if (it.target === it.value) return;
                 if (PREVIEW) { it.value = it.target; return; }
                 tvWriting[id] = true;
-                tvWrite(it, it.target).then(function () {
+                tvWrite(it, it.target).then(function (back) {
                     tvWriting[id] = false;
+                    if (onConfirmed) onConfirmed(back, it);
                 }, function (e) {
                     tvWriting[id] = false;
                     it.target = it.value;
@@ -1356,8 +1387,10 @@
         noVetro: function () { return noVetro; },
         registerKeys: registerKeys, armSleepTimer: armSleepTimer, readSleepTimer: readSleepTimer,
         vetroGet: vetroGet, vetroPost: vetroPost, exec: tvExec, appsInfo: appsInfo, game: game, runningApps: runningApps,
-        native: { get: nativeGet, set: nativeSet, reset: nativeReset, info: function (id) { return NATIVE[id]; } },
-        _test: { nativeCommand: nativeCommand, cleanText: cleanText, NATIVE: NATIVE },
+        native: { get: nativeGet, set: nativeSet, reset: nativeReset, info: function (id) { return NATIVE[id]; },
+                  note: function () { var n = nativeNote; nativeNote = ""; return n; } },
+        _test: { nativeCommand: nativeCommand, cleanText: cleanText, NATIVE: NATIVE,
+                 nativeWrite: nativeWrite, nativeRefused: nativeRefused },
         isOled: function () { return OLED; },
         PICTURE_MODES: PICTURE_MODES, pictureModeName: pictureModeName, setPictureMode: setPictureMode,
         tvSettings: tvSettings, tvItem: tvItem, tvAdjust: tvAdjust, tvValue: tvValue,

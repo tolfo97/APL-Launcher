@@ -1,8 +1,8 @@
 {
- "version": "1.99.51",
+ "version": "1.99.52",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Settings backup: save and restore your settings as a QR/text code",
+ "notes": "",
  "scripts": [
   "js/diag.js",
   "js/webos.js",
