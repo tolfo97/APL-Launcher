@@ -38,7 +38,7 @@ Home, holding Home and ⏯ over every app need an accessibility service, and **G
 
 The published `.apk` has no API key, and it can't be changed on your PC (it is signed with APL Launcher's own key). The keys are kept by the app instead, in its own storage:
 
-- **On the TV**: *Settings › Appearance › Top Shelf › Online Services*, OK on a key, then type it (Android's keyboard, or the Google TV app on your phone). A TMDB key is checked with TMDB right away, and a refused one never replaces the one already there. *Remove the Typed Keys* removes them.
+- **On the TV**: *Settings › Apps › Online Services* only shows each key as **"Configured ✓"** or "Missing" (lean TV, 1.99.61) — keys are set in Aurora Setup, not typed with the remote. Keys already kept by the app keep working.
 - **From the PC**: APL Launcher Setup sends the keys of its *Install* page (`scripts/install-android.ps1 -Tmdb … -YouTube … -Fanart …`, else the ones the Setup saved). By hand:
   ```
   adb shell am broadcast -a com.knikt.apllauncher.SET_KEYS -n com.knikt.apllauncher/.KeysReceiver --es tmdb <key> --es youtube <key> --es fanart <key>

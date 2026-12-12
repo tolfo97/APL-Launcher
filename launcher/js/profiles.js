@@ -2,10 +2,12 @@
    profiles.js — the household's profiles, as on Apple TV.
 
    Below the time, at the top right: one circle per person (their color,
-   their initial), a check mark on the active profile, "+" to add
-   someone. Each profile keeps its own Home Screen layout, hidden apps,
-   preferences and recent apps (shown here).
-   OK: switch profile. Hold OK: avatar, name, color, delete.
+   their initial) and a check mark on the active profile. Each profile
+   keeps its own Home Screen layout, hidden apps, preferences and
+   recent apps (shown here).
+   OK: switch profile. Creating, renaming, editing or deleting a
+   profile is done in Aurora Setup (lean TV, 1.99.61); the profiles
+   already on the screen keep working exactly as they are.
    Avatars: your own Memoji (the installer takes them from "Pictures\APL
    Launcher avatars" on the PC), Apple's Memoji (downloaded by
    the installer from wimell/tapback-memojis), then 3D animals in the style
@@ -18,13 +20,6 @@
 
     var APL = global.APL, sys = APL.sys, P = sys.profiles;
     var root, grid, recentTitle, recentRow, nav, isOpen = false;
-    // Your Memoji, then Apple's Memoji (local files added by the installer),
-    // then the 3D animals. Without Memoji (no network during install): 3D faces.
-    var CUSTOM = global.APL_CUSTOM_AVATARS || [];
-    var MEMOJI = global.APL_MEMOJI || [];
-    var PEOPLE = ["baby-light", "boy-light", "child-medium-dark", "girl-dark", "girl-medium", "man-bald-medium-dark", "man-beard-medium-light", "man-blonde-hair-medium-light", "man-curly-hair-dark", "man-light", "man-medium-light", "man-red-hair-medium-light", "man-white-hair-light", "old-man-medium", "old-woman-medium-light", "person-beard-medium", "person-dark", "woman-blonde-hair-light", "woman-curly-hair-medium-dark", "woman-dark", "woman-medium", "woman-red-hair-light", "woman-white-hair-medium", "woman-with-headscarf-medium"];
-    var ANIMALS = ["cat-face", "dog-face", "fox", "panda", "koala", "lion", "tiger-face", "monkey-face", "unicorn", "bear", "hamster", "frog", "alien", "robot", "ghost", "rabbit-face"];
-    var AVATARS = CUSTOM.concat(MEMOJI.length ? MEMOJI : PEOPLE, ANIMALS);
     function asset(p) { return global.APL_ASSET ? global.APL_ASSET(p) : p; }
     /* An avatar's image: personal Memoji stay on the screen (never on GitHub) */
     function avatarSrc(k) {
@@ -78,7 +73,9 @@
         document.body.appendChild(root);
         nav = new APL.Nav({
             onSelect: function (i, t) { if (t._run) t._run(); },
-            onLongPress: function (i, t) { if (t._profile) menu(t._profile, t); },
+            onLongPress: function (i, t) {
+                if (t._profile) APL.toast(APL.t("Profiles are created and edited in Aurora Setup. Here you only switch."));
+            },
             onBack: close
         });
     }
@@ -100,10 +97,6 @@
             if (p.id === (focusId || cur.id)) focus = tiles.length;
             grid.appendChild(t); tiles.push(t);
         });
-        var add = el("div", "pitem pitem--add", '<span class="pitem__avatar">' + APL.icon("plus", 52, 2.2) + '</span><span class="pitem__name">' + APL.t("Add") + '</span>');
-        add._run = addProfile;
-        grid.appendChild(add); tiles.push(add);
-
         // The profile's history: its latest apps
         var all = APL.allApps ? APL.allApps() : [], byId = {};
         all.forEach(function (a) { byId[a.id] = a; });
@@ -132,104 +125,6 @@
         close();
     }
 
-    function addProfile() {
-        var p = P.add();
-        render(p.id);
-        rename(p, function () { chooseAvatar(p); });
-    }
-
-    /* Choose an avatar: your Memoji, Apple's, then 3D animals */
-    function chooseAvatar(p) {
-        var box = el("div", "apicker", '<h2 class="apicker__title">' + APL.t("Choose Your Avatar") + '</h2><div class="apicker__scroll"><div class="apicker__grid"></div></div>');
-        var g = box.querySelector(".apicker__grid"), tiles = [], at = 0;
-        AVATARS.forEach(function (k, i) {
-            var t = el("div", "apicker__item");
-            t.style.background = pastel(P.colors[i % P.colors.length]);
-            t.innerHTML = '<img alt="" src="' + avatarSrc(k) + '">';
-            if (k.indexOf("/") > -1) t.classList.add("is-custom");
-            t._key = k; t._color = P.colors[i % P.colors.length];
-            if (k === p.avatar) at = i;
-            g.appendChild(t); tiles.push(t);
-        });
-        document.body.appendChild(box);
-        // The grid scrolls to keep the chosen row on screen (3rd row at the lowest)
-        var ROW = 158;
-        var pick = new APL.Nav({
-            onFocus: function (i, t) {
-                g.style.transform = "translateY(" + (-Math.max(0, Math.round(t.offsetTop / ROW) - 2) * ROW) + "px)";
-            },
-            onSelect: function (i, t) {
-                P.update(p.id, { avatar: t._key, color: t._color });
-                done();
-            },
-            onBack: done
-        });
-        function done() {
-            APL.popNav(pick);
-            if (box.parentNode) box.parentNode.removeChild(box);
-            if (isOpen) render(p.id);
-            paintStatus();
-        }
-        pick.setTiles(tiles);
-        pick.focus(at);
-        APL.pushNav(pick);
-    }
-
-    /* Rename: text field (the screen's keyboard opens) */
-    function rename(p, then) {
-        var box = el("div", "pprompt", '<div class="pprompt__box"><h2 class="pprompt__title">' + APL.t("Profile Name") + '</h2>' +
-            '<input class="pprompt__input" type="text" maxlength="20"><p class="pprompt__hint">' + APL.t("OK to confirm · Back to cancel") + '</p></div>');
-        document.body.appendChild(box);
-        var input = box.querySelector("input"), done = false;
-        input.value = p.name;
-        function finish(ok) {
-            if (done) return;
-            done = true;
-            var v = input.value.trim();
-            if (ok && v) P.update(p.id, { name: v });
-            box.parentNode.removeChild(box);
-            if (isOpen) render(p.id);
-            paintStatus();
-            if (then) then();
-        }
-        input.addEventListener("keydown", function (e) {
-            if (e.keyCode === 13) { e.preventDefault(); e.stopPropagation(); finish(true); }
-            else if (e.keyCode === 27 || e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); finish(false); }
-        });
-        input.addEventListener("blur", function () { setTimeout(function () { finish(true); }, 0); });
-        setTimeout(function () { input.focus(); try { input.select(); } catch (e) {} }, 50);
-    }
-
-    function kidLabel(age) { return +age ? APL.t("Up to {n} years", { n: +age }) : APL.t("Off"); }
-    function kidsMenu(p, t) {
-        var items = [0, 7, 12, 15].map(function (age) {
-            return { label: kidLabel(age), icon: (+p.kid || 0) === age ? "check" : "person", run: function () { P.update(p.id, { kid: age }); render(p.id); paintStatus(); } };
-        });
-        APL.contextMenu.open(t.querySelector(".pitem__avatar") || t, items);
-    }
-    function menu(p, t) {
-        var items = [
-            { label: APL.t("Choose Avatar"), icon: "person", run: function () { chooseAvatar(p); } },
-            { label: APL.t("Rename"), icon: "sliders", run: function () { rename(p); } },
-            { label: APL.t("Change Color"), icon: "sparkle", run: function () {
-                var c = P.colors, k = (c.indexOf(p.color) + 1) % c.length;
-                P.update(p.id, { color: c[k] }); render(p.id); paintStatus();
-            } },
-            // Kids profile: APL TV (and later the other apps of the suite) open in their kids mode for this person
-            { label: APL.t("Kids Profile") + " · " + kidLabel(p.kid), icon: "person", run: function () { kidsMenu(p, t); } }
-        ];
-        if (P.list().length > 1) items.push({ label: APL.t("Delete Profile"), icon: "trash", destructive: true, run: function () {
-            APL.alert({
-                title: APL.t("Delete “{name}”?", { name: p.name }),
-                message: APL.t("Its Home Screen layout, preferences and history will be erased."),
-                buttons: [{ label: APL.t("Delete"), destructive: true, run: function () { P.remove(p.id); render(); paintStatus(); } },
-                          { label: APL.t("Cancel") }],
-                focus: 1
-            });
-        } });
-        APL.contextMenu.open(t.querySelector(".pitem__avatar") || t, items);
-    }
-
     function open() {
         if (!root) buildDom();
         render();
@@ -250,5 +145,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paintStatus);
     else paintStatus();
 
-    APL.profilesUI = { open: open, close: close, isOpen: function () { return isOpen; }, paint: paint, chooseAvatar: chooseAvatar };
+    APL.profilesUI = { open: open, close: close, isOpen: function () { return isOpen; }, paint: paint };
 })(window);
