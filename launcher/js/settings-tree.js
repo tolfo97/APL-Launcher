@@ -598,7 +598,7 @@
                 setupRow(APL.t("Diagnostics"),
                     APL.t("Smart Hub diagnostics — what each app publishes to Samsung's home — and the detailed About are in Aurora Setup.")),
                 opens(action(APL.t("Settings Backup"), function () { if (APL.backup) APL.backup.open(); },
-                    APL.t("Save your settings as a code (QR or text) and restore them on this or another screen. Nothing leaves the TV by itself."), "info"))
+                    APL.t("Save your settings as a code (QR or text), restore them on this or another screen, and apply the configuration package from Aurora Setup. Nothing leaves the TV by itself."), "info"))
             ], APL.t("Sleep, sources, energy, updates, about and support."))
         ], APL.t("All the screen's settings, the Apple TV way."));
     }

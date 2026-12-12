@@ -13,13 +13,37 @@
    code only exists on this screen until the viewer takes it away.
 
    Never in the code, even in the "with API keys" variant:
-   account tokens (Trakt, Spotify, Home Assistant, the remote
-   token, the AniList token inside apl.keys), passwords and every
-   cache. Accounts are reconnected by hand after a restore.
+   account tokens (Trakt, Spotify, the remote token, the AniList
+   token inside apl.keys), passwords and every cache. Accounts
+   are reconnected by hand after a restore. The one exception,
+   since the configuration package (1.99.63): the Home Assistant
+   long-lived token may travel in the warned variant, treated
+   exactly like an API key ("keep it like a password").
 
-   Format v1: JSON { v:1, app:"x.y.z", at:ISO, data:{key:value} }
-   -> a small LZ77 of our own (no library) -> base64url, wrapped
-   as "AURB1.<payload>.<crc32 of the payload, 8 hex digits>".
+   Format v1 (backup, made on the TV): JSON { v:1, app:"x.y.z",
+   at:ISO, data:{key:value} } -> a small LZ77 of our own (no
+   library) -> base64url, wrapped as
+   "AURB1.<payload>.<crc32 of the payload, 8 hex digits>".
+   Restoring a v1 code replaces the settings, as it always did.
+
+   Format v2 (configuration package, Fase 1 of the clean-up):
+   { v:2, kind:"package", app, at, data, native, requests,
+   secrets } in the same AURB1 wrapping. Aurora Setup builds it
+   from setup-settings.json: data is the same map as v1 but
+   partial (only what was edited there; an absent preference
+   keeps the TV's value, so applying merges key by key instead
+   of replacing), native carries the fine picture/sound values,
+   requests the one-off actions (Home Assistant address, search
+   artwork again, remote-button rules, give Home back) and
+   secrets, only in the warned variant, the Home Assistant
+   token; the API keys ride in data.apl.keys, also warned only.
+   Everything is whitelist-checked here before the summary is
+   even shown: a code cannot write outside the lists below.
+   The same code is the three doors (PC Setup, phone Setup
+   later, this TV): Setup also reads a code made here to edit.
+   No network discovery yet: that is Fase 2, after this is
+   proven on a real screen.
+
    For QR codes the whole code is cut in parts of at most 360
    characters, each shown as "AURB1 <i>/<n> <chunk>" (the QR
    encoder tops out around 412 characters).
@@ -71,13 +95,195 @@
         });
         return out;
     }
-    /* The API keys, minus the AniList token: that one is an account token,
-       not a key, and account tokens never travel. */
+    /* The API keys of a v1 backup, minus the AniList token: that one is an
+       account token, not a key, and account tokens never travel. Only the
+       names the launcher knows (KEY_NAMES below) survive either way. */
     function cleanApiKeys(value) {
         var out = {};
         if (!value || typeof value !== "object") return out;
-        Object.keys(value).forEach(function (k) { if (k !== "anilist") out[k] = value[k]; });
+        Object.keys(value).forEach(function (k) {
+            if (KEY_NAMES.indexOf(k) >= 0 && typeof value[k] === "string") out[k] = value[k];
+        });
         return out;
+    }
+    /* ---------- the configuration package (v2): strict whitelists ----------
+       A package is data from another machine, so nothing in it is trusted:
+       every section is rebuilt from the lists below and the rest is counted
+       as ignored. The same lists live in Aurora Setup (installer/Package.cs
+       and SetupValidate); keep them in step. */
+    /* API keys that may travel in the warned variant. "anilist" is absent on
+       purpose: it is an account token, and account tokens never travel. */
+    var KEY_NAMES = ["tmdb", "youtube", "fanart", "trakt", "traktsecret",
+                     "football", "spotify", "omdb", "opensubtitles"];
+    /* Fine picture/sound (system.js NATIVE, SetupValidate.NativeDefs):
+       id -> [min, max, step] for a slider, or the list of choices. */
+    var NATIVE_DEFS = {
+        tint: [0, 30, 1], shadow: [-5, 5, 1], gamma: [-3, 3, 1],
+        blur: [0, 10, 1], judder: [0, 10, 1], contrastUp: [0, 1, 3],
+        colorSpace: [0, 1], colorTone: [1, 2, 5, 6], clarity: [0, 2, 4],
+        balance: [0, 20, 1], eq0: [0, 100, 10], eq1: [0, 100, 10],
+        eq2: [0, 100, 10], eq3: [0, 100, 10], eq4: [0, 100, 10],
+        delay: [0, 250, 10], earc: [0, 1], feedback: [0, 1, 2, 3]
+    };
+    var NATIVE_CHOICES = { contrastUp: 1, colorSpace: 1, colorTone: 1,
+                           clarity: 1, earc: 1, feedback: 1 };
+    var PROFILE_ID_RE = /^p[0-9]+$/;
+    var APP_ID_RE = /^[A-Za-z0-9_.-]+$/;
+    var AURORA_IDS = ["APLauncher.Home", "APLauncher.Overlay", "apl.launcher.overlay"];
+
+    function isObj(v) { return !!v && typeof v === "object" && !(v instanceof Array); }
+    function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+
+    /* One API key, cleaned and shape-checked like liveshelf.js does when a
+       key is typed (1.99.59): a dirty or broken key is dropped, never saved. */
+    function cleanOneKey(name, value) {
+        if (typeof value !== "string") return "";
+        var k = APL.cleanKey ? APL.cleanKey(name, value)
+                             : value.replace(/["'\s]/g, "");
+        if (!k) return "";
+        if (APL.keyFormatOk) return APL.keyFormatOk(name, k) ? k : "";
+        return /^[A-Za-z0-9._-]{8,}$/.test(k) ? k : "";
+    }
+    function cleanKeysMap(value, counter) {
+        var out = {};
+        if (!isObj(value)) return out;
+        Object.keys(value).forEach(function (k) {
+            if (KEY_NAMES.indexOf(k) < 0) { if (counter) counter.ignored++; return; }
+            var v = cleanOneKey(k, value[k]);
+            if (v) out[k] = v;
+            else if (value[k]) { if (counter) counter.ignored++; }
+        });
+        return out;
+    }
+    /* apl.profiles as the TV saves it, rebuilt field by field; null when the
+       shape is not one the TV could have made. */
+    function cleanProfiles(value, counter) {
+        if (!isObj(value) || !(value.list instanceof Array)) return null;
+        if (!value.list.length || value.list.length > 12) return null;
+        var list = [], seen = {}, i, p, name;
+        for (i = 0; i < value.list.length; i++) {
+            p = value.list[i];
+            if (!isObj(p) || typeof p.id !== "string" || !PROFILE_ID_RE.test(p.id) || seen[p.id]) return null;
+            name = typeof p.name === "string" ? p.name.replace(/^\s+|\s+$/g, "") : "";
+            if (!name || name.length > 40) return null;
+            if (typeof p.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(p.color)) return null;
+            seen[p.id] = 1;
+            var one = { id: p.id, name: name, color: p.color };
+            if (typeof p.avatar === "string" && p.avatar &&
+                /^[A-Za-z0-9_.\/-]{1,80}$/.test(p.avatar) && p.avatar.indexOf("..") < 0) one.avatar = p.avatar;
+            else if (p.avatar && counter) counter.ignored++;
+            if (p.kid === 7 || p.kid === 12 || p.kid === 15) one.kid = p.kid;
+            else if (p.kid && counter) counter.ignored++;
+            list.push(one);
+        }
+        var current = typeof value.current === "string" && seen[value.current] ? value.current : list[0].id;
+        return { current: current, list: list };
+    }
+    function cleanNative(value, counter) {
+        var out = {};
+        if (!isObj(value)) return out;
+        Object.keys(value).forEach(function (id) {
+            var def = NATIVE_DEFS[id], v = value[id], ok = false;
+            if (def && isInt(v)) {
+                if (NATIVE_CHOICES[id]) ok = def.indexOf(v) >= 0;
+                else ok = v >= def[0] && v <= def[1] && (v - def[0]) % def[2] === 0;
+            }
+            if (ok) out[id] = v;
+            else if (counter) counter.ignored++;
+        });
+        return out;
+    }
+    /* http(s) address without credentials in it: a password in an address
+       would ride the code in plain sight and land in logs. */
+    function cleanHaUrl(value) {
+        if (typeof value !== "string") return "";
+        var u = value.replace(/^\s+|\s+$/g, "").replace(/\/+$/, "");
+        if (!/^https?:\/\/[^\s'"<>@]+$/i.test(u)) return "";
+        return u;
+    }
+    function cleanRemoteRules(value, counter) {
+        var out = [];
+        if (!(value instanceof Array)) return out;
+        value.slice(0, 16).forEach(function (r) {
+            /* SetupValidate.RemoteRule, same rules: OK (28) is never a
+               shortcut; Home (63) and Play/Pause (244) stay with Aurora. */
+            if (!isObj(r) || !isInt(r.code) || r.code < 1 || r.code > 9999 || r.code === 28 ||
+                typeof r.appId !== "string" || !APP_ID_RE.test(r.appId) ||
+                ((r.code === 63 || r.code === 244) && AURORA_IDS.indexOf(r.appId) < 0)) {
+                if (counter) counter.ignored++;
+                return;
+            }
+            out.push({ code: r.code, appId: r.appId });
+        });
+        if (value.length > 16 && counter) counter.ignored += value.length - 16;
+        return out;
+    }
+    function cleanRequests(value, counter) {
+        var out = {};
+        if (!isObj(value)) return out;
+        Object.keys(value).forEach(function (k) {
+            if (k === "haUrl") {
+                var u = cleanHaUrl(value[k]);
+                if (u) out.haUrl = u; else if (value[k] && counter) counter.ignored++;
+            } else if (k === "artworkSearchAt") {
+                if (typeof value[k] === "string" && value[k]) out.artworkSearchAt = value[k].slice(0, 40);
+                else if (value[k] === true) out.artworkSearchAt = "yes";
+                else if (counter) counter.ignored++;
+            } else if (k === "remoteRules") {
+                var rules = cleanRemoteRules(value[k], counter);
+                if (rules.length) out.remoteRules = rules;
+            } else if (k === "giveHomeBack") {
+                if (value[k] === true) out.giveHomeBack = true;
+                else if (value[k] && counter) counter.ignored++;
+            } else if (counter) counter.ignored++;
+        });
+        return out;
+    }
+    /* Only the Home Assistant token, only in the warned variant, only in the
+       shape Home Assistant issues. Anything else here is ignored. */
+    function cleanSecrets(value, counter) {
+        var out = {};
+        if (!isObj(value)) return out;
+        Object.keys(value).forEach(function (k) {
+            if (k === "haToken" && typeof value[k] === "string" &&
+                /^eyJ[A-Za-z0-9_.-]{40,}$/.test(value[k])) out.haToken = value[k];
+            else if (counter) counter.ignored++;
+        });
+        return out;
+    }
+    /* The partial data map of a package: the three buckets Setup edits, plus
+       apl.keys in the warned variant. A v1-only key (apl.region, the HA
+       layout…) does not belong in a package and is ignored. */
+    function cleanPackageData(value, counter) {
+        var out = {}, known = knownPrefKeys();
+        if (!isObj(value)) return out;
+        Object.keys(value).forEach(function (k) {
+            if (k === "apl.prefs" || (k.indexOf(PROFILE_PREFIX) === 0 &&
+                    PROFILE_ID_RE.test(k.slice(PROFILE_PREFIX.length)))) {
+                if (isObj(value[k])) out[k] = cleanPrefs(value[k], known, counter);
+                else if (counter) counter.ignored++;
+            } else if (k === "apl.profiles") {
+                var profiles = cleanProfiles(value[k], counter);
+                if (profiles) out[k] = profiles;
+                else if (counter) counter.ignored++;
+            } else if (k === API_KEYS) {
+                var keys = cleanKeysMap(value[k], counter);
+                if (Object.keys(keys).length) out[k] = keys;
+            } else if (counter) counter.ignored++;
+        });
+        return out;
+    }
+    /* sanitizePackage(body) -> the package as this TV will apply it, with
+       everything outside the whitelists already gone and counted. */
+    function sanitizePackage(body) {
+        var counter = { ignored: 0 };
+        return {
+            data: cleanPackageData(body.data, counter),
+            native: cleanNative(body.native, counter),
+            requests: cleanRequests(body.requests, counter),
+            secrets: cleanSecrets(body.secrets, counter),
+            ignored: counter.ignored
+        };
     }
     function readValue(raw) {
         /* Most keys hold JSON; a few hold a plain word (apl.region "BR",
@@ -277,6 +483,21 @@
         var payload = b64Encode(lzCompress(utf8Encode(JSON.stringify(body))));
         return "AURB1." + payload + "." + crc32(payload);
     }
+    /* encodePackage(pkg, opts) -> the same AURB1 wrapping, body v2.
+       pkg is { data, native, requests, secrets } as Aurora Setup builds it;
+       it is sanitized first, so even a caller here cannot pack a secret
+       outside the warned lists. */
+    function encodePackage(pkg, opts) {
+        opts = opts || {};
+        var clean = sanitizePackage(pkg || {});
+        var body = { v: 2, kind: "package", app: opts.app || currentVersion(),
+                     at: opts.at || new Date().toISOString(),
+                     data: clean.data, native: clean.native,
+                     requests: clean.requests };
+        if (Object.keys(clean.secrets).length) body.secrets = clean.secrets;
+        var payload = b64Encode(lzCompress(utf8Encode(JSON.stringify(body))));
+        return "AURB1." + payload + "." + crc32(payload);
+    }
     /* parts(code) -> ["AURB1 1/n <chunk>", …], chunks of at most 360 chars. */
     var PART_CHARS = 360;
     function parts(code) {
@@ -335,15 +556,56 @@
         try { body = JSON.parse(json); } catch (e) { return fail("corrupt"); }
         if (!body || typeof body !== "object" || !body.data || typeof body.data !== "object") return fail("corrupt");
         if (typeof body.v !== "number" || body.v < 1) return fail("corrupt");
-        if (body.v > 1) return fail("version", { v: body.v });
+        if (body.v > 2) return fail("version", { v: body.v });
         if (body.app && cmpVersion(body.app, currentVersion()) > 0) {
             return fail("app-newer", { app: body.app, current: currentVersion() });
         }
-        return { ok: true, v: body.v, app: body.app || "", at: body.at || "", data: body.data };
+        if (body.v === 2) {
+            if (body.kind !== "package") return fail("corrupt");
+            /* Sanitized at the door: from here on, the summary, the apply
+               and the execution only ever see whitelisted values. */
+            var clean = sanitizePackage(body);
+            return { ok: true, v: 2, kind: "package", app: body.app || "", at: body.at || "",
+                     data: clean.data, native: clean.native, requests: clean.requests,
+                     secrets: clean.secrets, ignored: clean.ignored };
+        }
+        return { ok: true, v: body.v, kind: "backup", app: body.app || "", at: body.at || "", data: body.data };
     }
-    /* What the confirmation shows before anything is applied. */
+    /* What the confirmation shows before anything is applied. For a package
+       it also says what actually changes on this screen: preference values
+       that differ from the ones saved here, counted and named. */
     function summarize(parsed) {
-        var data = (parsed && parsed.data) || {}, counter = { ignored: 0 }, known = knownPrefKeys();
+        var data = (parsed && parsed.data) || {};
+        if (parsed && parsed.kind === "package") {
+            var prefs = data["apl.prefs"] || {}, changed = [], same = 0, settings = 0;
+            Object.keys(data).forEach(function (k) {
+                if (!isPrefsKey(k) || !isObj(data[k])) return;
+                var here = {};
+                try { here = JSON.parse(store().getItem(k) || "{}") || {}; } catch (e) { here = {}; }
+                Object.keys(data[k]).forEach(function (name) {
+                    settings++;
+                    if (JSON.stringify(here[name]) === JSON.stringify(data[k][name])) same++;
+                    else changed.push(name);
+                });
+            });
+            var list = data["apl.profiles"] && data["apl.profiles"].list;
+            var keys = data[API_KEYS] ? Object.keys(data[API_KEYS]) : [];
+            return { kind: "package", at: parsed.at || "", app: parsed.app || "",
+                     settings: settings, changed: changed, same: same,
+                     profiles: list ? list.length : 0,
+                     profileNames: list ? list.map(function (p) { return p.name; }) : [],
+                     channels: prefs.ytChannels && prefs.ytChannels.length ? prefs.ytChannels.length : 0,
+                     city: prefs.weatherPlace && prefs.weatherPlace.name ? prefs.weatherPlace.name : "",
+                     keys: keys, includesKeys: keys.length > 0,
+                     haUrl: (parsed.requests && parsed.requests.haUrl) || "",
+                     haToken: !!(parsed.secrets && parsed.secrets.haToken),
+                     native: Object.keys(parsed.native || {}),
+                     remoteRules: (parsed.requests && parsed.requests.remoteRules) || [],
+                     artwork: !!(parsed.requests && parsed.requests.artworkSearchAt),
+                     giveHomeBack: !!(parsed.requests && parsed.requests.giveHomeBack),
+                     ignored: parsed.ignored || 0 };
+        }
+        var counter = { ignored: 0 }, known = knownPrefKeys();
         var profiles = 0, channels = 0, items = 0;
         Object.keys(data).forEach(function (k) {
             if (!isWhitelisted(k, true)) { counter.ignored++; return; }
@@ -351,11 +613,11 @@
             if (k.indexOf(PROFILE_PREFIX) === 0) profiles++;
             if (isPrefsKey(k)) cleanPrefs(data[k], known, counter);
         });
-        var prefs = data["apl.prefs"];
-        if (prefs && prefs.ytChannels && prefs.ytChannels.length) channels = prefs.ytChannels.length;
-        var list = data["apl.profiles"] && data["apl.profiles"].list;
-        return { at: parsed.at || "", app: parsed.app || "", items: items,
-                 profiles: list && list.length ? list.length : profiles,
+        var prefs2 = data["apl.prefs"];
+        if (prefs2 && prefs2.ytChannels && prefs2.ytChannels.length) channels = prefs2.ytChannels.length;
+        var list2 = data["apl.profiles"] && data["apl.profiles"].list;
+        return { kind: "backup", at: parsed.at || "", app: parsed.app || "", items: items,
+                 profiles: list2 && list2.length ? list2.length : profiles,
                  channels: channels, includesKeys: !!data[API_KEYS],
                  ignored: counter.ignored };
     }
@@ -365,6 +627,7 @@
        not in the backup are removed, so a restore is the whole household.
        API keys merge (the AniList token here is kept: it never travels). */
     function apply(parsed) {
+        if (parsed && parsed.kind === "package") return applyPackageData(parsed);
         var data = (parsed && parsed.data) || {}, known = knownPrefKeys();
         var counter = { ignored: 0 }, applied = [], removed = [], ls = store(), k, i;
         Object.keys(data).forEach(function (key) {
@@ -393,6 +656,161 @@
            instead of undoing it at the next start. */
         try { ls.setItem("apl.rev", String(Date.now())); } catch (e) {}
         return { applied: applied, ignored: counter.ignored, removed: removed };
+    }
+
+    /* The storage half of a package: merge, never replace. An absent
+       preference keeps the TV's value; a profile bucket keeps its layout,
+       hidden apps and everything Setup does not edit; a profile removed in
+       Setup loses its bucket here, as the restore always did. API keys
+       merge over the ones here (the AniList token here is kept: it never
+       travels). The Home Assistant address/token land in apl.ha.conn, the
+       store ha.js reads, preserving whichever half the package lacks. */
+    function applyPackageData(parsed) {
+        var data = parsed.data || {}, ls = store(), applied = [], removed = [], k;
+        Object.keys(data).forEach(function (key) {
+            if (isPrefsKey(key) && isObj(data[key])) {
+                var here = {};
+                try { here = JSON.parse(ls.getItem(key) || "{}") || {}; } catch (e) { here = {}; }
+                if (!isObj(here)) here = {};
+                Object.keys(data[key]).forEach(function (name) { here[name] = data[key][name]; });
+                writeValue(key, here);
+                applied.push(key);
+            } else if (key === "apl.profiles") {
+                writeValue(key, data[key]);
+                applied.push(key);
+                var keep = {};
+                data[key].list.forEach(function (p) { keep[PROFILE_PREFIX + p.id] = 1; });
+                var existing = [], i;
+                for (i = 0; i < ls.length; i++) { k = ls.key(i); if (k) existing.push(k); }
+                existing.forEach(function (old) {
+                    if (old.indexOf(PROFILE_PREFIX) === 0 && !keep[old] && !(old in data)) {
+                        try { ls.removeItem(old); } catch (e) {}
+                        removed.push(old);
+                    }
+                });
+            } else if (key === API_KEYS) {
+                var keys = {};
+                try { keys = JSON.parse(ls.getItem(API_KEYS) || "{}") || {}; } catch (e) { keys = {}; }
+                Object.keys(data[key]).forEach(function (name) { keys[name] = data[key][name]; });
+                writeValue(key, keys);
+                applied.push(key);
+            }
+        });
+        var haUrl = parsed.requests && parsed.requests.haUrl;
+        var haToken = parsed.secrets && parsed.secrets.haToken;
+        var ha = "";
+        if (haUrl || haToken) {
+            var conn = {};
+            try { conn = JSON.parse(ls.getItem("apl.ha.conn") || "{}") || {}; } catch (e) { conn = {}; }
+            if (!isObj(conn)) conn = {};
+            var url = haUrl || (typeof conn.url === "string" ? conn.url : "");
+            if (url) {
+                var next = { url: url };
+                var token = haToken || (typeof conn.token === "string" ? conn.token : "");
+                if (token) next.token = token;
+                /* Rooms/scenes the viewer arranged here ride along untouched. */
+                ["rooms", "scenes", "refresh", "expires"].forEach(function (f) {
+                    if (conn[f] !== undefined && !haToken) next[f] = conn[f];
+                });
+                ls.setItem("apl.ha.conn", JSON.stringify(next));
+                if (haToken) { try { ls.removeItem("apl.ha.signedout"); } catch (e) {} }
+                ha = haToken ? "url+token" : "url";
+                applied.push("apl.ha.conn");
+            } else ha = "no-url";
+        }
+        try { ls.setItem("apl.rev", String(Date.now())); } catch (e) {}
+        return { applied: applied, ignored: parsed.ignored || 0, removed: removed, ha: ha };
+    }
+
+    /* The acting half of a package, where this screen can reach: fine
+       picture/sound one by one (native.set writes and reads back; what the
+       TV refuses is named, never hidden), remote-button rules through
+       Vetro, give Home back through overlay.js, and the artwork search
+       (cache cleared now, the search itself runs as the launcher restarts
+       with the new settings). Nothing here blocks the settings above:
+       a refusal is reported, the rest still applies. */
+    function executePackage(parsed) {
+        var result = { nativeOk: [], nativeRefused: [], remoteOk: 0, remoteRefused: [],
+                       artwork: false, giveHomeBack: "" };
+        var chain = Promise.resolve();
+        Object.keys(parsed.native || {}).forEach(function (id) {
+            chain = chain.then(function () {
+                if (!APL.sys || !APL.sys.native || !APL.sys.native.set) {
+                    result.nativeRefused.push(id);
+                    return null;
+                }
+                return APL.sys.native.set(id, parsed.native[id]).then(function () {
+                    result.nativeOk.push(id);
+                }, function () { result.nativeRefused.push(id); });
+            });
+        });
+        var rules = (parsed.requests && parsed.requests.remoteRules) || [];
+        if (rules.length) {
+            chain = chain.then(function () {
+                if (!APL.sys || !APL.sys.vetroGet || !APL.sys.vetroPost) {
+                    rules.forEach(function (r) { result.remoteRefused.push(r.code); });
+                    return null;
+                }
+                return APL.sys.vetroGet("/remap").then(function (got) {
+                    var all = (got && got.rules) || [];
+                    rules.forEach(function (want) {
+                        var found = null, i;
+                        for (i = 0; i < all.length; i++) {
+                            var tr = all[i] && all[i].trigger;
+                            if (tr && tr.type === "physical" && String(tr.value) === String(want.code)) found = all[i];
+                        }
+                        var launch = [{ type: "launch", appId: want.appId }];
+                        if (found) { found.enabled = true; found.actions = launch; }
+                        else {
+                            var id = "physical_" + want.code, taken = {};
+                            all.forEach(function (r) { taken[r.id] = 1; });
+                            if (taken[id]) id += "_apl";
+                            all.push({ id: id, enabled: true,
+                                       trigger: { type: "physical", value: String(want.code) },
+                                       actions: launch });
+                        }
+                    });
+                    return APL.sys.vetroPost("/remap", { rules: all }).then(function (r) {
+                        if (r && !r.sent && r.ok) result.remoteOk = rules.length;
+                        else rules.forEach(function (want) { result.remoteRefused.push(want.code); });
+                    });
+                }).then(null, function () {
+                    rules.forEach(function (want) { result.remoteRefused.push(want.code); });
+                });
+            });
+        }
+        if (parsed.requests && parsed.requests.giveHomeBack) {
+            chain = chain.then(function () {
+                if (APL.overlay && APL.overlay.giveHomeBackQuiet) {
+                    return APL.overlay.giveHomeBackQuiet().then(function () {
+                        result.giveHomeBack = "ok";
+                    }, function () { result.giveHomeBack = "refused"; });
+                }
+                result.giveHomeBack = "unavailable";
+                return null;
+            });
+        }
+        return chain.then(function () {
+            if (parsed.requests && parsed.requests.artworkSearchAt) {
+                /* refreshArt clears the found artwork and searches again;
+                   the restart right after carries the search on with the
+                   new settings (the cache is already clean). */
+                if (APL.refreshArt) { try { APL.refreshArt(); result.artwork = true; } catch (e) {} }
+                else if (APL.autoArt && APL.allApps) {
+                    try { APL.autoArt.refresh(APL.allApps(), function () {}); result.artwork = true; } catch (e) {}
+                }
+            }
+            return result;
+        });
+    }
+    /* applyPackage(parsed) -> Promise of the storage result plus `done`,
+       the execution result. */
+    function applyPackage(parsed) {
+        var stored = applyPackageData(parsed);
+        return executePackage(parsed).then(function (done) {
+            stored.done = done;
+            return stored;
+        });
     }
 
     /* ---------- the panel (wpick, like API Keys / My Channels) ---------- */
@@ -467,12 +885,12 @@
         view = "menu";
         fieldEl.blur();
         titleEl.textContent = t("Settings Backup");
-        noteEl.textContent = t("Nothing leaves the TV by itself: the code only exists here until you take it away. Accounts (Trakt, Spotify, Home Assistant) never go in the code; reconnect them after a restore.");
+        noteEl.textContent = t("Nothing leaves the TV by itself: the code only exists here until you take it away. Accounts (Trakt, Spotify, AniList) never go in the code; reconnect them after a restore. A configuration package from Aurora Setup is applied here too, from the same code.");
         qrBox.style.display = "none"; fieldEl.style.display = "none";
         setRows([
             row(t("Create a Backup Code"), t("Settings and profiles, no keys, no accounts.")),
             row(t("Create a Code with API Keys"), t("Keep it like a password. The AniList token stays out.")),
-            row(t("Restore from a Code"), t("Paste a code, or its QR parts one by one.")),
+            row(t("Restore or Apply a Code"), t("A backup from a TV, or a configuration package from Aurora Setup. Paste the code, or its QR parts one by one.")),
             row(t("Back"))
         ], 0);
     }
@@ -506,14 +924,14 @@
     }
     function showImport() {
         view = "import"; pasted = [];
-        titleEl.textContent = t("Restore from a Code");
+        titleEl.textContent = t("Restore or Apply a Code");
         noteEl.textContent = t("Paste the whole code, or one QR part at a time. Nothing changes until you confirm.");
         qrBox.style.display = "none";
         fieldEl.style.display = "";
         fieldEl.readOnly = false;
         fieldEl.value = "";
-        fieldEl.placeholder = t("Paste the backup code");
-        setRows([fieldEl, row(t("Restore")), row(t("Back"))], 0);
+        fieldEl.placeholder = t("Paste the backup or package code");
+        setRows([fieldEl, row(t("Continue")), row(t("Back"))], 0);
         fieldEl.focus();
     }
     function errorText(r) {
@@ -524,6 +942,69 @@
         if (r.error === "parts-conflict") return t("Two different parts claim the same number. Start the paste again. Nothing was changed.");
         if (r.error === "parts") return t("These parts do not belong to the same code. Nothing was changed.");
         return t("That is not a backup code. Nothing was changed.");
+    }
+    /* Friendly names for the summary: the settings Setup edits, in the
+       words of their rows. Anything else shows its own name. */
+    var PREF_LABELS = {
+        weather: "Weather", weatherPlace: "Weather City", watchRegion: "Where to Watch",
+        shelfArt: "App Background", shelfWall: "Wallpaper", ytChannels: "YouTube Channels",
+        ytMine: "YouTube: My Channels", autoArt: "Find artwork online",
+        homeReturn: "Return to the Launcher", aerialHidden: "Aerial Themes and Places",
+        saverShuffleAerial: "Shuffle: Aerial Videos", saverShuffleArt: "Shuffle: App Artwork",
+        saverShufflePhotos: "Shuffle: Photos", saverPhotoUrl: "Photo Album",
+        saverPhotoSecs: "Time per Photo"
+    };
+    var NATIVE_LABELS = {
+        tint: "Tint (G/R)", shadow: "Shadow Detail", gamma: "Gamma",
+        blur: "Blur Reduction", judder: "Judder Reduction", contrastUp: "Contrast Enhancer",
+        colorSpace: "Color Space", colorTone: "Color Tone", clarity: "Picture Clarity",
+        balance: "Balance", eq0: "Equalizer: 100 Hz", eq1: "Equalizer: 300 Hz",
+        eq2: "Equalizer: 1 kHz", eq3: "Equalizer: 3 kHz", eq4: "Equalizer: 10 kHz",
+        delay: "Digital Output Audio Delay", earc: "HDMI-eARC Mode", feedback: "Sound Feedback"
+    };
+    function labels(ids, map) {
+        return ids.map(function (id) { return map[id] ? t(map[id]) : id; }).join(", ");
+    }
+    function packageLines(s) {
+        var lines = [
+            t("Configuration package made on {date} by Aurora Setup {app}.", { date: s.when, app: s.app || "?" }),
+            t("Settings: {n} ({c} change here, {same} already as they are) · Profiles: {p} · YouTube channels: {ch}",
+              { n: s.settings, c: s.changed.length, same: s.same, p: s.profiles, ch: s.channels })
+        ];
+        if (s.changed.length) lines.push(t("Changes: {list}", { list: labels(s.changed, PREF_LABELS) }));
+        if (s.profileNames.length) lines.push(t("Profiles: {list}", { list: s.profileNames.join(", ") }));
+        if (s.city) lines.push(t("Weather city: {city}", { city: s.city }));
+        if (s.keys.length) lines.push(t("API keys: {n} ({list}). Keep this code like a password. The AniList token is never in a code.",
+                                        { n: s.keys.length, list: s.keys.join(", ") }));
+        if (s.haUrl) lines.push(t("Home Assistant address: {url}", { url: s.haUrl }));
+        if (s.haToken) lines.push(t("Includes the Home Assistant token: keep this code like a password."));
+        if (!s.keys.length && !s.haToken) lines.push(t("No API keys, no accounts."));
+        if (s.native.length) lines.push(t("Fine picture and sound: {list}", { list: labels(s.native, NATIVE_LABELS) }));
+        if (s.remoteRules.length) lines.push(t("Remote buttons: {list}", { list: s.remoteRules.map(function (r) {
+            return r.code + " → " + r.appId; }).join(", ") }));
+        if (s.artwork) lines.push(t("Search for artwork again, for all apps."));
+        if (s.giveHomeBack) lines.push(t("Give Home back to Samsung."));
+        lines.push(t("What the package does not mention keeps the value on this screen. Layout and hidden apps of each profile are not touched. Accounts (Trakt, Spotify, AniList) stay connected here."));
+        if (s.ignored) lines.push(t("{n} unknown settings in the code will be ignored.", { n: s.ignored }));
+        return lines;
+    }
+    function packageResultLines(stored) {
+        var done = stored.done || {}, lines = [t("Package applied. Restarting the launcher…")];
+        if (done.nativeOk && done.nativeOk.length)
+            lines.push(t("Fine picture and sound applied: {list}", { list: labels(done.nativeOk, NATIVE_LABELS) }));
+        if (done.nativeRefused && done.nativeRefused.length)
+            lines.push(t("The TV refused: {list}. Try those in the Samsung settings.", { list: labels(done.nativeRefused, NATIVE_LABELS) }));
+        if (done.remoteOk) lines.push(t("Remote buttons: {n} rule(s) saved in Vetro.", { n: done.remoteOk }));
+        if (done.remoteRefused && done.remoteRefused.length)
+            lines.push(t("Remote buttons Vetro did not save: {list}", { list: done.remoteRefused.join(", ") }));
+        if (done.artwork) lines.push(t("Artwork cleared; the search runs again as the launcher restarts."));
+        if (done.giveHomeBack === "ok") lines.push(t("Home is Samsung's again."));
+        if (done.giveHomeBack === "refused" || done.giveHomeBack === "unavailable")
+            lines.push(t("Home could not be given back from here; use Aurora Setup."));
+        if (stored.ha === "no-url") lines.push(t("The Home Assistant token had no address to go with, so it was not saved."));
+        if (stored.removed && stored.removed.length)
+            lines.push(t("Profiles removed here: {n}.", { n: stored.removed.length }));
+        return lines;
     }
     function tryRestore() {
         var text = String(fieldEl.value || "");
@@ -544,8 +1025,33 @@
         pasted = [];
         var s = summarize(r);
         var when = s.at ? new Date(s.at) : null;
+        s.when = when && !isNaN(when.getTime()) ? when.toLocaleString(APL.locale || undefined) : (s.at || "?");
+        if (s.kind === "package") {
+            var doPackage = function () {
+                close();
+                if (APL.toast) APL.toast(t("Applying the package…"), true);
+                applyPackage(r).then(function (stored) {
+                    var lines = packageResultLines(stored);
+                    var restart = function () { global.location.reload(); };
+                    if (APL.alert) {
+                        APL.alert({ title: t("Package Applied"), message: lines.join("\n"), focus: 0,
+                            buttons: [{ label: t("Restart Now"), run: restart }] });
+                        global.setTimeout(function () { if (!isOpen) restart(); }, 30000);
+                    } else {
+                        if (APL.toast) APL.toast(lines.join(" "), true);
+                        global.setTimeout(restart, 2500);
+                    }
+                });
+            };
+            if (APL.alert) {
+                APL.alert({ title: t("Apply This Package?"), message: packageLines(s).join("\n"), focus: 0,
+                    buttons: [{ label: t("Cancel") },
+                              { label: t("Apply"), destructive: true, run: doPackage }] });
+            } else doPackage();
+            return;
+        }
         var lines = [
-            t("Made on {date} by launcher {app}.", { date: when && !isNaN(when.getTime()) ? when.toLocaleString(APL.locale || undefined) : (s.at || "?"), app: s.app || "?" }),
+            t("Made on {date} by launcher {app}.", { date: s.when, app: s.app || "?" }),
             t("Items: {n} · Profiles: {p} · YouTube channels: {c}", { n: s.items, p: s.profiles, c: s.channels }),
             s.includesKeys ? t("Includes API keys (the AniList token is never in a code).") : t("No API keys, no accounts."),
             t("This replaces the settings and profiles on this screen. Accounts stay connected here; on another screen, reconnect them after.")
@@ -601,8 +1107,9 @@
         showMenu();
     }
 
-    APL.backup = { open: open, encode: encode, decode: decode, collect: collect,
-                   apply: apply, parts: parts, summarize: summarize,
+    APL.backup = { open: open, encode: encode, encodePackage: encodePackage,
+                   decode: decode, collect: collect, apply: apply,
+                   applyPackage: applyPackage, parts: parts, summarize: summarize,
                    _test: { lzCompress: lzCompress, lzDecompress: lzDecompress,
                             utf8Encode: utf8Encode, utf8Decode: utf8Decode, crc32: crc32 } };
 })(window);
