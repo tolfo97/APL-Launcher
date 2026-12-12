@@ -27,6 +27,7 @@
     var KEYS = global.APL_KEYS = global.APL_KEYS || {};
     var TMDB = "https://api.themoviedb.org/3", IMG = "https://image.tmdb.org/t/p/";
     var TRAKT = "https://api.trakt.tv";
+    var TRAKT_AUTH = "https://auth.trakt.tv";   /* OAuth routes live on the auth host (Trakt docs) */
     var FOOTBALL = "https://api.football-data.org/v4";
     var CACHE_KEY = "apl.brasil.cache", AUTH_KEY = "apl.trakt.auth";
 
@@ -202,7 +203,10 @@
     }
 
     /* ---------- Trakt ---------- */
-    function traktConfigured() { return !!(KEYS.trakt && KEYS.traktsecret); }
+    /* New Trakt apps are PKCE and issue no Client Secret; the device flow needs only the
+       Client ID. A legacy secret, when present, is still sent on token calls. */
+    function traktConfigured() { return !!KEYS.trakt; }
+    function traktTokenBody(extra) { var b = extra; b.client_id = KEYS.trakt; if (KEYS.traktsecret) b.client_secret = KEYS.traktsecret; return b; }
     function traktAuth() {
         try { return JSON.parse(global.localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { return null; }
     }
@@ -229,10 +233,10 @@
         if (!a.expires || a.expires - Date.now() > 24 * 3600 * 1000) return Promise.resolve(a);
         if (!a.refresh) { traktSaveAuth(null); return Promise.resolve(null); }
         if (traktRefresh) return traktRefresh;
-        traktRefresh = fetchJson(TRAKT + "/oauth/token", {
+        traktRefresh = fetchJson(TRAKT_AUTH + "/oauth/token", {
             method: "POST", headers: traktHeaders(null),
-            body: { refresh_token: a.refresh, client_id: KEYS.trakt, client_secret: KEYS.traktsecret,
-                    redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" }
+            body: traktTokenBody({ refresh_token: a.refresh,
+                    redirect_uri: "urn:ietf:wg:oauth:2.0:oob", grant_type: "refresh_token" })
         }).then(function (d) {
             traktRefresh = null;
             if (!d || !d.access_token) return null;   // no token in the answer: keep the old auth
@@ -734,13 +738,13 @@
     }
     function traktConnect() {
         if (!traktConfigured()) {
-            showPanel("Trakt", APL.t("First type your Trakt Client ID and Client Secret in Settings › Apps › Online Services › API Keys. Create them free at trakt.tv/oauth/applications; they stay only on this TV."),
+            showPanel("Trakt", APL.t("First type your Trakt Client ID in Settings › Apps › Online Services › API Keys. Create it free at trakt.tv/oauth/applications; new apps issue no Client Secret. It stays only on this TV."),
                 [{ label: APL.t("Back"), run: openTrakt }]);
             return;
         }
         var gen = nextGen();
         loading("Trakt", openTrakt);
-        fetchJson(TRAKT + "/oauth/device/code", { method: "POST", headers: traktHeaders(null), body: { client_id: KEYS.trakt } })
+        fetchJson(TRAKT_AUTH + "/oauth/device/code", { method: "POST", headers: traktHeaders(null), body: { client_id: KEYS.trakt } })
             .then(function (d) {
                 if (!alive(gen)) return;
                 var deadline = Date.now() + (d.expires_in || 600) * 1000, interval = Math.max(2, d.interval || 5) * 1000;
@@ -758,8 +762,8 @@
                     }
                     pollTimer = setTimeout(function () {
                         if (!alive(gen)) return;
-                        fetchJson(TRAKT + "/oauth/device/token", { method: "POST", headers: traktHeaders(null),
-                            body: { code: d.device_code, client_id: KEYS.trakt, client_secret: KEYS.traktsecret } })
+                        fetchJson(TRAKT_AUTH + "/oauth/device/token", { method: "POST", headers: traktHeaders(null),
+                            body: traktTokenBody({ code: d.device_code }) })
                             .then(function (tok) {
                                 if (!alive(gen)) return;   // cancelled meanwhile: no auth is saved
                                 if (!tok || !tok.access_token) throw new Error("trakt no token");
@@ -775,7 +779,7 @@
                                 if (e && e.status === 400) { poll(interval); return; }
                                 if (e && e.status === 429) { poll(interval * 2 + 5000); return; }
                                 if (!e || !e.status || e.status >= 500) { poll(interval); return; }
-                                showPanel("Trakt", APL.t("Trakt refused the connection. Check the Client ID and Secret and try again."),
+                                showPanel("Trakt", APL.t("Trakt refused the connection. Check the Client ID and try again."),
                                     [{ label: APL.t("Back"), run: openTrakt }]);
                             });
                     }, delay == null ? interval : delay);
@@ -790,7 +794,7 @@
         nextGen();
         backStack = [];
         if (!traktConfigured()) {
-            showPanel("Trakt", APL.t("Continue Watching, your Watchlist and recommendations from Trakt. First type your Trakt Client ID and Client Secret in Settings › Apps › Online Services › API Keys."),
+            showPanel("Trakt", APL.t("Continue Watching, your Watchlist and recommendations from Trakt. First type your Trakt Client ID in Settings › Apps › Online Services › API Keys."),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }

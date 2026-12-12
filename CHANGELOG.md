@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.55 · 11/12/2026
+
+- **Trakt sem Client Secret.** Aplicativo novo do Trakt entra com PKCE e não emite secret ("Not issued"), então o login por código passa a pedir só o **Client ID** — na TV, no Aurora Setup e nos textos; o campo do secret continua existindo como opcional, para aplicativo antigo, e é enviado quando preenchido. As rotas OAuth do Trakt vão para o host oficial `auth.trakt.tv` (a API continua em `api.trakt.tv`). Não testado com conta real ainda.
+
 ## 1.99.54 · 11/12/2026
 
 - **Aurora Setup completo.** O instalador do Windows vira **Aurora Setup** (`Aurora-Setup.exe`, ícone Arcos): nome, janelas e textos dizem Aurora — com o crédito "Based on APL Launcher by Knikt" no Sobre — e os pacotes da release viram `aurora-*.wgt`/`aurora-overlay-*.tpk` (o Setup ainda aceita os nomes `apl-*` das releases antigas). IDs (`APLauncher` e família), a pasta `%APPDATA%\APL-Launcher` das chaves salvas e o namespace interno ficam como estão, para nada se perder.

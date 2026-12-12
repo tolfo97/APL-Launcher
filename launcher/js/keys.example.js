@@ -12,7 +12,7 @@
             fanart.tv › your profile › API Key
    trakt / traktsecret
             Trakt Continue Watching, Watchlist and recommendations (optional):
-            your own app at trakt.tv/oauth/applications (Client ID + Client Secret)
+            your own app at trakt.tv/oauth/applications (Client ID; secret only on older apps)
    football Brasileirão Série A (optional): free token at football-data.org
             (free plan: delayed scores)
    spotify  Now Playing, controls and playlists (optional): your own app's

@@ -444,6 +444,8 @@ namespace APL.Setup
             { "Continue Watching, Watchlist and recommendations, from your own Trakt app. Sign-in happens on the TV, with a code; it cannot be tested here.",
               "Continuar Assistindo, Lista para Assistir Depois e recomendações, do seu próprio aplicativo no Trakt. O login é na TV, com um código; não dá para testar aqui." },
             { "Trakt Client Secret", "Client Secret do Trakt" },
+            { "Trakt Client Secret (optional)", "Client Secret do Trakt (opcional)" },
+            { "Only for older Trakt apps; new apps sign in with PKCE and issue no secret, so leave it empty. Sign-in happens on the TV, with a code; it cannot be tested here.", "Só para aplicativos antigos do Trakt; aplicativo novo entra com PKCE e não emite secret, então deixe vazio. O login é na TV, com código; não dá para testar aqui." },
             { "The secret of the same Trakt app. Sign-in happens on the TV, with a code; it cannot be tested here.",
               "O segredo do mesmo aplicativo do Trakt. O login é na TV, com um código; não dá para testar aqui." },
             { "football-data.org token", "Token do football-data.org" },
