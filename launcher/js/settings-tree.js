@@ -345,7 +345,7 @@
                 tv("sharpness", APL.t("Sharpness"), APL.t("◀ ▶ to adjust, live.")),
                 tv("color", APL.t("Color"), APL.t("Color saturation. ◀ ▶ to adjust, live.")),
                 menu(APL.t("Eye Care"), "sparkle", [
-                    n("eyeSaver", APL.t("Eye Saver Mode"), APL.t("Reduces blue light. If this TV does not accept it here, EyeComfort is in the Samsung settings, General and Privacy, Intelligent Mode, and needs the TV clock set; some models do not offer it."), ON_OFF),
+                    n("eyeSaver", APL.t("Eye Saver Mode"), APL.t("Reduces blue light. EyeComfort lives inside Intelligent Mode: if that is off, turning this on here turns Adaptive Picture on too. It also needs the TV clock set."), ON_OFF),
                     n("adaptive", APL.t("Adaptive Picture"), APL.t("Adjusts the picture to the light in the room."), ON_OFF)
                 ], APL.t("Eye protection and adaptive picture.")),
                 menu(APL.t("Picture Expert Settings"), "sliders", [
@@ -410,7 +410,22 @@
                         return on.length ? APL.t("Shuffle") + ": " + on.join(", ")
                                          : APL.t("Shuffle, but every source is off: photos show instead");
                     }
-                    return names[m] || names.aerial;
+                    var text = names[m] || names.aerial;
+                    /* Why the last run fell back (screensaver.js keeps the code):
+                       the reason, on the line he can photograph. */
+                    var reasons = {
+                        "aerial-failed": APL.t("last time the Aerial videos did not load, so photos showed"),
+                        "no-aerial": APL.t("last time no Aerial videos were chosen, so photos showed"),
+                        "no-art": APL.t("last time no app artwork was found, so photos showed"),
+                        "photos-failed": APL.t("last time those photos did not load, so the launcher wallpapers showed"),
+                        "art-failed": APL.t("last time that artwork did not load, so photos showed"),
+                        "shuffle-off": APL.t("last time every Shuffle source was off, so photos showed"),
+                        "shuffle-aerial-failed": APL.t("last time the Aerial videos did not load in Shuffle"),
+                        "dark": APL.t("clock on black, as chosen in Type")
+                    };
+                    var reason = APL.screensaver && APL.screensaver.lastReason ? APL.screensaver.lastReason() : "";
+                    if (reason && reasons[reason]) text += " · " + reasons[reason];
+                    return text;
                 }, APL.t("What the screen saver shows now, from Type below and, for Shuffle, its sources. Preview starts it right away.")),
                 visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["shuffle", APL.t("Shuffle")], ["photos", APL.t("Photos")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
                     APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork. Shuffle mixes Aerial, app artwork and photos, like tvOS. Photos shows the launcher wallpapers and your photo album, if you pasted one below.")), "saverType"),

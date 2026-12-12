@@ -24,6 +24,15 @@
    sources are tried https then http, 1080p then 4K, with a short
    watchdog, and every fallback says what happened in the label instead
    of leaving the clock alone on black in silence.
+   1.99.52 (still only the clock on the real TV): the stills were the one
+   place not going through APL_ASSET, so on a screen running the
+   downloaded update over an older package images/backdrops/*.jpg simply
+   was not there and every local picture 404'd into the black layer.
+   Local addresses resolve through APL_ASSET like everywhere else, a
+   drawn gradient base sits under everything from the first frame (no
+   file to fail), the picture layers are transparent when empty instead
+   of opaque black, and the last fallback reason is kept for the
+   Showing line in Settings.
 
    One picture or video at a time, crossfade by opacity only, the
    next still preloaded and nothing else: this is the worst place
@@ -108,8 +117,33 @@
         return out;
     }
 
+    /* Local pictures through APL_ASSET, like every other local image
+       (launcher.js artOf): the downloaded update runs over the installed
+       package, and a picture the package does not have comes from GitHub
+       instead of 404-ing into black. Remote addresses pass through. */
+    function assetUrl(u) { return u && global.APL_ASSET ? global.APL_ASSET(u) : u; }
+    function cssUrl(u) { return "url('" + String(assetUrl(u)).replace(/'/g, "%27").replace(/"/g, "%22") + "')"; }
+
+    /* Why the last run fell back, kept for Settings › Screen Saver › Showing
+       (and for a photo of that line): a code, translated where it is shown. */
+    var lastReason = "";
+    function noteReason(code) {
+        lastReason = code || "";
+        try {
+            if (code) global.localStorage.setItem("apl.saverReason", code);
+            else global.localStorage.removeItem("apl.saverReason");
+        } catch (e) {}
+    }
+    function readReason() {
+        if (lastReason) return lastReason;
+        try { return global.localStorage.getItem("apl.saverReason") || ""; } catch (e) { return ""; }
+    }
+
     function buildDom() {
         root = el("div", "saver");
+        /* The drawn base first: a gradient, no file to load or miss, so the
+           clock is never alone on black whatever else fails. */
+        root.appendChild(el("div", "saver__base"));
         layers = [el("div", "saver__img"), el("div", "saver__img")];
         layers.forEach(function (l) { root.appendChild(l); });
         vids = [el("video", "saver__video"), el("video", "saver__video")];
@@ -172,6 +206,7 @@
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
         if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
+        noteReason("aerial-failed");
         showLabel(APL.t("The Aerial videos did not load here, so photos are showing instead. Check the network, or choose Photos or Shuffle in Settings, Screen Saver, Type."));
         startStills("photos");
     }
@@ -180,6 +215,7 @@
         var a = pickAerial();
         if (!a) {
             if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
+            noteReason("no-aerial");
             showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes."));
             startStills("photos"); return;
         }
@@ -192,6 +228,7 @@
             if (!active || g !== gen) return;
             clearTimeout(watchdog);
             tries = 0;
+            noteReason("");
             root.classList.add("is-video");
             next.classList.add("is-on");
             prev.classList.remove("is-on");
@@ -339,7 +376,7 @@
             if (!active || g !== gen) return;
             if (!ok) { done(false); return; }
             var nextLayer = layers[1 - cur];
-            nextLayer.style.backgroundImage = "url('" + String(item.url).replace(/'/g, "%27").replace(/"/g, "%22") + "')";
+            nextLayer.style.backgroundImage = cssUrl(item.url);
             nextLayer.classList.remove("is-on", "is-pan-a", "is-pan-b");
             void nextLayer.offsetWidth;
             idx++;
@@ -355,14 +392,14 @@
         img.onload = function () { settle(true); };
         img.onerror = function () { settle(false); };
         loadTimer = setTimeout(function () { settle(false); }, 8000);
-        img.src = item.url;
+        img.src = assetUrl(item.url);
     }
     /* Warm only the next still, so its crossfade is ready and nothing more
        is held in memory than the picture on screen and the one after it. */
     function preloadNext(item) {
         if (!item || !item.url) return;
         var img = new Image();
-        img.src = item.url;
+        img.src = assetUrl(item.url);
     }
 
     /* A picture under the clock from the first second, while a video loads
@@ -371,7 +408,7 @@
         var item = pickFrom(photoItems().concat(artItems()), lastId);
         if (!item) item = localPhotos()[0];
         var layer = layers[cur];
-        layer.style.backgroundImage = "url('" + String(item.url).replace(/'/g, "%27").replace(/"/g, "%22") + "')";
+        layer.style.backgroundImage = cssUrl(item.url);
         layer.classList.add("is-on");
     }
     function startArt() { startStills("art"); }
@@ -391,6 +428,7 @@
         var item = bagItems.shift();
         if (!item) {                       // nothing of this kind: the local photos, and say so
             if (kind !== "photos") {
+                noteReason("no-art");
                 showLabel(APL.t("No app artwork was found, so photos are showing instead."));
                 startStills("photos"); return;
             }
@@ -403,6 +441,7 @@
             if (!ok) {
                 if (++fails < 8) { nextStill(kind); return; }
                 fails = 0;
+                noteReason(kind === "photos" ? "photos-failed" : "art-failed");
                 showLabel(kind === "photos"
                     ? APL.t("Those photos did not load, so the launcher wallpapers are showing instead.")
                     : APL.t("That artwork did not load, so photos are showing instead."));
@@ -428,6 +467,7 @@
         if (!active) return;
         var sources = shuffleSources();
         if (!sources.length) {
+            noteReason("shuffle-off");
             showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle."));
             startStills("photos"); return;
         }
@@ -439,7 +479,7 @@
             tries = 0;
             aerialDone = function (ok) {
                 if (!active) return;
-                if (!ok) showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork."));
+                if (!ok) { noteReason("shuffle-aerial-failed"); showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork.")); }
                 nextShuffle();
             };
             nextAerial();
@@ -543,6 +583,7 @@
         if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.blur) ae.blur();
         active = true;
         gen++;
+        noteReason("");
         bagKinds = []; bagItems = []; lastId = ""; lastKind = ""; fails = 0; aerialOk = true; aerialDone = null;
         root.classList.toggle("no-motion", !!sys.pref("reduceMotion"));
         root.classList.add("is-active");
@@ -554,7 +595,7 @@
         root.classList.toggle("is-photos", mode === "photos" || mode === "shuffle");
         if (glassClock) glassClock.apply();                     // its Automatic size and side follow the type
         startMoving();
-        if (mode === "dark") return;
+        if (mode === "dark") { noteReason("dark"); return; }
         startBackdrop();
         if (mode === "aerial" && !sys.PREVIEW_NO_VIDEO) {
             root.classList.add("is-video");
@@ -619,9 +660,11 @@
        before the launcher's hotkey above, so it has to say the viewer is
        there, or the saver comes up over it. */
     APL.screensaver = { start: start, stop: stop, isActive: function () { return active; },
+        lastReason: readReason,
         touch: function () { lastInput = now(); }, editPhotoUrl: editPhotoUrl,
         _test: { shuffled: shuffled, buildBag: buildBag, pickFrom: pickFrom,
                  parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl,
                  localPhotos: localPhotos, artItems: artItems, photoItems: photoItems,
-                 shuffleSources: shuffleSources, MODES: MODES } };
+                 shuffleSources: shuffleSources, MODES: MODES, assetUrl: assetUrl,
+                 noteReason: noteReason, readReason: readReason } };
 })(window);

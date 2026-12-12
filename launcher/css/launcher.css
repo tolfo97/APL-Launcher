@@ -900,10 +900,22 @@ html, body {
     overflow: hidden;
 }
 .saver.is-active { opacity: 1; pointer-events: auto; }
+/* 1.99.52: the drawn base under everything — a gradient, no file to miss,
+   so the clock is never alone on black even if every picture fails.
+   Layer order is explicit: base, pictures, video, shade, clock, label. */
+.saver__base {
+    position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0;
+    background: radial-gradient(90% 80% at 78% 12%, rgba(255, 183, 120, 0.55), rgba(255, 183, 120, 0) 55%),
+                radial-gradient(80% 90% at 12% 88%, rgba(64, 120, 200, 0.65), rgba(64, 120, 200, 0) 60%),
+                linear-gradient(160deg, #2b4a7a 0%, #1a2c50 48%, #0d1830 100%);
+}
 .saver__img {
     position: absolute;
     top: -4%; right: -4%; bottom: -4%; left: -4%;
-    background: #000 center / cover no-repeat;
+    z-index: 1;
+    /* transparent when empty: an opaque black layer hid the base (and a
+       picture that failed to load read as a black screen) */
+    background: transparent center / cover no-repeat;
     opacity: 0;
     transition: opacity 2400ms ease;
 }
@@ -918,9 +930,10 @@ html, body {
    Reduce Motion: no pan (above) and a short crossfade instead of the long one. */
 .saver.is-photos .saver__img { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.14), inset 0 0 180px rgba(0,0,0,0.35); }
 .saver.no-motion .saver__img, .saver.no-motion .saver__video { transition-duration: 400ms; }
-.saver__shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.45)); }
+.saver__shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, rgba(0,0,0,0.45)); }
 .saver__time {
     position: absolute;
+    z-index: 5;
     top: 60px; right: 90px;
     font-size: 44px;
     font-weight: 500;
@@ -929,6 +942,7 @@ html, body {
 }
 .saver__label {
     position: absolute;
+    z-index: 6;
     left: 90px; bottom: 76px;
     font-size: 30px;
     font-weight: 500;
@@ -938,7 +952,7 @@ html, body {
     transition: opacity 1200ms ease;
 }
 .saver__label.is-shown { opacity: 1; }
-.saver.is-dark .saver__img { opacity: 0 !important; }
+.saver.is-dark .saver__img, .saver.is-dark .saver__base, .saver.is-dark .saver__video { opacity: 0 !important; }
 /* Centred on the screen: the box itself, one line high (top: 46% put its top there, the digits ~58 px low) */
 .saver.is-dark .saver__time { top: 50%; right: auto; left: 0; width: 100%; text-align: center; font-size: 150px; font-weight: 300;
     line-height: 1; transform: translateY(-50%); }
@@ -1009,6 +1023,7 @@ html, body {
 /* ===================== SCREEN SAVER: AERIAL VIDEOS ===================== */
 .saver__video {
     position: absolute;
+    z-index: 2;
     top: 0; right: 0; bottom: 0; left: 0;
     width: 100%;
     height: 100%;
@@ -1845,7 +1860,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .bigclock.is-home.bc-vpos-top { top: 24px; }
 .bigclock.is-saver.bc-vpos-top { top: 24px; }   /* the dark / clock-on-black saver stays centered: its rule has more weight */
 /* The screen saver's: at the top (the middle of the screen for the clock on black and the large clock), on the side chosen */
-.bigclock.is-saver { position: absolute; top: 60px; z-index: 3; }
+.bigclock.is-saver { position: absolute; top: 60px; z-index: 5; }
 .bigclock.is-saver.bc-right { right: 90px; }
 .bigclock.is-saver.bc-left { left: 90px; }
 .bigclock.is-saver.bc-center { left: 0; right: 0; }
