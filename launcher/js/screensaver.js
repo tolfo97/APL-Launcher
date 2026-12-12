@@ -33,6 +33,19 @@
    file to fail), the picture layers are transparent when empty instead
    of opaque black, and the last fallback reason is kept for the
    Showing line in Settings.
+   1.99.57 (still only the clock on the Samsung, Showing saying just
+   "Aerial"): onplaying alone no longer puts the video on screen. The
+   video element was opaque black over the still and the gradient, so a
+   video "playing" without a picture (no size, no progress) covered
+   everything and left the clock alone, and starting had already erased
+   the reason. Now the still stays until a real picture is confirmed
+   (a presented frame, time advancing, or playing with a video size —
+   any one of them, so the #77 Samsung check is not repeated: black is
+   only declared when size AND progress AND frames are all missing
+   after a grace period), the watchdog only starts once the relay has
+   answered and src is set (a slow relay no longer eats the sources),
+   and the relay state plus the last Aerial result are kept for the
+   Showing line instead of being erased at start.
 
    One picture or video at a time, crossfade by opacity only, the
    next still preloaded and nothing else: this is the worst place
@@ -52,11 +65,14 @@
        time once online, and that jump looked like 56 years without a key (the screen saver at boot). */
     function now() { return global.performance && performance.now ? performance.now() : Date.now(); }
     var active = false, lastInput = now(), slideTimer = null, watchdog = null, labelTimers = [];
-    var capTimer = null, loadTimer = null, gen = 0;
+    var capTimer = null, loadTimer = null, frameTimer = null, gen = 0;
     var idx = 0, cur = 0, vcur = 0, tries = 0, history = [];
     var mode = "aerial", lastId = "", lastKind = "", bagKinds = [], bagItems = [], fails = 0;
-    var albumItems = [], aerialOk = true, aerialDone = null;
+    var albumItems = [], aerialOk = true, aerialDone = null, aerialFailKind = "";
     var MAX_TRIES = 2, MAX_PHOTOS = 60, AERIAL_SEGMENT = 45000, AERIAL_WATCHDOG = 7000;
+    /* Playing with no size, no progress and no presented frame for this long
+       is a black video, not a slow one (1.99.57). The still shows meanwhile. */
+    var AERIAL_BLACK_MS = 6000, FRAME_POLL_MS = 500;
     var MODES = { aerial: 1, shuffle: 1, photos: 1, art: 1, clock: 1, dark: 1 };
 
     function el(tag, cls) { var e = document.createElement(tag); e.className = cls; return e; }
@@ -124,20 +140,40 @@
     function assetUrl(u) { return u && global.APL_ASSET ? global.APL_ASSET(u) : u; }
     function cssUrl(u) { return "url('" + String(assetUrl(u)).replace(/'/g, "%27").replace(/"/g, "%22") + "')"; }
 
-    /* Why the last run fell back, kept for Settings › Screen Saver › Showing
-       (and for a photo of that line): a code, translated where it is shown. */
-    var lastReason = "";
-    function noteReason(code) {
-        lastReason = code || "";
+    /* The last Aerial result and whether the relay answered, kept for
+       Settings › Screen Saver › Showing (and for a photo of that line):
+       codes, translated where they are shown. 1.99.57: starting the saver
+       no longer erases them — only a new result replaces the old one, so
+       leaving early still leaves something to photograph. relay is "on",
+       "off" (asked, no relay: straight to Apple, whose certificate the
+       screen refuses), "direct" (the PC preview, no relay needed) or ""
+       (not asked yet). result is "aerial-ok", "aerial-black",
+       "aerial-no-relay", "aerial-failed" or one of the stills' codes. */
+    var diag = { relay: "", result: "" };
+    function noteDiag(relayState, result) {
+        if (relayState) diag.relay = relayState;
+        if (result) diag.result = result;
         try {
-            if (code) global.localStorage.setItem("apl.saverReason", code);
-            else global.localStorage.removeItem("apl.saverReason");
+            global.localStorage.setItem("apl.saverDiag", JSON.stringify(diag));
+            if (result) global.localStorage.setItem("apl.saverReason", result);
         } catch (e) {}
     }
-    function readReason() {
-        if (lastReason) return lastReason;
-        try { return global.localStorage.getItem("apl.saverReason") || ""; } catch (e) { return ""; }
+    function readDiag() {
+        if (diag.relay || diag.result) return { relay: diag.relay, result: diag.result };
+        try {
+            var d = JSON.parse(global.localStorage.getItem("apl.saverDiag") || "null");
+            if (d && (d.relay || d.result)) {
+                diag = { relay: d.relay || "", result: d.result || "" };
+                return { relay: diag.relay, result: diag.result };
+            }
+            var legacy = global.localStorage.getItem("apl.saverReason") || "";
+            if (legacy) diag.result = legacy;
+        } catch (e) {}
+        return { relay: diag.relay, result: diag.result };
     }
+    /* A fallback reason: recorded, never erased by an empty code. */
+    function noteReason(code) { if (code) noteDiag("", code); }
+    function readReason() { return readDiag().result || ""; }
 
     function buildDom() {
         root = el("div", "saver");
@@ -166,7 +202,12 @@
         timeEl.textContent = sys.pref("clock24") ? ((h) < 10 ? "0" : "") + h + ":" + m : ((h % 12) || 12) + ":" + m;
     }
 
-    function showLabel(text) {
+    var labelHoldUntil = 0;
+    /* holdMs: a fallback reason stays up for its whole showing — the first
+       still used to overwrite it with "Memories" at once, so the reason
+       was never actually read on screen (found by the 1.99.57 harness). */
+    function showLabel(text, holdMs) {
+        if (holdMs) labelHoldUntil = now() + holdMs;
         labelTimers.forEach(function (t) { clearTimeout(t); });
         labelTimers = [];
         labelEl.classList.remove("is-shown");
@@ -198,17 +239,29 @@
     }
 
     /* A video that doesn't come: the next one. After several failures, the
-       artwork — or, in Shuffle, the other sources for the rest of the run. */
+       photos — or, in Shuffle, the other sources for the rest of the run.
+       The result code says which failure it was (relay missing, black
+       video, or plain not loading), for the Showing line. */
+    function aerialResultCode() {
+        if (!relay.base && !sys.PREVIEW) return "aerial-no-relay";
+        return aerialFailKind === "black" ? "aerial-black" : "aerial-failed";
+    }
     function aerialFailed() {
         clearTimeout(watchdog);
         clearTimeout(capTimer);
+        clearTimeout(frameTimer);
         if (!active) return;
         relayAgain();
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
+        var code = aerialResultCode();
+        noteDiag("", code);
         if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
-        noteReason("aerial-failed");
-        showLabel(APL.t("The Aerial videos did not load here, so photos are showing instead. Check the network, or choose Photos or Shuffle in Settings, Screen Saver, Type."));
+        showLabel(code === "aerial-no-relay"
+            ? APL.t("The Aerial relay is missing here, so photos are showing instead. Reinstall with Aurora Setup, or choose Photos or Shuffle in Settings, Screen Saver, Type.")
+            : code === "aerial-black"
+            ? APL.t("The Aerial video played without a picture here, so photos are showing instead. Check the network, or choose Photos or Shuffle in Settings, Screen Saver, Type.")
+            : APL.t("The Aerial videos did not load here, so photos are showing instead. Check the network, or choose Photos or Shuffle in Settings, Screen Saver, Type."), 9000);
         startStills("photos");
     }
 
@@ -217,27 +270,32 @@
         if (!a) {
             if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
             noteReason("no-aerial");
-            showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes."));
+            showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes.", 9000));
             startStills("photos"); return;
         }
         var next = vids[1 - vcur], prev = vids[vcur], g = gen;
         clearTimeout(watchdog);
         clearTimeout(capTimer);
-        // No picture after 15 s (slow network, format refused): try another video.
-        watchdog = setTimeout(function () { trySource(); }, AERIAL_WATCHDOG);
-        next.onplaying = function () {
-            if (!active || g !== gen) return;
+        clearTimeout(frameTimer);
+        /* 1080p first (it starts sooner and every screen decodes it), then 4K.
+           The still under the video (startBackdrop) and the drawn gradient
+           stay on screen until a real picture is confirmed below: the video
+           element is transparent and not is-on until then, so a video that
+           "plays" in black can no longer cover them (1.99.57). */
+        var sources = [];
+        [a[4], a[3]].forEach(function (u) { if (u && sources.indexOf(u) < 0) sources.push(u); });
+        if (!sources.length) { aerialFailed(); return; }
+        var confirmed = false, playing = false, blackArmed = false;
+        var frameSeen = false, progressed = false, lastTime = -1;
+        function alive() { return active && g === gen; }
+        function confirm() {
+            if (confirmed || !alive()) return;
+            confirmed = true;
             clearTimeout(watchdog);
-            // A picture, not only a clock running: a Fire TV could "play" the 4K HEVC in black (#72). No size or
-            // no progress after 4 s: the other source, then another video. Android only: on Samsung this check
-            // stopped Aerial videos that were playing fine (#77).
-            var at = next.currentTime;
-            if (ANDROID) setTimeout(function () {
-                if (!active || vids[vcur] !== next || !next.onerror) return;
-                if (!next.videoWidth || next.currentTime <= at) next.onerror();
-            }, 4000);
+            clearTimeout(frameTimer);
             tries = 0;
-            noteReason("");
+            aerialFailKind = "";
+            noteDiag(relay.base ? "on" : sys.PREVIEW ? "direct" : "off", "aerial-ok");
             root.classList.add("is-video");
             next.classList.add("is-on");
             prev.classList.remove("is-on");
@@ -245,41 +303,86 @@
             vcur = 1 - vcur;
             lastId = "aerial:" + a[3];
             showLabel(APL.t(a[0]));
+            /* An error after a real picture: the next video, not a frozen frame. */
+            next.onerror = function () {
+                if (!alive() || vids[vcur] !== next) return;
+                clearTimeout(capTimer);
+                if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
+                nextAerial();
+            };
             /* In Shuffle a video is one segment of the mix, not the whole show. */
             if (aerialDone) capTimer = setTimeout(function () {
-                if (!active || g !== gen || !aerialDone) return;
+                if (!alive() || !aerialDone) return;
                 var done = aerialDone; aerialDone = null; done(true);
             }, AERIAL_SEGMENT);
+        }
+        /* A real picture, any one sign of it: a presented frame, the time
+           advancing, or playing with a video size. #77 was the opposite
+           (size OR progress missing killed videos playing fine on Samsung);
+           black below needs every sign missing at once. */
+        function checkFrame() {
+            if (confirmed || !alive()) return;
+            var t = next.currentTime || 0;
+            if ((lastTime >= 0 && t > lastTime + 0.05) || t > 0.3) progressed = true;
+            lastTime = t;
+            if (frameSeen || progressed || (playing && next.videoWidth > 0)) { confirm(); return; }
+            clearTimeout(frameTimer);
+            frameTimer = setTimeout(checkFrame, FRAME_POLL_MS);
+        }
+        function failSource(kind) {
+            if (confirmed || !alive()) return;
+            aerialFailKind = kind;
+            clearTimeout(watchdog);
+            clearTimeout(frameTimer);
+            next.classList.remove("is-on");
+            sources.shift();
+            if (!sources.length) { aerialFailed(); return; }
+            startSource();
+        }
+        function startSource() {
+            playing = false; blackArmed = false;
+            frameSeen = false; progressed = false; lastTime = -1;
+            next.classList.remove("is-on");
+            next.src = http(sources[0]);
+            /* The watchdog counts from src being set, never from asking the
+               relay: a slow bridge used to eat both sources before the first
+               address was even set (1.99.57). */
+            clearTimeout(watchdog);
+            watchdog = setTimeout(function () { failSource("timeout"); }, AERIAL_WATCHDOG);
+            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+            if (next.requestVideoFrameCallback) {
+                try {
+                    next.requestVideoFrameCallback(function () { frameSeen = true; checkFrame(); });
+                } catch (e) {}
+            }
+            clearTimeout(frameTimer);
+            frameTimer = setTimeout(checkFrame, FRAME_POLL_MS);
+        }
+        next.onplaying = function () {
+            if (!alive() || confirmed) return;
+            playing = true;
+            if (!blackArmed) {
+                blackArmed = true;
+                /* Playing, but after the grace still no size, no progress and
+                   no frame: a black video (#72). The other source, then
+                   another video, then photos with the reason. */
+                clearTimeout(watchdog);
+                watchdog = setTimeout(function () { failSource("black"); }, AERIAL_BLACK_MS);
+            }
+            checkFrame();
         };
+        next.onloadeddata = function () { checkFrame(); };
+        next.oncanplay = function () { checkFrame(); };
         next.onended = function () {
-            if (!active || g !== gen) return;
+            if (!alive()) return;
             clearTimeout(capTimer);
             if (aerialDone) { var done = aerialDone; aerialDone = null; done(true); return; }
             nextAerial();
         };
-        /* 1080p first (it starts sooner and every screen decodes it), https
-           before the http downgrade: http only redirects back to https on
-           Apple's CDN, and a screen that refuses the certificate then hangs
-           on a black clock. Each source gets a short watchdog; the still
-           under the video (startBackdrop) means the clock is never alone
-           while this is tried. */
-        var sources = [];
-        [a[4], a[3]].forEach(function (u) { if (u && sources.indexOf(u) < 0) sources.push(u); });
-        if (!sources.length) { aerialFailed(); return; }
-        function trySource() {
-            if (!active || g !== gen) return;
-            clearTimeout(watchdog);
-            sources.shift();
-            if (!sources.length) { aerialFailed(); return; }
-            watchdog = setTimeout(trySource, AERIAL_WATCHDOG);
-            next.src = http(sources[0]);
-            try { var again = next.play(); if (again && again.catch) again.catch(function () {}); } catch (e) {}
-        }
-        next.onerror = function () { if (g === gen) trySource(); };
+        next.onerror = function () { if (g === gen) failSource("error"); };
         withRelay(function () {
-            if (!active || g !== gen) return;
-            next.src = http(sources[0]);
-            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+            if (!alive()) return;
+            startSource();
         });
     }
     /* Where a video is read from. Apple's server is https only since December 2026 (its http address redirects
@@ -291,7 +394,11 @@
         if (!relay.asking) {
             relay.asking = (sys.aerialBase ? sys.aerialBase() : Promise.resolve(null)).then(function (b) {
                 relay.base = b || null; relay.known = true; relay.asking = null;
-            }, function () { relay.base = null; relay.known = true; relay.asking = null; });
+                noteDiag(relay.base ? "on" : sys.PREVIEW ? "direct" : "off", "");
+            }, function () {
+                relay.base = null; relay.known = true; relay.asking = null;
+                noteDiag(sys.PREVIEW ? "direct" : "off", "");
+            });
         }
         relay.asking.then(fn);
     }
@@ -300,13 +407,13 @@
         var u = String(url).replace(/^http:/, "https:");
         return relay.base ? relay.base + u.replace(/^https:\/\/sylvan\.apple\.com\//, "") : u;
     }
-    var ANDROID = !!(APL.platform && APL.platform.name === "android");
 
     function stopVideos() {
         clearTimeout(watchdog);
         clearTimeout(capTimer);
+        clearTimeout(frameTimer);
         (vids || []).forEach(function (v) {
-            v.onplaying = v.onended = v.onerror = null;
+            v.onplaying = v.onended = v.onerror = v.onloadeddata = v.oncanplay = null;
             v.classList.remove("is-on");
             try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
         });
@@ -314,9 +421,10 @@
     /* The still under the video takes over: fade the video out, then stop it. */
     function hideVideos() {
         clearTimeout(capTimer);
+        clearTimeout(frameTimer);
         root.classList.remove("is-video");
         (vids || []).forEach(function (v) {
-            v.onplaying = v.onended = v.onerror = null;
+            v.onplaying = v.onended = v.onerror = v.onloadeddata = v.oncanplay = null;
             v.classList.remove("is-on");
         });
         var g = gen;
@@ -413,7 +521,7 @@
             cur = 1 - cur;
             hideVideos();
             lastId = item.id;
-            showLabel(item.kind === "photos" && !item.name ? APL.t("Memories") : item.name);
+            if (now() >= labelHoldUntil) showLabel(item.kind === "photos" && !item.name ? APL.t("Memories") : item.name);
             done(true);
         }
         img.onload = function () { settle(true); };
@@ -434,9 +542,18 @@
     function startBackdrop() {
         var item = pickFrom(photoItems().concat(artItems()), lastId);
         if (!item) item = localPhotos()[0];
-        var layer = layers[cur];
+        var layer = layers[cur], g = gen;
         layer.style.backgroundImage = cssUrl(item.url);
         layer.classList.add("is-on");
+        /* A backdrop address that does not load must not leave a dark layer
+           over the gradient: swap in a local backdrop (through APL_ASSET);
+           if even that fails, the drawn gradient is what shows. */
+        var img = new Image();
+        img.onerror = function () {
+            if (!active || g !== gen || layer !== layers[cur]) return;
+            layer.style.backgroundImage = cssUrl(localPhotos()[0].url);
+        };
+        img.src = assetUrl(item.url);
     }
     function startArt() { startStills("art"); }
     function startStills(kind) {
@@ -456,7 +573,7 @@
         if (!item) {                       // nothing of this kind: the local photos, and say so
             if (kind !== "photos") {
                 noteReason("no-art");
-                showLabel(APL.t("No app artwork was found, so photos are showing instead."));
+                showLabel(APL.t("No app artwork was found, so photos are showing instead.", 9000));
                 startStills("photos"); return;
             }
             bagItems = shuffled(localPhotos());
@@ -471,7 +588,7 @@
                 noteReason(kind === "photos" ? "photos-failed" : "art-failed");
                 showLabel(kind === "photos"
                     ? APL.t("Those photos did not load, so the launcher wallpapers are showing instead.")
-                    : APL.t("That artwork did not load, so photos are showing instead."));
+                    : APL.t("That artwork did not load, so photos are showing instead."), 9000);
                 bagItems = [];
                 if (kind === "photos") { albumItems = []; startStills("photos"); return; }
                 startStills("photos");
@@ -495,7 +612,7 @@
         var sources = shuffleSources();
         if (!sources.length) {
             noteReason("shuffle-off");
-            showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle."));
+            showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle.", 9000));
             startStills("photos"); return;
         }
         bagKinds = bagKinds.filter(function (k) { return sources.indexOf(k) !== -1; });
@@ -506,7 +623,7 @@
             tries = 0;
             aerialDone = function (ok) {
                 if (!active) return;
-                if (!ok) { noteReason("shuffle-aerial-failed"); showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork.")); }
+                if (!ok) { showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork.", 9000)); }
                 nextShuffle();
             };
             nextAerial();
@@ -601,7 +718,9 @@
     }
 
     /* ---------- start / stop ---------- */
-    function start() {
+    /* forceMode: Preview in Settings › Screen Saver › Type shows the focused
+       type in full screen without changing the chosen one. */
+    function start(forceMode) {
         if (active) return;
         if (!root) buildDom();
         /* The connect form leaves the focus in a text field, and the launcher
@@ -610,12 +729,12 @@
         if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && ae.blur) ae.blur();
         active = true;
         gen++;
-        noteReason("");
+        /* The last result stays until a new one replaces it (1.99.57). */
         bagKinds = []; bagItems = []; lastId = ""; lastKind = ""; fails = 0; aerialOk = true; aerialDone = null;
         root.classList.toggle("no-motion", !!sys.pref("reduceMotion"));
         root.classList.add("is-active");
         clock();
-        mode = sys.pref("screensaverStyle") || "aerial";
+        mode = MODES[forceMode] ? forceMode : sys.pref("screensaverStyle") || "aerial";
         if (!MODES[mode]) mode = "aerial";
         root.classList.toggle("is-dark", mode === "dark");
         root.classList.toggle("is-clock", mode === "clock");
@@ -625,8 +744,9 @@
         if (mode === "dark") { noteReason("dark"); return; }
         startBackdrop();
         if (mode === "aerial" && !sys.PREVIEW_NO_VIDEO) {
-            root.classList.add("is-video");
-            tries = 0;
+            /* is-video comes with the confirmed picture (nextAerial), not
+               before it: until then the still and gradient are the show. */
+            tries = 0; aerialFailKind = "";
             nextAerial();
         } else if (mode === "shuffle") {
             loadAlbum();
@@ -687,13 +807,14 @@
        before the launcher's hotkey above, so it has to say the viewer is
        there, or the saver comes up over it. */
     APL.screensaver = { start: start, stop: stop, isActive: function () { return active; },
-        lastReason: readReason,
+        lastReason: readReason, diag: readDiag,
         touch: function () { lastInput = now(); }, editPhotoUrl: editPhotoUrl,
         _test: { shuffled: shuffled, buildBag: buildBag, pickFrom: pickFrom,
                  parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl,
                  localPhotos: localPhotos, artItems: artItems, photoItems: photoItems,
                  shuffleSources: shuffleSources, MODES: MODES, assetUrl: assetUrl,
-                 noteReason: noteReason, readReason: readReason } };
+                 noteReason: noteReason, readReason: readReason,
+                 noteDiag: noteDiag, readDiag: readDiag } };
 
     /* ---------- Aerial behind the Home Screen ----------
        Settings › Appearance › Top Shelf › Wallpaper › Aerial (Video) (30/11: a video behind the Home Screen is
@@ -702,7 +823,7 @@
        as in the screen saver. They play only with the Home Screen in front: not under an app, the screen
        saver (which plays its own) or a trailer. The 1080p H.264 copy: one 4K HEVC decode the whole time
        left the screen less smooth, and under the glass and the shade the 4K shows no more. */
-    var home = { el: null, vids: null, cur: 0, on: false, tries: 0, watchdog: 0, pausedAt: 0, history: [] };
+    var home = { el: null, vids: null, cur: 0, on: false, tries: 0, watchdog: 0, frame: 0, pausedAt: 0, history: [] };
     function homeBuild() {
         home.el = el("div", "homeaerial");
         home.vids = [el("video", "homeaerial__video"), el("video", "homeaerial__video")];
@@ -731,36 +852,82 @@
         if (!a) return;
         var next = home.vids[1 - home.cur], prev = home.vids[home.cur], sources = [a[4], a[3]].filter(Boolean);
         clearTimeout(home.watchdog);
-        home.watchdog = setTimeout(homeFailed, 15000);
-        next.onplaying = function () {
+        clearTimeout(home.frame);
+        /* As in the screen saver (1.99.57): the drawn gradient shows until a
+           real picture is confirmed, the watchdog counts from src being set
+           (not from asking the relay), and black needs size, progress and
+           frames all missing after the grace period. */
+        var confirmed = false, playing = false, blackArmed = false;
+        var frameSeen = false, progressed = false, lastTime = -1;
+        function confirm() {
+            if (confirmed || !home.on) return;
+            confirmed = true;
             clearTimeout(home.watchdog);
-            var at = next.currentTime;
-            if (ANDROID) setTimeout(function () {
-                if (!home.on || home.vids[home.cur] !== next || !next.onerror) return;
-                if (!next.videoWidth || next.currentTime <= at) next.onerror();
-            }, 4000);
+            clearTimeout(home.frame);
             home.tries = 0;
+            noteDiag(relay.base ? "on" : sys.PREVIEW ? "direct" : "off", "aerial-ok");
+            home.el.classList.add("is-on");
             next.classList.add("is-on");
             prev.classList.remove("is-on");
             setTimeout(function () { if (home.vids[home.cur] === next) { try { prev.pause(); prev.removeAttribute("src"); prev.load(); } catch (e) {} } }, 2600);
             home.cur = 1 - home.cur;
-        };
-        next.onended = homeNext;
-        next.onerror = function () {
+            next.onerror = function () { if (home.on && home.vids[home.cur] === next) homeNext(); };
+        }
+        function checkFrame() {
+            if (confirmed || !home.on) return;
+            var t = next.currentTime || 0;
+            if ((lastTime >= 0 && t > lastTime + 0.05) || t > 0.3) progressed = true;
+            lastTime = t;
+            if (frameSeen || progressed || (playing && next.videoWidth > 0)) { confirm(); return; }
+            clearTimeout(home.frame);
+            home.frame = setTimeout(checkFrame, FRAME_POLL_MS);
+        }
+        function failSource() {
+            if (confirmed || !home.on) return;
+            clearTimeout(home.watchdog);
+            clearTimeout(home.frame);
+            next.classList.remove("is-on");
             sources.shift();
-            if (!sources.length || !home.on) { homeFailed(); return; }
+            if (!sources.length) { homeFailed(); return; }
+            startSource();
+        }
+        function startSource() {
+            playing = false; blackArmed = false;
+            frameSeen = false; progressed = false; lastTime = -1;
+            next.classList.remove("is-on");
             next.src = http(sources[0]);
-            try { var again = next.play(); if (again && again.catch) again.catch(function () {}); } catch (e) {}
+            clearTimeout(home.watchdog);
+            home.watchdog = setTimeout(failSource, 15000);
+            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+            if (next.requestVideoFrameCallback) {
+                try { next.requestVideoFrameCallback(function () { frameSeen = true; checkFrame(); }); } catch (e) {}
+            }
+            clearTimeout(home.frame);
+            home.frame = setTimeout(checkFrame, FRAME_POLL_MS);
+        }
+        next.onplaying = function () {
+            if (!home.on || confirmed) return;
+            playing = true;
+            if (!blackArmed) {
+                blackArmed = true;
+                clearTimeout(home.watchdog);
+                home.watchdog = setTimeout(failSource, AERIAL_BLACK_MS);
+            }
+            checkFrame();
         };
+        next.onloadeddata = function () { checkFrame(); };
+        next.oncanplay = function () { checkFrame(); };
+        next.onended = homeNext;
+        next.onerror = function () { failSource(); };
         withRelay(function () {
             if (!home.on || next.onerror === null) return;
-            next.src = http(sources[0]);
-            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+            startSource();
         });
     }
-    /* Three videos that won't come (no network): the layers stay black, and it tries again in five minutes */
+    /* Three videos that won't come (no network): the gradient stays, and it tries again in five minutes */
     function homeFailed() {
         clearTimeout(home.watchdog);
+        clearTimeout(home.frame);
         if (!home.on) return;
         relayAgain();
         if (++home.tries < 3) { homeNext(); return; }
@@ -772,8 +939,9 @@
         if (!home.el) return;
         home.on = false;
         clearTimeout(home.watchdog);
+        clearTimeout(home.frame);
         home.vids.forEach(function (v) {
-            v.onplaying = v.onended = v.onerror = null;
+            v.onplaying = v.onended = v.onerror = v.onloadeddata = v.oncanplay = null;
             v.classList.remove("is-on");
             try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
         });
