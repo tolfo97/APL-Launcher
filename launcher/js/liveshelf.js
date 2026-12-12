@@ -36,7 +36,7 @@
        read happens once, at start-up, before the first shelf is asked for. */
     (function altKeys() {
         var K = global.APL_KEYS = global.APL_KEYS || {};
-        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.traktsecret && K.football && K.spotify && K.omdb && K.anilist && K.opensubtitles) || !global.tizen || !global.XMLHttpRequest) return;
+        if ((K.tmdb && K.youtube && K.fanart && K.trakt && K.football && K.spotify && K.omdb && K.anilist && K.opensubtitles) || !global.tizen || !global.XMLHttpRequest) return;
         function fill(text) {
             var m, re = /\b(traktsecret|tmdb|youtube|fanart|trakt|football|spotify|omdb|anilist|opensubtitles)\s*:\s*"([A-Za-z0-9_.-]+)"/g;
             while ((m = re.exec(String(text || "")))) {
@@ -63,13 +63,13 @@
         { id: "fanart", name: "Fanart.tv", use: "Title logos and backgrounds", url: "https://fanart.tv/get-an-api-key/",
           check: function (k) { return "https://webservice.fanart.tv/v3/movies/603?api_key=" + encodeURIComponent(k); } },
         /* Brazil (1.99.42, apis-brasil.js): the user's own Trakt app and football-data.org token.
-           Trakt needs both halves of the app for the device-code login; each is checked on its own
-           (the Client ID as the api key of a public call; the Secret cannot be tried alone, so it is
-           kept as typed and the login is what proves the pair). */
+           Trakt device-code login needs only the Client ID (new apps are PKCE, no secret);
+           the Client ID is checked as the api key of a public call. The optional legacy
+           Secret cannot be tried alone and is kept as typed. */
         { id: "trakt", name: "Trakt Client ID", use: "Continue Watching, Watchlist and recommendations", url: "https://trakt.tv/oauth/applications",
           check: function (k) { return "https://api.trakt.tv/shows/trending?limit=1"; },
           headers: function (k) { return { "trakt-api-version": "2", "trakt-api-key": k }; } },
-        { id: "traktsecret", name: "Trakt Client Secret", use: "Connects your Trakt account (with the Client ID)", url: "https://trakt.tv/oauth/applications" },
+        { id: "traktsecret", name: "Trakt Client Secret (optional)", use: "Only for older Trakt apps; new apps issue no secret", url: "https://trakt.tv/oauth/applications" },
         { id: "football", name: "football-data.org", use: "Brasileirão: next match, results and table (free plan, delayed scores)", url: "https://www.football-data.org/client/register",
           check: function (k) { return "https://api.football-data.org/v4/competitions/BSA"; },
           headers: function (k) { return { "X-Auth-Token": k }; } },

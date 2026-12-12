@@ -260,7 +260,7 @@
                             menu(APL.t("Accounts"), "person", [
                                 menu("Trakt", "play", [
                                     opens(action(APL.t("Open Trakt"), function () { if (APL.brasil) APL.brasil.openTrakt(); },
-                                        APL.t("Continue Watching, your Watchlist and recommendations. Type the Client ID and Client Secret below, then connect with a code on your phone (trakt.tv/activate)."), "play")),
+                                        APL.t("Continue Watching, your Watchlist and recommendations. Type the Client ID below (the Client Secret is optional; new Trakt apps issue none), then connect with a code on your phone (trakt.tv/activate)."), "play")),
                                     keyRow("trakt"), keyRow("traktsecret")
                                 ], APL.t("Continue Watching, Watchlist, recommendations.")),
                                 menu("Spotify", "music", [
