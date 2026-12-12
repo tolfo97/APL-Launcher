@@ -102,7 +102,7 @@ try {
 
     # ---------- compile ----------
     $refs = @('mscorlib.dll', 'System.dll', 'System.Core.dll', 'System.Xml.dll', 'System.Xaml.dll', 'System.Net.Http.dll',
-              'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll',
+              'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'System.Security.dll',
               'WPF\PresentationFramework.dll', 'WPF\PresentationCore.dll', 'WPF\WindowsBase.dll')
     $rsp = New-Object Collections.Generic.List[string]
     $rsp.AddRange([string[]]@('/nologo', '/nostdlib+', '/target:winexe', '/optimize+', '/langversion:7.3',

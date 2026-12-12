@@ -7,6 +7,7 @@
 | Message or symptom | Fix |
 |---|---|
 | *Tizen Studio is not found* | Install Tizen Studio **with the CLI**, then install again. |
+| *Cannot create the default security profile directory* (or *Access denied* while building) | Tizen Studio's folders (for example `C:	izen-studio-data` and `C:	izen-studio	ools`) belong to the administrators and refuse your account. Close APL Launcher Setup, right-click it and choose *Run as administrator*, then install again. Since installer version 25 it says so before building (#74). |
 | *Author password* prompt | The certificate's `.pwd` files are encrypted, so the installer uses a Tizen security profile instead. Create the profile in Certificate Manager, or let the installer use your Apps2Samsung certificate. |
 | Black Home Screen with only the clock, no apps (Tizen 6.x) | Fixed in 1.0.9: the screen's browser engine ignored a CSS property and every icon was 0×0. The update arrives by itself; or install the latest release again. |
 | *APL Launcher couldn't start* (or a black screen before 1.0.8) | The launcher met an error while starting. Take a photo of the message, with the TV model and Tizen version, and open an issue on GitHub. |

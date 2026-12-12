@@ -203,6 +203,7 @@
         clearTimeout(watchdog);
         clearTimeout(capTimer);
         if (!active) return;
+        relayAgain();
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
         if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
@@ -227,6 +228,14 @@
         next.onplaying = function () {
             if (!active || g !== gen) return;
             clearTimeout(watchdog);
+            // A picture, not only a clock running: a Fire TV could "play" the 4K HEVC in black (#72). No size or
+            // no progress after 4 s: the other source, then another video. Android only: on Samsung this check
+            // stopped Aerial videos that were playing fine (#77).
+            var at = next.currentTime;
+            if (ANDROID) setTimeout(function () {
+                if (!active || vids[vcur] !== next || !next.onerror) return;
+                if (!next.videoWidth || next.currentTime <= at) next.onerror();
+            }, 4000);
             tries = 0;
             noteReason("");
             root.classList.add("is-video");
@@ -255,7 +264,7 @@
            under the video (startBackdrop) means the clock is never alone
            while this is tried. */
         var sources = [];
-        [a[4], a[3]].forEach(function (u) { if (u) { sources.push(u); sources.push(http(u)); } });
+        [a[4], a[3]].forEach(function (u) { if (u && sources.indexOf(u) < 0) sources.push(u); });
         if (!sources.length) { aerialFailed(); return; }
         function trySource() {
             if (!active || g !== gen) return;
@@ -263,17 +272,35 @@
             sources.shift();
             if (!sources.length) { aerialFailed(); return; }
             watchdog = setTimeout(trySource, AERIAL_WATCHDOG);
-            next.src = sources[0];
+            next.src = http(sources[0]);
             try { var again = next.play(); if (again && again.catch) again.catch(function () {}); } catch (e) {}
         }
         next.onerror = function () { if (g === gen) trySource(); };
-        next.src = sources[0];
-        try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+        withRelay(function () {
+            if (!active || g !== gen) return;
+            next.src = http(sources[0]);
+            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+        });
     }
-
-    /* Over http: over https, Apple's certificate is recognized neither by the screen nor by a browser, and
-       no video starts. These are public videos, with no account or personal data. */
-    function http(url) { return url ? url.replace(/^https:/, "http:") : ""; }
+    /* Where a video is read from. Apple's server is https only since December 2026 (its http address redirects
+       there), with a certificate the screens don't know: the launcher's service on the screen relays it
+       (sys.aerialBase, asked once and again after a failure). Android and the PC preview: straight from Apple. */
+    var relay = { base: null, known: false, asking: null };
+    function withRelay(fn) {
+        if (relay.known) { fn(); return; }
+        if (!relay.asking) {
+            relay.asking = (sys.aerialBase ? sys.aerialBase() : Promise.resolve(null)).then(function (b) {
+                relay.base = b || null; relay.known = true; relay.asking = null;
+            }, function () { relay.base = null; relay.known = true; relay.asking = null; });
+        }
+        relay.asking.then(fn);
+    }
+    function relayAgain() { relay.known = false; if (sys.aerialAgain) sys.aerialAgain(); }
+    function http(url) {
+        var u = String(url).replace(/^http:/, "https:");
+        return relay.base ? relay.base + u.replace(/^https:\/\/sylvan\.apple\.com\//, "") : u;
+    }
+    var ANDROID = !!(APL.platform && APL.platform.name === "android");
 
     function stopVideos() {
         clearTimeout(watchdog);
@@ -667,4 +694,108 @@
                  localPhotos: localPhotos, artItems: artItems, photoItems: photoItems,
                  shuffleSources: shuffleSources, MODES: MODES, assetUrl: assetUrl,
                  noteReason: noteReason, readReason: readReason } };
+
+    /* ---------- Aerial behind the Home Screen ----------
+       Settings › Appearance › Top Shelf › Wallpaper › Aerial (Video) (30/11: a video behind the Home Screen is
+       among the most asked for in every launcher). The Top Shelf layers are see-through then (genart.js gives
+       the wallpaper the css "transparent"), and two videos under them follow each other with a crossfade,
+       as in the screen saver. They play only with the Home Screen in front: not under an app, the screen
+       saver (which plays its own) or a trailer. The 1080p H.264 copy: one 4K HEVC decode the whole time
+       left the screen less smooth, and under the glass and the shade the 4K shows no more. */
+    var home = { el: null, vids: null, cur: 0, on: false, tries: 0, watchdog: 0, pausedAt: 0, history: [] };
+    function homeBuild() {
+        home.el = el("div", "homeaerial");
+        home.vids = [el("video", "homeaerial__video"), el("video", "homeaerial__video")];
+        home.vids.forEach(function (v) {
+            v.muted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+            v.preload = "auto";
+            home.el.appendChild(v);
+        });
+        // Under every Top Shelf layer: they are added before #bgA, so the very start of the page is under them all
+        document.body.insertBefore(home.el, document.body.firstChild);
+    }
+    function homePick() {
+        var off = sys.pref("aerialHidden");
+        var list = (global.APL_AERIALS || []).filter(function (a) { return off.indexOf(a[1]) === -1 && off.indexOf(a[0]) === -1; });
+        if (!list.length) return null;
+        var h = new Date().getHours(), night = h < 7 || h >= 20;
+        var pool = list.filter(function (a) { return (night ? a[2] === "night" : a[2] !== "night") && home.history.indexOf(a[4]) === -1; });
+        if (!pool.length) { home.history = []; pool = list; }
+        var a = pool[Math.floor(Math.random() * pool.length)];
+        home.history.push(a[4]); if (home.history.length > 30) home.history.shift();
+        return a;
+    }
+    function homeNext() {
+        if (!home.on) return;
+        var a = homePick();
+        if (!a) return;
+        var next = home.vids[1 - home.cur], prev = home.vids[home.cur], sources = [a[4], a[3]].filter(Boolean);
+        clearTimeout(home.watchdog);
+        home.watchdog = setTimeout(homeFailed, 15000);
+        next.onplaying = function () {
+            clearTimeout(home.watchdog);
+            var at = next.currentTime;
+            if (ANDROID) setTimeout(function () {
+                if (!home.on || home.vids[home.cur] !== next || !next.onerror) return;
+                if (!next.videoWidth || next.currentTime <= at) next.onerror();
+            }, 4000);
+            home.tries = 0;
+            next.classList.add("is-on");
+            prev.classList.remove("is-on");
+            setTimeout(function () { if (home.vids[home.cur] === next) { try { prev.pause(); prev.removeAttribute("src"); prev.load(); } catch (e) {} } }, 2600);
+            home.cur = 1 - home.cur;
+        };
+        next.onended = homeNext;
+        next.onerror = function () {
+            sources.shift();
+            if (!sources.length || !home.on) { homeFailed(); return; }
+            next.src = http(sources[0]);
+            try { var again = next.play(); if (again && again.catch) again.catch(function () {}); } catch (e) {}
+        };
+        withRelay(function () {
+            if (!home.on || next.onerror === null) return;
+            next.src = http(sources[0]);
+            try { var p = next.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+        });
+    }
+    /* Three videos that won't come (no network): the layers stay black, and it tries again in five minutes */
+    function homeFailed() {
+        clearTimeout(home.watchdog);
+        if (!home.on) return;
+        relayAgain();
+        if (++home.tries < 3) { homeNext(); return; }
+        home.tries = 0;
+        homeStop();
+        home.pausedAt = now() + 5 * 60000;
+    }
+    function homeStop() {
+        if (!home.el) return;
+        home.on = false;
+        clearTimeout(home.watchdog);
+        home.vids.forEach(function (v) {
+            v.onplaying = v.onended = v.onerror = null;
+            v.classList.remove("is-on");
+            try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {}
+        });
+        home.el.classList.remove("is-on");
+    }
+    function homeWanted() {
+        return !!(APL.wallpapers && APL.wallpapers.isVideo && APL.wallpapers.isVideo()) && !sys.PREVIEW_NO_VIDEO &&
+               document.visibilityState !== "hidden" && !active && !APL.ccOverlay &&
+               !(APL.trailer && APL.trailer.playing && APL.trailer.playing());
+    }
+    function homeCheck() {
+        var want = homeWanted();
+        if (want && !home.on && now() >= home.pausedAt) {
+            if (!home.el) homeBuild();
+            home.on = true;
+            home.el.classList.add("is-on");
+            homeNext();
+        } else if (!want && home.on) {
+            homeStop();
+        }
+    }
+    setInterval(homeCheck, 2000);
+    document.addEventListener("visibilitychange", homeCheck);
+    APL.homeAerial = { check: homeCheck, isOn: function () { return home.on; } };
 })(window);

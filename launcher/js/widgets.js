@@ -454,12 +454,14 @@
     }
     function safeUrl(u) { return /^https?:\/\/[^\s'"<>]+$/.test(String(u || "")) ? String(u) : ""; }
     function pick(data, key) { var v = data && data[key]; return v && /^[A-Za-z0-9_.:|-]{1,80}$/.test(String(v)) ? { key: key, value: String(v) } : null; }
-    /* Opens the app with one piece of app control data (APL TV: resume=<title>, channel=<channel>) */
+    /* Opens the app with one piece of app control data (APL TV: resume=<title>, channel=<channel>), plus the
+       profile in use (sys.profiles.appData: APL TV opens on the same person) */
     function launchWith(app, launch) {
-        // LG: the same data as launch parameters ({"resume": "…"}, {"channel": "…"}); Android: as an Intent extra
+        var params = {}, extra = APL.sys.profiles && APL.sys.profiles.appData ? APL.sys.profiles.appData(app.id) : null;
+        params[launch.key] = launch.value;              // first: an older Android launcher sends only the first one
+        Object.keys(extra || {}).forEach(function (k) { params[k] = extra[k]; });
+        // LG: the same data as launch parameters ({"resume": "…"}, {"channel": "…"}); Android: as Intent extras
         if ((sys.platform === "webos" || sys.platform === "android") && APL.platform && APL.platform.launch) {
-            var params = {};
-            params[launch.key] = launch.value;
             if (APL.sys.profiles) APL.sys.profiles.noteLaunch(app.id);
             APL.platform.launch(app.id, params).catch(function () { APL.openApp(app); });
             return;
@@ -467,7 +469,7 @@
         try {
             var T = global.tizen;
             var ctl = new T.ApplicationControl("http://tizen.org/appcontrol/operation/default", null, null, null,
-                                               [new T.ApplicationControlData(launch.key, [launch.value])]);
+                                               Object.keys(params).map(function (k) { return new T.ApplicationControlData(k, [String(params[k])]); }));
             if (APL.sys.profiles) APL.sys.profiles.noteLaunch(app.id);
             T.application.launchAppControl(ctl, app.id, function () {}, function () { APL.openApp(app); });
         } catch (e) { APL.openApp(app); }

@@ -125,7 +125,7 @@ namespace APL
                         Program.Note("autorun: Autorun Smart Hub on again (" + why + "): " + output.Trim());
                         return;
                     }
-                    catch (Exception ex) { if (i == 0) Program.Note("autorun on: " + ex.Message + ", trying again"); }
+                    catch (Exception ex) { if (i < 6) Program.Note("autorun on: " + ex.Message + ", trying again"); }
                     await Task.Delay(EveryMs);
                 }
                 Program.Note("autorun on: Vetro never answered, at the next start");

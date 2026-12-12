@@ -339,11 +339,13 @@
                 global.tizen.application.launch(id, function () { resolve(); },
                     function (e) { reject(new Error((e && e.message) || global.APL.t("Can't launch the app"))); });
             }
+            // APL TV: the profile in use goes with it (sys.profiles.appData), opened or brought back
+            var data = global.APL.sys.profiles && global.APL.sys.profiles.appData ? global.APL.sys.profiles.appData(id) : null;
             // Already open: it comes back as it was. Without SkipReload, the screen reloads
             // the whole web app (and TizenTube starts over from scratch through TizenBrew).
             global.APL.sys.runningApps().then(function (ids) {
-                if (ids.indexOf(id) === -1) { plain(); return; }
-                resumeApp(id, resolve, plain);
+                if (ids.indexOf(id) === -1) { if (data) withData(id, data, false, resolve, plain); else plain(); return; }
+                resumeApp(id, resolve, plain, data);
             }, plain);
         });
     }
@@ -365,11 +367,14 @@
             if (!/launched/.test(String(r.output || ""))) throw new Error(global.APL.t("Can't launch the app"));
         });
     }
-    function resumeApp(id, ok, failed) {
+    function resumeApp(id, ok, failed, data) { withData(id, data, true, ok, failed); }
+    /* Opens the app through an app control: SkipReload to bring it back as it was, plus any data */
+    function withData(id, data, skipReload, ok, failed) {
         try {
-            var T = global.tizen;
-            var ctl = new T.ApplicationControl("http://tizen.org/appcontrol/operation/default", null, null, null,
-                                               [new T.ApplicationControlData("SkipReload", ["Yes"])]);
+            var T = global.tizen, list = [];
+            if (skipReload) list.push(new T.ApplicationControlData("SkipReload", ["Yes"]));
+            Object.keys(data || {}).forEach(function (k) { list.push(new T.ApplicationControlData(k, [String(data[k])])); });
+            var ctl = new T.ApplicationControl("http://tizen.org/appcontrol/operation/default", null, null, null, list);
             T.application.launchAppControl(ctl, id, function () { ok(); }, failed);
         } catch (e) { failed(); }
     }

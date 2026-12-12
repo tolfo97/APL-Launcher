@@ -90,6 +90,7 @@
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
         ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt
+        shelfFamily: true,          //   with nothing for adults in it (liveshelf.js family())
         visualEffects: PREVIEW,     // blur / glass: costly on the screen, off by default
         gameWanted: false,          // Game Mode requested (applied when switching to an input)
         ccHintCount: 0,             // number of times the Control Center tip has been shown
@@ -133,6 +134,7 @@
     var PROFILE_KEYS = { hiddenApps: 1, appOrder: 1, clock24: 1, showHint: 1, reduceMotion: 1, dnd: 1,
                          uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1,
                          saverShuffleAerial: 1, saverShuffleArt: 1, saverShufflePhotos: 1, saverPhotoUrl: 1, saverPhotoSecs: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
+                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1, liveShelf: 1, shelfFamily: 1, hubShelf: 1, recentApps: 1,
                          appearance: 1, folders: 1, aerialHidden: 1, smartHubTileSet: 1 };
     DEFAULTS.recentApps = [];
     var COLORS = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];
@@ -497,6 +499,15 @@
             return true;
         },
         onChange: function (fn) { profileListeners.push(fn); },
+        /* APL TV opens on the same person: the profile in use goes with every opening (app control data on
+           Samsung, launch parameters on LG, Intent extras on Android). null for any other app. */
+        appData: function (appId) {
+            if (appId !== "APLTVMedia.TV" && appId !== "com.knikt.apltv") return null;
+            var p = currentProfile() || {};
+            return { profile: String(p.id || "p1"), profileName: String(p.name || "").slice(0, 60),
+                     profileColor: /^#[0-9a-fA-F]{6}$/.test(p.color || "") ? String(p.color) : "",
+                     profileKid: String([7, 12, 15].indexOf(+p.kid) >= 0 ? +p.kid : 0) };      // Kids Profile: 0, or the age
+        },
         /* History: the last apps opened by this profile */
         noteLaunch: function (appId) {
             var r = (pref("recentApps") || []).filter(function (x) { return x !== appId; });
@@ -873,6 +884,26 @@
     // Bridge started early: Control Center and Settings respond right away
     if (!PREVIEW && !P) setTimeout(function () { vetroAlive(); }, 4000);
 
+    /* Apple's Aerial videos (screensaver.js): Apple's server is https only since December 2026, with a
+       certificate the screens don't know. The launcher's service on the screen relays them (LG: webos/service/
+       aerial.js; Samsung: bridge/service.js or the .NET bridge, opened on the first ask). null: straight from
+       Apple (Android, the PC preview). */
+    var aerialAsk = null;
+    function aerialBase() {
+        if (P && P.aerialBase) return P.aerialBase();
+        if (P || PREVIEW || !tz) return Promise.resolve(null);
+        if (!aerialAsk) {
+            aerialAsk = bridgeRequest("GET", "/aerial-relay", "", 10000).then(function (r) {
+                var port = 0;
+                try { port = JSON.parse(r.body).port || 0; } catch (e) {}
+                if (!port) throw new Error("no relay");
+                return "http://127.0.0.1:" + port + "/aerial/";
+            });
+            // Asked again next time when it failed (an older bridge, a busy port)
+            aerialAsk.catch(function () { aerialAsk = null; });
+        }
+        return aerialAsk.catch(function () { return null; });
+    }
     /* Settings › Support › About This Screen: how the launcher reaches Vetro. Through the bridge it reads the
        answers; without it orders still go out (Bluetooth connects) but nothing can be read back, so the
        picture settings say Unavailable. For reports (issue #21, Tizen 6.5). */
@@ -970,6 +1001,7 @@
                 return { id: p.id, writable: true, value: byId[p.id].value, min: p.min, max: p.max, coded: !!p.coded, def: p };
             });
             tvAt = Date.now(); tvPending = null;
+            pictureSeen(tvCache);
             return tvCache;
         }, function (e) { tvPending = null; throw e; });
         return tvPending;
@@ -1003,7 +1035,7 @@
                             next = next.then(function () { return tvWrite(it, old[it.id].value); });
                         }
                     });
-                    return next.then(function () { tvCache = null; return back; });
+                    return next.then(function () { tvCache = null; setPref("pictureModeKept", back); return back; });
                 });
             });
         });
@@ -1028,7 +1060,50 @@
         }, function () { if (tries < 5) setTimeout(function () { cleanLeftPictures(tries + 1); }, 20000); });
     }
     if (tz && !P) setTimeout(function () { if (!noVetro) cleanLeftPictures(0); }, 10000);
+    /* The Picture Mode after a power-on (#68). On a Frame 2022 with Start on APL Launcher, every power-on left
+       the screen on Standard, and only opening Samsung's home put the chosen mode back: the screen loads it when
+       its own home starts, which then never runs. The launcher keeps the last mode it saw outside a power-on,
+       and right after one (the launcher's start, or its timers frozen for minutes by the standby) it puts that
+       mode back if the screen came up on Standard. Standard chosen on purpose is kept too, as the mode seen. */
+    var STANDARD = 65537, pictureTick = Date.now(), pictureWokeAt = Date.now();
+    function pictureAfterPowerOn(tries) {
+        if (PREVIEW || P || noVetro) return Promise.resolve("skipped");
+        tries = tries || 0;
+        var kept = pref("pictureModeKept");
+        return tvSettings(true).then(function (list) {
+            var it = null;
+            list.forEach(function (x) { if (x.id === "pictureMode") it = x; });
+            if (!it) return "no picture mode";
+            if (typeof kept !== "number" || kept === STANDARD || it.value !== STANDARD) return "kept " + it.value;
+            // The mode alone, with its own saved backlight and contrast: unlike a choice in Settings, nothing
+            // is taken over from Standard (on an M8 that turned a backlight of 0 into 30)
+            return tvWrite(it, kept).then(function (back) { tvCache = null; return "put back " + back; });
+        }).then(function (what) { try { console.log("[apl] picture mode after power-on: " + what); } catch (e) {} return what; },
+            function (e) {
+                // Vetro can take a while to answer after a power-on: a few more tries
+                if (tries < 5) setTimeout(function () { pictureAfterPowerOn(tries + 1); }, 10000);
+                return "failed: " + (e && e.message);
+            });
+    }
+    function pictureSeen(list) {
+        // A mode read well after a power-on is the one the person uses (Game Mode forces its own: not kept)
+        if (Date.now() - pictureWokeAt < 120000) return;
+        (list || []).forEach(function (x) {
+            if (x.id === "pictureMode" && x.value !== GAME_PICTURE && PICTURE_MODES.some(function (m) { return m[0] === x.value; })
+                && pref("pictureModeKept") !== x.value) setPref("pictureModeKept", x.value);
+        });
+    }
+    if (tz && !P) {
+        setTimeout(function () { pictureAfterPowerOn(0); }, 6000);
+        setInterval(function () {
+            var now = Date.now();
+            // Timers stop while the screen sleeps: a gap of minutes is a wake-up
+            if (now - pictureTick > 180000) { pictureWokeAt = now; setTimeout(function () { pictureAfterPowerOn(0); }, 4000); }
+            pictureTick = now;
+        }, 15000);
+    }
 
+    /* The pictures a stopped launcher left in /tmp. Each picture the page makes into a blob: URL (the Top Shelf's
     /* Game Mode: the screen accepts it once an input (HDMI, USB-C) has been shown since
        power-on. Before that, the request is held (gameWanted) and sent when switching to an input. */
     var game = {
@@ -1382,7 +1457,7 @@
         setDefault: function (k, v) { DEFAULTS[k] = v; },     // another platform's defaults (android.js)
         audio: audio, network: network, product: product, display: display, storage: storage, hdr: hdr,
         remoteKey: remoteKey, openSamsungSettings: openSamsungSettings, sleepNow: sleepNow,
-        switchSource: switchSource, vetroAlive: vetroAlive, vetroLink: vetroLink,
+        switchSource: switchSource, vetroAlive: vetroAlive, vetroLink: vetroLink, aerialBase: aerialBase, aerialAgain: function () { aerialAsk = null; },
         vetroUrl: vetroUrl, vetroPort: function () { return vetroPortNum; },
         noVetro: function () { return noVetro; },
         registerKeys: registerKeys, armSleepTimer: armSleepTimer, readSleepTimer: readSleepTimer,
@@ -1392,7 +1467,7 @@
         _test: { nativeCommand: nativeCommand, cleanText: cleanText, NATIVE: NATIVE,
                  nativeWrite: nativeWrite, nativeRefused: nativeRefused },
         isOled: function () { return OLED; },
-        PICTURE_MODES: PICTURE_MODES, pictureModeName: pictureModeName, setPictureMode: setPictureMode,
+        PICTURE_MODES: PICTURE_MODES, pictureModeName: pictureModeName, setPictureMode: setPictureMode, pictureAfterPowerOn: pictureAfterPowerOn,
         tvSettings: tvSettings, tvItem: tvItem, tvAdjust: tvAdjust, tvValue: tvValue,
         name: NAME, original: ORIGINAL,
         version: (global.APL_UPDATE && global.APL_UPDATE.running) || "1.0.0"

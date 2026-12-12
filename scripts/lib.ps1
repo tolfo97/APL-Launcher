@@ -160,6 +160,15 @@ function Get-VetroPort {
     return 8099
 }
 
+# Vetro 0.5 and later with pairing on answers 401 to unpaired devices (#75). APL Launcher Setup pairs the PC with the
+# code shown on the screen and passes its key in APL_VETRO_TOKEN. Every Invoke-RestMethod of these scripts that sets no
+# headers of its own goes to the screen (Vetro, or the TV's own API on port 8001); the calls to GitHub and the other
+# services set their own -Headers, and the downloads use Invoke-WebRequest: the key never goes there. Windows
+# PowerShell does not give a default-value block the address yet, so it can't be filtered by address here.
+if ("$env:APL_VETRO_TOKEN" -match '^[0-9a-f]{64}$') {
+    $PSDefaultParameterValues['Invoke-RestMethod:Headers'] = @{ Authorization = "Bearer $env:APL_VETRO_TOKEN" }
+}
+
 function Test-Vetro {
     param([string]$Ip)
     try {

@@ -58,10 +58,20 @@ namespace APL
 
         public Program() : base("", WindowMode.Transparent) { }
 
+        protected override void OnTerminate()
+        {
+            Note("closed by the screen");
+            base.OnTerminate();
+        }
+
         protected override void OnCreate()
         {
             base.OnCreate();
             VetroPort.Log = Note;
+            // Why this app stops, for the log: it was gone after a wake, with nothing said (30/11)
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Note("crash: " + e.ExceptionObject);
+            TaskScheduler.UnobservedTaskException += (s, e) => { Note("lost task: " + e.Exception?.GetBaseException().Message); e.SetObserved(); };
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => Note("exiting");
             Window win = Window.Instance;
             win.BackgroundColor = new Color(0f, 0f, 0f, 0f);
 #if TIZEN6
@@ -360,8 +370,35 @@ namespace APL
             else if (onHome) OpenLauncher();
             Press press = await Classify(key.Time);
             if (press == Press.Long) OpenControlCenter(key);
-            else if (press == Press.Double) { if (launcherFront) await LauncherKey(Green); else OpenLauncher("switcher"); }
-            else if (!onHome) OpenLauncher();
+            else if (press == Press.Double) { await LeaveInput(key); if (launcherFront) await LauncherKey(Green); else OpenLauncher("switcher"); }
+            else if (!onHome) { await LeaveInput(key); OpenLauncher(); }
+        }
+
+        /// <summary>
+        /// Leaving an input (HDMI, USB-C) for the launcher. The input stays the screen's source behind the launcher
+        /// and every app opened from it, and so do its picture settings: Game Mode and a console's backlight stayed
+        /// on in the launcher and YouTube (seen on the M8: Game Mode on, Game picture, back on the launcher 13 s
+        /// later). Changing the source to TV puts the screen's own settings back (M8: Game Mode off, Dynamic). The
+        /// source viewer comes to the front for that, and takes it again if the launcher opens within 2 s: so the
+        /// launcher opens 1.5 s later. Only on the Smart Monitors: they have no tuner, so the TV source is silent;
+        /// on a TV it would play a channel meanwhile.
+        /// </summary>
+        private const string SourceViewer = "org.tizen.tv-viewer";
+        private static async Task LeaveInput(Vetro.KeyEvent key)
+        {
+            if (key.Foreground != SourceViewer) return;
+            Note("Home from an input: leaving it");
+            try
+            {
+                // The screen's own description says "Smart Monitor" (M8: "32&quot; Smart Monitor M8")
+                string output = await Vetro.ExecWhenReady("if curl -s -m 2 http://127.0.0.1:8001/api/v2/ 2>/dev/null | grep -q 'Smart Monitor'; then " +
+                                                          "/usr/bin/app_launcher -s " + SourceViewer + " change_source '0' sourceType '0' sourceName 'TV' " +
+                                                          "__K_EX_LAUNCH_REQUESTOR user >/dev/null 2>&1; echo left; fi");
+                if (!output.Contains("left")) { Note("Home from an input: not a Smart Monitor, the input stays"); return; }
+                Note("Home from an input: back to the TV source, its picture settings stay with it");
+                await Task.Delay(1500);
+            }
+            catch (Exception ex) { Note("leave input: " + ex.Message); }
         }
 
         private async Task<Press> Classify(DateTime start)

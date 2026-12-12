@@ -6,9 +6,9 @@
    by it when needed and when the screen starts) makes the request on its behalf
    and sends the answer back. At start-up, it also opens the launcher.
 
-   Security: NO network port is opened. The launcher and this service
-   talk through trusted Tizen "message ports": only apps
-   signed with the same certificate as this package can use them.
+   Security: the launcher and this service talk through trusted Tizen "message ports": only apps
+   signed with the same certificate as this package can use them. The one port opened is for Apple's
+   Aerial videos (below), on this screen only (127.0.0.1), and relays nothing else.
    Only the paths the launcher needs are relayed. The service
    stops on its own after 15 minutes without a request.
 
@@ -26,6 +26,7 @@
 "use strict";
 
 var http = require("http");
+var https = require("https");
 var fs = require("fs");
 var os = require("os");
 
@@ -312,6 +313,11 @@ function onMessage(data, attached) {
         });
         return;
     }
+    // Apple's Aerial videos: the relay below is opened, and its port given back
+    if (/^\/aerial-relay(\?|$)/.test(path)) {
+        startAerial(function (ok) { answer(id, ok ? 200 : 503, JSON.stringify({ port: ok ? AERIAL_PORT : 0 }), attached); });
+        return;
+    }
     if (!ALLOWED.test(path) || (method !== "GET" && method !== "POST")) {
         answer(id, 404, '{"error":"not relayed"}', attached);
         return;
@@ -319,6 +325,78 @@ function onMessage(data, attached) {
     withPort(function () {
         vetro(method, path, Buffer.from(body || "", "utf8"), 150000, function (status, text) { answer(id, status, text, attached); });
     });
+}
+
+/* ---------- Apple's Aerial videos (#72, #77) ----------
+   Apple's server (sylvan.apple.com) only answers over https since December 2026, with a certificate from
+   Apple's own authority that the screen's browser doesn't know: no Aerial video started any more. Fetched
+   here over https with Apple's root certificate checked (the official one, apple.com/appleca, SHA-256
+   B0:B1:73:0E:CB:C7:FF:45:05:14:2C:49:F1:29:5E:6E:DA:6B:CA:ED:7E:2C:68:C5:BE:91:B5:A1:10:01:F0:24), and served
+   on this screen only (127.0.0.1), the player's range requests passed on. Only Apple's Aerial videos go
+   through. The server is opened when the launcher first asks (/aerial-relay). Same code as
+   webos/service/aerial.js and, in C#, overlay/bridge/Program.cs. */
+var APPLE_ROOT_CA = "-----BEGIN CERTIFICATE-----\n" +
+    "MIIEuzCCA6OgAwIBAgIBAjANBgkqhkiG9w0BAQUFADBiMQswCQYDVQQGEwJVUzET\n" +
+    "MBEGA1UEChMKQXBwbGUgSW5jLjEmMCQGA1UECxMdQXBwbGUgQ2VydGlmaWNhdGlv\n" +
+    "biBBdXRob3JpdHkxFjAUBgNVBAMTDUFwcGxlIFJvb3QgQ0EwHhcNMDYwNDI1MjE0\n" +
+    "MDM2WhcNMzUwMjA5MjE0MDM2WjBiMQswCQYDVQQGEwJVUzETMBEGA1UEChMKQXBw\n" +
+    "bGUgSW5jLjEmMCQGA1UECxMdQXBwbGUgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkx\n" +
+    "FjAUBgNVBAMTDUFwcGxlIFJvb3QgQ0EwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAw\n" +
+    "ggEKAoIBAQDkkakJH5HbHkdQ6wXtXnmELes2oldMVeyLGYne+Uts9QerIjAC6Bg+\n" +
+    "+FAJ039BqJj50cpmnCRrEdCju+QbKsMflZ56DKRHi1vUFjczy8QPTc4UadHJGXL1\n" +
+    "XQ7Vf1+b8iUDulWPTV0N8WQ1IxVLFVkds5T39pyez1C6wVhQZ48ItCD3y6wsIG9w\n" +
+    "tj8BMIy3Q88PnT3zK0koGsj+zrW5DtleHNbLPbU6rfQPDgCSC7EhFi501TwN22IW\n" +
+    "q6NxkkdTVcGvL0Gz+PvjcM3mo0xFfh9Ma1CWQYnEdGILEINBhzOKgbEwWOxaBDKM\n" +
+    "aLOPHd5lc/9nXmW8Sdh2nzMUZaF3lMktAgMBAAGjggF6MIIBdjAOBgNVHQ8BAf8E\n" +
+    "BAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUK9BpR5R2Cf70a40uQKb3\n" +
+    "R01/CF4wHwYDVR0jBBgwFoAUK9BpR5R2Cf70a40uQKb3R01/CF4wggERBgNVHSAE\n" +
+    "ggEIMIIBBDCCAQAGCSqGSIb3Y2QFATCB8jAqBggrBgEFBQcCARYeaHR0cHM6Ly93\n" +
+    "d3cuYXBwbGUuY29tL2FwcGxlY2EvMIHDBggrBgEFBQcCAjCBthqBs1JlbGlhbmNl\n" +
+    "IG9uIHRoaXMgY2VydGlmaWNhdGUgYnkgYW55IHBhcnR5IGFzc3VtZXMgYWNjZXB0\n" +
+    "YW5jZSBvZiB0aGUgdGhlbiBhcHBsaWNhYmxlIHN0YW5kYXJkIHRlcm1zIGFuZCBj\n" +
+    "b25kaXRpb25zIG9mIHVzZSwgY2VydGlmaWNhdGUgcG9saWN5IGFuZCBjZXJ0aWZp\n" +
+    "Y2F0aW9uIHByYWN0aWNlIHN0YXRlbWVudHMuMA0GCSqGSIb3DQEBBQUAA4IBAQBc\n" +
+    "NplMLXi37Yyb3PN3m/J20ncwT8EfhYOFG5k9RzfyqZtAjizUsZAS2L70c5vu0mQP\n" +
+    "y3lPNNiiPvl4/2vIB+x9OYOLUyDTOMSxv5pPCmv/K/xZpwUJfBdAVhEedNO3iyM7\n" +
+    "R6PVbyTi69G3cN8PReEnyvFteO3ntRcXqNx+IjXKJdXZD9Zr1KIkIxH3oayPc4Fg\n" +
+    "xhtbCS+SsvhESPBgOJ4V9T0mZyCKM2r3DYLP3uujL/lTaltkwGMzd/c6ByxW69oP\n" +
+    "IQ7aunMZT7XZNn/Bh1XZp5m5MkL72NVxnn6hUrcbvZNCJBIqxw8dtk2cXmPIS4AX\n" +
+    "UKqK1drk/NAJBzewdXUh\n" +
+    "-----END CERTIFICATE-----\n";
+var AERIAL_RE = /^\/aerial\/((?:Aerials\/2x\/)?Videos\/[A-Za-z0-9_.-]+\.mov)$/;
+var KEEP = ["content-type", "content-length", "content-range", "accept-ranges", "last-modified", "etag"];
+var AERIAL_PORT = 8771, aerialServer = null, aerialReady = false, aerialWaiting = [];
+function relay(req, res, path) {
+    var m = AERIAL_RE.exec(path || "");
+    if (!m || (req.method !== "GET" && req.method !== "HEAD")) { res.writeHead(403); res.end(); return; }
+    var headers = {};
+    if (req.headers.range) headers.Range = req.headers.range;
+    var done = false;
+    var up = https.request({ host: "sylvan.apple.com", port: 443, path: "/" + m[1], method: req.method,
+                             headers: headers, ca: APPLE_ROOT_CA, servername: "sylvan.apple.com" }, function (r) {
+        var out = { "Access-Control-Allow-Origin": "*" };
+        KEEP.forEach(function (h) { if (r.headers[h]) out[h] = r.headers[h]; });
+        if (!out["accept-ranges"]) out["accept-ranges"] = "bytes";
+        res.writeHead(r.statusCode || 502, out);
+        r.pipe(res);
+        r.on("end", function () { done = true; });
+    });
+    up.on("error", function () {
+        if (!res.headersSent) res.writeHead(502);
+        res.end();
+    });
+    // The player let go (a seek, another video): Apple's answer is dropped too
+    res.on("close", function () { if (!done) { try { up.abort(); } catch (e) {} } });
+    up.end();
+}
+function startAerial(done) {
+    if (aerialReady) { done(true); return; }
+    aerialWaiting.push(done);
+    if (aerialServer) return;
+    function flush(ok) { var w = aerialWaiting; aerialWaiting = []; w.forEach(function (f) { f(ok); }); }
+    aerialServer = http.createServer(function (req, res) { stopLater(); relay(req, res, req.url.split("?")[0]); });
+    aerialServer.on("error", function (e) { note("aerial relay: " + ((e && (e.code || e.message)) || e)); aerialServer = null; aerialReady = false; flush(false); });
+    aerialServer.listen(AERIAL_PORT, "127.0.0.1", function () { aerialReady = true; note("aerial relay on 127.0.0.1:" + AERIAL_PORT); flush(true); });
 }
 
 /* The screen's IPv4 addresses on the network, tried after the two loopback forms. */
