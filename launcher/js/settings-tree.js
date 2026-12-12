@@ -604,7 +604,9 @@
                 k[0], k[13], k[14], generalOld.children[4],
                 support.children[0], about, support.children[1], support.children[2],
                 opens(action(APL.t("Smart Hub Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.hubDiag) APL.liveKeys.hubDiag(); },
-                    APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info"))
+                    APL.t("Shows what each app publishes to Samsung's home: titles, pictures and links."), "info")),
+                opens(action(APL.t("Settings Backup"), function () { if (APL.backup) APL.backup.open(); },
+                    APL.t("Save your settings as a code (QR or text) and restore them on this or another screen. Nothing leaves the TV by itself."), "info"))
             ], APL.t("Sleep, sources, energy, updates, about and support."))
         ], APL.t("All the screen's settings, the Apple TV way."));
     }

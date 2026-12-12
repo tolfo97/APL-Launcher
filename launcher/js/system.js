@@ -1345,6 +1345,9 @@
     global.APL.sys = {
         PREVIEW: PREVIEW,
         pref: pref, setPref: setPref, onPref: onPref, profiles: profiles,
+        /* Every preference key this version knows (backup.js restores only these).
+           A getter, so setDefault() additions are in the list too. */
+        get prefKeys() { return Object.keys(DEFAULTS); },
         setDefault: function (k, v) { DEFAULTS[k] = v; },     // another platform's defaults (android.js)
         audio: audio, network: network, product: product, display: display, storage: storage, hdr: hdr,
         remoteKey: remoteKey, openSamsungSettings: openSamsungSettings, sleepNow: sleepNow,
