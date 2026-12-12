@@ -64,6 +64,16 @@ def edit(tree, rel, pattern, new, regex=False):
     write(path, re.sub(pattern, lambda m: new, text) if regex else text.replace(pattern, new))
 
 
+def edit_maybe(tree, rel, pattern, new):
+    """Like edit(), but the laboratory already carries Aurora's identity since 1.99.56:
+    the new text already being there is fine, neither text stops the script."""
+    text = read(os.path.join(tree, rel))
+    if pattern in text:
+        edit(tree, rel, pattern, new)
+    elif new not in text:
+        sys.exit("export: %s: neither %r nor its Aurora replacement was found" % (rel, pattern[:70]))
+
+
 def run(cmd, cwd):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if r.returncode != 0:
@@ -87,14 +97,14 @@ def build(tree, version, notes):
     if n != 1:
         sys.exit("export: config.xml: the version attribute was not found once")
     write(cfg, text)
-    edit(tree, "launcher/config.xml", "<name>APL Launcher</name>", "<name>%s</name>" % NAME)
-    edit(tree, "launcher/config.xml",
+    edit_maybe(tree, "launcher/config.xml", "<name>APL Launcher</name>", "<name>%s</name>" % NAME)
+    edit_maybe(tree, "launcher/config.xml",
          '<author href="https://github.com/Knikt/APL-Launcher">Knikt (Gero Corp.)</author>',
          '<author href="https://github.com/%s">tolfo97, based on APL Launcher by Knikt (Gero Corp.)</author>' % REPO)
-    edit(tree, "launcher/config.xml",
+    edit_maybe(tree, "launcher/config.xml",
          "<description>Apple-TV-style app launcher for Samsung Tizen.</description>",
          "<description>Aurora: an Apple-TV-style app launcher for Samsung Tizen, based on APL Launcher by Knikt.</description>")
-    edit(tree, "launcher/index.html", "<title>APL Launcher</title>", "<title>%s</title>" % NAME)
+    edit_maybe(tree, "launcher/index.html", "<title>APL Launcher</title>", "<title>%s</title>" % NAME)
     edit(tree, "launcher/js/boot.js", r'var REPO = "[^"]+";', 'var REPO = "%s";' % REPO, regex=True)
     edit(tree, ".github/workflows/setup.yml", "          tag_name: v${{ steps.ver.outputs.version }}\n",
          "          tag_name: v${{ steps.ver.outputs.version }}\n          name: %s ${{ steps.ver.outputs.version }}\n" % NAME)
@@ -104,7 +114,7 @@ def build(tree, version, notes):
     # the start-up mark: the markup of the boot screen, and its CSS at the end of the stylesheet
     boot = os.path.join(tree, "launcher/index.html")
     html = read(boot)
-    m = re.search(r'[ \t]*<div class="boot__mark[^"]*">.*?<span class="boot__bar"><i></i></span>\s*</div>\n', html, re.S)
+    m = re.search(r'[ \t]*<div class="boot__mark[^"]*">.*?(?:<span class="boot__bar"><i></i></span>\s*</div>|<span class="boot__sub">Launcher</span>\s*</div>)\n', html, re.S)
     if not m or html.count('<div class="boot__mark') != 1:
         sys.exit("export: index.html: the start-up mark was not found once")
     write(boot, html[:m.start()] + read(os.path.join(PARTS, "boot.html")) + html[m.end():])

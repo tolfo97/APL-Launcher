@@ -2,6 +2,10 @@
 
 Só as versões que foram **aprovadas e publicadas**, da mais nova para a mais antiga. O que ainda está em teste ou em ideia fica no [catálogo](CATALOG.md). O histórico do APL Launcher original (1.3.x e anteriores) está em [CHANGELOG.upstream.md](CHANGELOG.upstream.md). Os caminhos de menu usam os nomes da interface em português.
 
+## 2.1.0 · em teste
+
+- **Identidade Arcos.** Ícone novo de três arcos de luz e abertura com os arcos se formando, sem barra. Traz também tudo do laboratório até a 1.99.56: correções do original 1.3.12/1.3.13 (relay do Aerial), Aurora Setup com todas as chaves de API e Trakt sem Client Secret.
+
 ## 2.0.0 · primeira versão da Aurora
 
 A Aurora nasce do APL Launcher 1.3.11, de Knikt (Gero Corp.), com tudo o que o fork de testes de tolfo97 acrescentou até a 1.99.29, reunido numa versão só, e com identidade própria: nome, número de versão, logo e animação de abertura novos. O crédito ao original está no README, na licença e em *Ajustes › Suporte › Sobre esta tela*.
