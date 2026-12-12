@@ -12,6 +12,10 @@
 """
 import json, os, re, subprocess, sys
 
+# The Windows runner console is cp1252: printing the check marks below would crash after the checks pass.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = os.path.join(ROOT, "launcher")
 errors = []
