@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.65 · 12/12/2026
+
+- **Ícones de aplicativos viajam no pacote AURB1** (segurar OK › **Alterar Ícone** já existia na TV, mas a escolha não entrava no pacote do Aurora Setup nem aceitava imagem do usuário). Agora `appIcons` (`{ id do aplicativo: tile }`) está na whitelist dos dois lados — TV (`backup.js`) e Setup do PC (`Package.cs`) — com validação igual: tile conhecido do catálogo do Aurora ou endereço **https** de imagem (no máximo 64 ícones, id de até 80 caracteres, endereço de até 512, sem credencial no endereço); o resto é contado como ignorado. O resumo do pacote na TV e no PC conta os ícones e diz a verdade: **muda só dentro do Aurora, não na tela inicial da Samsung**. Na TV, um ícone por endereço mostra primeiro o tile original do aplicativo e só troca quando a imagem carrega — endereço morto ou sem rede mantém o original, nunca um cartão vazio; no **Alterar Ícone**, a imagem vinda do Setup aparece como escolha atual e **Original** volta ao tile do aplicativo. Mapa vazio no pacote limpa todos os ícones escolhidos. Não testado na TV ainda; branch local, sem release.
+
 ## 1.99.64 · 12/12/2026
 
 - **Aurora Setup volta a compilar**: a página Ajustes (1.99.62) usava `UniformGrid` sem importar `System.Windows.Controls.Primitives`, e o build do Windows falhava no csc. Uma linha; nada muda na TV além da versão.

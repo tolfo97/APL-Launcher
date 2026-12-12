@@ -1,8 +1,8 @@
 {
- "version": "1.99.64",
+ "version": "1.99.65",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Ícones de aplicativos no pacote AURB1: tile do catálogo ou imagem https, só dentro do Aurora.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

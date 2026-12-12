@@ -56,7 +56,7 @@ namespace APL.Setup
         internal sealed class Summary
         {
             public string Kind = "", App = "", At = "", City = "", HaUrl = "";
-            public int Settings, Profiles, Channels, Native, RemoteRules, Ignored;
+            public int Settings, Profiles, Channels, Icons, Native, RemoteRules, Ignored;
             public List<string> Keys = new List<string>();
             public List<string> ProfileNames = new List<string>();
             public bool HaToken, Artwork, GiveHomeBack;
@@ -69,7 +69,7 @@ namespace APL.Setup
         // setting past the editors into the next package.
         private static readonly string[] GlobalPrefs =
             { "weather", "weatherPlace", "watchRegion", "shelfArt", "shelfWall",
-              "ytChannels", "ytMine", "autoArt", "homeReturn" };
+              "ytChannels", "ytMine", "autoArt", "homeReturn", "appIcons" };
         private static readonly string[] ProfilePrefs =
             { "aerialHidden", "saverShuffleAerial", "saverShuffleArt",
               "saverShufflePhotos", "saverPhotoUrl", "saverPhotoSecs" };
@@ -237,6 +237,8 @@ namespace APL.Setup
             }
             var prefs = Json.Get(d.Data, "apl.prefs") as Dictionary<string, object>;
             s.Channels = Json.List(prefs, "ytChannels").Count;
+            var icons = Json.Get(prefs, "appIcons") as Dictionary<string, object>;
+            s.Icons = icons == null ? 0 : icons.Count;
             var place = Json.Get(prefs, "weatherPlace") as Dictionary<string, object>;
             s.City = Json.Str(place, "name") ?? "";
             foreach (object item in Json.List(Json.Get(d.Data, "apl.profiles"), "list"))
@@ -360,7 +362,7 @@ namespace APL.Setup
             foreach (var kv in bucket)
             {
                 if (!allowed.Contains(kv.Key)) { ignored++; continue; }
-                object v = CleanPrefValue(kv.Key, kv.Value);
+                object v = CleanPrefValue(kv.Key, kv.Value, ref ignored);
                 if (v == null && kv.Value != null) { ignored++; continue; }
                 if (v != null) outMap[kv.Key] = v;
             }
@@ -368,7 +370,7 @@ namespace APL.Setup
         }
 
         /// <summary>One preference value in the shape its editor makes; null drops it.</summary>
-        private static object CleanPrefValue(string key, object value)
+        private static object CleanPrefValue(string key, object value, ref int ignored)
         {
             switch (key)
             {
@@ -420,12 +422,49 @@ namespace APL.Setup
                 }
                 case "saverPhotoUrl":
                     return value is string && SetupValidate.AlbumUrl((string)value) ? value : null;
+                case "appIcons":
+                    return CleanAppIcons(value, ref ignored);
                 case "saverPhotoSecs":
                     return value is double && SetupValidate.PhotoSecs.Contains((int)(double)value) &&
                            (double)value == (int)(double)value ? value : null;
                 default:
                     return null;
             }
+        }
+
+        /// <summary>Change Icon (1.99.65): { appId: tile } where tile is one of
+        /// the launcher's own catalogue pictures or an https image address.
+        /// The same shape rules backup.js enforces on the TV (which also
+        /// checks a local tile against the catalogue it has): at most 64
+        /// icons, app ids of at most 80 characters, addresses of at most 512,
+        /// https only, no credential in the address. An empty map is a real
+        /// value: it clears every chosen icon on the TV. Icons change the
+        /// tile inside Aurora only, never the Samsung home screen.</summary>
+        private static Dictionary<string, object> CleanAppIcons(object value, ref int ignored)
+        {
+            var map = value as Dictionary<string, object>;
+            if (map == null) return null;
+            var outMap = new Dictionary<string, object>();
+            foreach (var kv in map)
+            {
+                string tile = kv.Value as string;
+                if (outMap.Count >= 64 || !Regex.IsMatch(kv.Key, "^[A-Za-z0-9_.-]{1,80}$") ||
+                    tile == null || !IconValueOk(tile))
+                { ignored++; continue; }
+                outMap[kv.Key] = tile;
+            }
+            return outMap;
+        }
+
+        private static bool IconValueOk(string value)
+        {
+            if (Regex.IsMatch(value, "^images/(apps/[a-z0-9][a-z0-9-]*-tile\\.png|tile-[a-z0-9][a-z0-9-]*\\.png)$"))
+                return true;
+            if (value.Length > 512) return false;
+            var m = Regex.Match(value,
+                "^https://([A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::[0-9]{1,5})?(/[^\\s'\"<>\\\\]*)?$");
+            return m.Success && m.Groups[1].Value.Contains(".") &&
+                   !m.Groups[1].Value.Contains("..");
         }
 
         private static Dictionary<string, object> CleanProfiles(Dictionary<string, object> holder, ref int ignored)

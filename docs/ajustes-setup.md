@@ -33,7 +33,9 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
       "watchRegion": "BR",
       "shelfArt": "wall", "shelfWall": "pic:dusk",
       "ytChannels": ["canaltech"], "ytMine": true,
-      "autoArt": true, "homeReturn": false
+      "autoArt": true, "homeReturn": false,
+      "appIcons": { "org.tizen.youtube": "images/apps/youtube-tile.png",
+                    "com.exemplo.app": "https://exemplo.com/icone.png" }
     },
     "apl.profiles": { "current": "p1",
                       "list": [ { "id": "p1", "name": "Gustavo", "color": "#0a84ff" } ] },
@@ -63,6 +65,15 @@ Regras:
 
 - **Só o que foi editado entra.** Preferência ausente = manter o valor da TV.
   Salvar sem mexer numa seção não escreve os padrões dela por cima da TV.
+- `appIcons` (1.99.65) é global: `{ id do aplicativo: tile }`, tile do
+  catálogo do Aurora (`images/apps/<nome>-tile.png`, `images/tile-<nome>.png`)
+  ou endereço **https** de imagem — no máximo 64 ícones, id até 80
+  caracteres, endereço até 512, sem credencial no endereço; a TV ainda
+  confere o tile local contra o catálogo dela. Mapa vazio limpa todos os
+  ícones escolhidos. **Muda só dentro do Aurora, não na tela inicial da
+  Samsung** (o ícone do próprio Aurora na home da Samsung exigiria patch do
+  `.wgt` + reassinar com o mesmo certificado + reinstalar: etapa seguinte,
+  não implementada).
 - Temas/lugares do Aéreo, fontes do Aleatório e álbum são **por perfil**
   (`apl.prefs.<id>`), como na TV; clima, região, canais e papel de parede são
   globais (`apl.prefs`).
