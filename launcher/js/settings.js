@@ -81,7 +81,7 @@
             case "toggle": return onOff(sys.pref(item.key));
             case "choice":
                 var v = sys.pref(item.key), options = optionsOf(item);
-                for (var i = 0; i < options.length; i++) if (options[i][0] === v) return options[i][1];
+                for (var i = 0; i < options.length; i++) if (!options[i].section && options[i][0] === v) return options[i][1];
                 return String(v);
             case "volume":
                 var vol = Number(sys.audio.getVolume()) || 0;
@@ -334,8 +334,10 @@
     /* The row's description, under the big icon. An information row whose value the column cuts
        (Link to Vetro and its reason, a long model name) also shows the whole value there: the column
        stops at 380 px, and "Bridge: Vetro refused (450 ms, …" hid the reason (Reddit, S95C). */
+    var saverPreviewValue = "";
     function describe(row) {
         var item = row._item, slot = row.querySelector(".srow__value"), pre = cur().node.preview;
+        if (item.type === "option" && item.key === "screensaverStyle") saverPreviewValue = item.v;
         // On a clock's card, the option under the cursor shows what it would do
         if (pre && APL.weather && APL.weather.preview) {
             APL.weather.preview(cardEl, pre, item.type === "option" && item.key ? APL.weather.previewOver(pre, item.key, item.v) : null);
@@ -368,17 +370,39 @@
             case "choice":
                 L.index = i;
                 if (item.visual) { openGridPicker(item); break; }
-                var sel = sys.pref(item.key), selIndex = 0;
-                var opts = optionsOf(item).map(function (o, k) {
-                    if (o[0] === sel) selIndex = k;
-                    return { type: "option", label: o[1], v: o[0], key: item.key, apply: item.apply, selected: o[0] === sel, desc: item.desc };
+                var sel = sys.pref(item.key), selIndex = 0, tileAt = 0;
+                /* An option is [value, label] or [value, label, description];
+                   { section: label } is a quiet heading between options
+                   (the screen saver Type: the tvOS three, then our extras).
+                   selIndex counts selectable rows only, as render() does. */
+                var opts = optionsOf(item).map(function (o) {
+                    if (o.section) return { type: "section", label: o.section };
+                    if (o[0] === sel) selIndex = tileAt;
+                    tileAt++;
+                    return { type: "option", label: o[1], v: o[0], key: item.key, apply: item.apply,
+                             selected: o[0] === sel, desc: o[2] || item.desc, stay: item.stay };
                 });
+                if (item.saverType) {
+                    saverPreviewValue = sel;
+                    opts.push({ type: "action", label: APL.t("Preview"),
+                                desc: APL.t("Shows the focused type in full screen now. Press any button to exit."),
+                                run: function () { if (APL.screensaver) APL.screensaver.start(saverPreviewValue); } });
+                }
                 levels.push({ node: { label: item.label, icon: L.node.icon, preview: L.node.preview, children: opts }, index: selIndex });
                 render("fwd");
                 break;
             case "option":
                 sys.setPref(item.key, item.v);
                 if (item.apply) item.apply(item.v);
+                if (item.stay) {
+                    /* The Type list, as on tvOS: OK marks the choice and stays,
+                       so Preview below can show it (or another focused type). */
+                    saverPreviewValue = item.v;
+                    cur().node.children.forEach(function (o) { if (o.type === "option") o.selected = o.v === item.v; });
+                    [].forEach.call(listEl.children, function (r) { if (r._item && r._item.type === "option") refreshRow(r); });
+                    describe(row);
+                    break;
+                }
                 back();
                 break;
             case "toggle":
@@ -506,8 +530,9 @@
             if (it.type === "toggle") sys.setPref(it.key, dir > 0);
             else if (it.options && it.options.length) {
                 var at = 0, v = sys.pref(it.key);
-                it.options.forEach(function (o, k) { if (o[0] === v) at = k; });
-                var next = it.options[(at + dir + it.options.length) % it.options.length];
+                var plain = it.options.filter(function (o) { return !o.section; });
+                plain.forEach(function (o, k) { if (o[0] === v) at = k; });
+                var next = plain[(at + dir + plain.length) % plain.length];
                 sys.setPref(it.key, next[0]);
                 if (it.apply) it.apply(next[0]);
             }
@@ -874,6 +899,15 @@
         for (i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
         return null;
     }
+    /* 1.99.57: the gpick classes had no CSS at all, and the preview was an
+       empty blue box for every kind but Wallpaper/Theme, its label cut in
+       the top-left corner and the description one truncated line (the
+       screen saver Type screen showed all three; Type is a clean tvOS
+       list now, settings-tree.js, and this picker keeps Wallpaper, Theme,
+       Language, Aerial Themes/Places and apps). A picture over a drawn
+       gradient, so a missing file still shows something. */
+    var GP_GRADIENT = "linear-gradient(160deg, #2b4a7a 0%, #1a2c50 48%, #0d1830 100%)";
+    function gpPicture(url) { return 'url("' + escUrl(url) + '"), ' + GP_GRADIENT; }
     function gpArt(tile, item, value, label) {
         var art = el("div", "gpick__art"), kind = gp.kind;
         if (kind === "wallpaper") {
@@ -943,23 +977,47 @@
             });
         }
         gp.tiles = tiles;
+        /* A short grid gets a short panel: two rows of tiles, not a tall
+           empty box under them (1.99.57). */
+        gpBody.classList.toggle("is-short", tiles.length > 4 && tiles.length <= 8);
+        gpBody.classList.toggle("is-one-row", tiles.length <= 4);
         gpNav.setTiles(tiles);
         gpNav.focus(Math.min(selAt, tiles.length - 1));
     }
     function gpPreviewShow(tile) {
         gpPreview.innerHTML = "";
         gpPreview.style.background = "";
+        gpPreview.style.backgroundImage = "";
         var label = el("div", "gpick__prevlabel");
         label.textContent = tile._label || "";
         if (gp.kind === "wallpaper") {
             var w = gpWallpaper(tile._value);
-            if (w && w.url) gpPreview.style.backgroundImage = 'url("' + escUrl(w.url) + '")';
+            if (w && w.url) gpPreview.style.backgroundImage = gpPicture(w.url);
             else if (w && w.css) gpPreview.style.background = w.css;
         } else if (gp.kind === "theme") {
             gpPreview.style.background = tile._value === "light" ? "linear-gradient(160deg,#f5f5f7,#cfd6e4)"
                 : tile._value === "dark" ? "linear-gradient(160deg,#3b5080,#101d3d)"
                 : "linear-gradient(90deg,#f5f5f7 50%,#172544 50%)";
+        } else {
+            /* Themes, places, apps, language: the tile's own icon, large and
+               centred — never an empty card. */
+            var big = el("div", "gpick__previcon");
+            var child = tile._child;
+            if (gp.kind === "apps" && child && child.icon) {
+                var img = el("img", "gpick__icon");
+                img.alt = ""; img.src = child.icon;
+                img.onerror = function () { img.style.display = "none"; };
+                big.appendChild(img);
+            } else if (gp.kind === "language") {
+                big.textContent = tile._label || "";
+                big.className += " gpick__previcon--text";
+            } else {
+                big.innerHTML = APL.icon(GP_ICONS[child && (child.token || child.id)] ||
+                                         (child && child.icon) || "photo", 150, 1.2);
+            }
+            gpPreview.appendChild(big);
         }
+        if (gp.kind === "theme" && tile._value === "light") label.classList.add("is-dark");
         gpPreview.appendChild(label);
     }
     function gpVisible(tile) {

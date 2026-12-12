@@ -59,8 +59,14 @@
     /* A theme or a place of the Aerial screen saver: OK shows or hides it. */
     function flag(label, token, desc) { return { type: "flag", label: label, token: token, desc: desc }; }
     /* A choice/menu shown as a visual grid picker (settings.js, openGridPicker), tvOS-style:
-       wallpaper, theme, language, screen saver type/themes/places, apps with their icons. */
+       wallpaper, theme, language, Aerial themes/places, apps with their icons. */
     function visual(item, kind) { item.visual = kind; return item; }
+    /* The screen saver Type (1.99.57): not a grid of cards — a clean tvOS
+       list (Aerial, Shuffle, Photos, then our extra types under a quiet
+       heading), a short whole description per type, OK marks the choice
+       and stays, and Preview shows the focused type in full screen
+       (settings.js). */
+    function saverType(item) { item.saverType = true; item.stay = true; return item; }
     /* Chevron rule: a row whose OK opens another screen/panel carries ›
        (settings.js accessory). Immediate actions do not. */
     function opens(item) { item.opens = true; return item; }
@@ -423,18 +429,21 @@
                     var m = sys.pref("screensaverStyle") || "aerial";
                     var names = { aerial: APL.t("Aerial (Apple videos)"), shuffle: APL.t("Shuffle"), photos: APL.t("Photos"),
                                   art: APL.t("App artwork"), clock: APL.t("Widgets over the artwork"), dark: APL.t("Clock on black") };
-                    if (m === "shuffle") {
-                        var on = [];
-                        if (sys.pref("saverShuffleAerial") !== false) on.push(APL.t("Aerial Videos"));
-                        if (sys.pref("saverShuffleArt") !== false) on.push(APL.t("App Artwork"));
-                        if (sys.pref("saverShufflePhotos") !== false) on.push(APL.t("Photos"));
-                        return on.length ? APL.t("Shuffle") + ": " + on.join(", ")
-                                         : APL.t("Shuffle, but every source is off: photos show instead");
-                    }
-                    var text = names[m] || names.aerial;
-                    /* Why the last run fell back (screensaver.js keeps the code):
-                       the reason, on the line he can photograph. */
+                    /* 1.99.57: the relay state and the last Aerial result, on the
+                       line he can photograph. screensaver.js keeps both until a
+                       new result replaces them; the value column cuts the line,
+                       and describe() (settings.js) repeats it whole underneath. */
+                    var diag = APL.screensaver && APL.screensaver.diag ? APL.screensaver.diag() : { relay: "", result: "" };
+                    var relays = {
+                        "on": APL.t("relay on"),
+                        "off": APL.t("relay missing — reinstall with Aurora Setup"),
+                        "direct": APL.t("direct from Apple"),
+                        "": APL.t("relay not checked yet")
+                    };
                     var reasons = {
+                        "aerial-ok": APL.t("last time the Aerial video played with a picture"),
+                        "aerial-black": APL.t("last time the Aerial video played without a picture, so photos showed"),
+                        "aerial-no-relay": APL.t("last time the relay was missing, so photos showed"),
                         "aerial-failed": APL.t("last time the Aerial videos did not load, so photos showed"),
                         "no-aerial": APL.t("last time no Aerial videos were chosen, so photos showed"),
                         "no-art": APL.t("last time no app artwork was found, so photos showed"),
@@ -444,12 +453,37 @@
                         "shuffle-aerial-failed": APL.t("last time the Aerial videos did not load in Shuffle"),
                         "dark": APL.t("clock on black, as chosen in Type")
                     };
-                    var reason = APL.screensaver && APL.screensaver.lastReason ? APL.screensaver.lastReason() : "";
-                    if (reason && reasons[reason]) text += " · " + reasons[reason];
+                    var aerialDiag = relays[diag.relay] || relays[""];
+                    aerialDiag += " · " + (reasons[diag.result] || APL.t("no Aerial result yet — open Preview, wait a few seconds, then come back"));
+                    if (m === "shuffle") {
+                        var on = [];
+                        if (sys.pref("saverShuffleAerial") !== false) on.push(APL.t("Aerial Videos"));
+                        if (sys.pref("saverShuffleArt") !== false) on.push(APL.t("App Artwork"));
+                        if (sys.pref("saverShufflePhotos") !== false) on.push(APL.t("Photos"));
+                        var shuffleText = on.length ? APL.t("Shuffle") + ": " + on.join(", ")
+                                         : APL.t("Shuffle, but every source is off: photos show instead");
+                        return shuffleText + " · " + aerialDiag;
+                    }
+                    var text = names[m] || names.aerial;
+                    if (m === "aerial") return text + " · " + aerialDiag;
+                    if (diag.result && diag.result !== "aerial-ok" && reasons[diag.result]) text += " · " + reasons[diag.result];
                     return text;
-                }, APL.t("What the screen saver shows now, from Type below and, for Shuffle, its sources. Preview starts it right away.")),
-                visual(choice(APL.t("Type"), "screensaverStyle", [["aerial", APL.t("Aerial (Apple videos)")], ["shuffle", APL.t("Shuffle")], ["photos", APL.t("Photos")], ["art", APL.t("App artwork")], ["clock", APL.t("Widgets over the artwork")], ["dark", APL.t("Clock on black")]],
-                    APL.t("Aerial: the Apple TV flyover videos, streamed live (China, Hawaii, London, space station…). Without a network, it switches to the app artwork. Shuffle mixes Aerial, app artwork and photos, like tvOS. Photos shows the launcher wallpapers and your photo album, if you pasted one below.")), "saverType"),
+                }, APL.t("What the screen saver shows now, from Type below and, for Shuffle, its sources. For Aerial it also says whether the relay answered and what happened last time. Preview starts it right away.")),
+                saverType(choice(APL.t("Type"), "screensaverStyle", [
+                    ["aerial", APL.t("Aerial (Apple videos)"),
+                     APL.t("Apple TV flyover videos, streamed live. Without a network or the relay, photos show instead.")],
+                    ["shuffle", APL.t("Shuffle"),
+                     APL.t("Mixes Aerial videos, app artwork and photos, like tvOS. The sources are chosen in Shuffle below.")],
+                    ["photos", APL.t("Photos"),
+                     APL.t("The launcher wallpapers and your photo album, if you pasted one in Photos below.")],
+                    { section: APL.t("More Types") },
+                    ["art", APL.t("App artwork"),
+                     APL.t("The artwork of your apps, one after another, with the clock over it.")],
+                    ["clock", APL.t("Widgets over the artwork"),
+                     APL.t("The Widgets over the app artwork.")],
+                    ["dark", APL.t("Clock on black"),
+                     APL.t("A clock on a black background.")]
+                ], APL.t("What the screen saver shows. OK opens the list; Preview there shows the focused type in full screen."))),
                 choice(APL.t("Move the Clock"), "screensaverClockMove",
                     [[0, APL.t("Off")], [1, APL.t("Every minute")], [2, APL.t("Every 2 minutes")], [3, APL.t("Every 3 minutes")], [4, APL.t("Every 4 minutes")], [5, APL.t("Every 5 minutes")]],
                     APL.t("For OLED screens: the clock goes round the four corners, a few pixels off each time, so no spot stays lit for hours.") +
