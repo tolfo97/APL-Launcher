@@ -1,14 +1,14 @@
-name: Setup app
+name: Aurora Setup
 
-# Builds APL Launcher Setup.exe and the launcher package on every push; a GitHub Release is published only
+# Builds Aurora-Setup.exe and the launcher package on every push; a GitHub Release is published only
 # for a v* tag, a manual run on main, or a push to main whose commit message has [release].
-#  - APL-Launcher-Setup.exe: the Windows installer.
-#  - apl-launcher-vX.Y.Z.wgt: the launcher alone; apl-launcher-full-vX.Y.Z.wgt: with APL Overlay, for
+#  - Aurora-Setup.exe: the Windows installer (Aurora Setup, based on APL Launcher by Knikt).
+#  - aurora-vX.Y.Z.wgt: the launcher alone; aurora-full-vX.Y.Z.wgt: with APL Overlay, for
 #    Apps2Samsung (packaging/apps2samsung/). Signed with the Tizen SDK's default certificate,
 #    re-signed for each screen.
-#  - Tizen 6.0 and 6.5 (tizen60, tizen65): apl-launcher-tizen6X-vX.Y.Z.wgt, the full package without APL
-#    Overlay, and apl-overlay-tizen6X-vX.Y.Z.tpk, APL Overlay alone (apl.launcher.overlay), which APL
-#    Launcher Setup installs together on those screens. Unsigned, signed for each screen.
+#  - Tizen 6.0 and 6.5 (tizen60, tizen65): aurora-tizen6X-vX.Y.Z.wgt, the full package without APL
+#    Overlay, and aurora-overlay-tizen6X-vX.Y.Z.tpk, APL Overlay alone (apl.launcher.overlay), which
+#    Aurora Setup installs together on those screens. Unsigned, signed for each screen.
 on:
   push:
     branches: [main]
@@ -33,11 +33,10 @@ jobs:
         shell: powershell
         run: |
           .\installer\build.ps1
-          Copy-Item "dist\APL Launcher Setup.exe" "dist\APL-Launcher-Setup.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: APL-Launcher-Setup
-          path: dist/APL-Launcher-Setup.exe
+          name: Aurora-Setup
+          path: dist/Aurora-Setup.exe
 
   wgt:
     name: Launcher .wgt
@@ -98,7 +97,7 @@ jobs:
           mkdir -p dist
           bash tools/make-overlay.sh dist/APLOverlay.tpk
 
-      # The launcher alone (as APL Launcher Setup installs it), then the full package for Apps2Samsung.
+      # The launcher alone (as Aurora Setup installs it), then the full package for Apps2Samsung.
       - name: Build the packages
         run: |
           bash tools/make-package.sh dist
@@ -108,17 +107,17 @@ jobs:
       # launcher and APL Overlay come in two packages there, their .NET parts built for .NET Core 3.1 and
       # TizenFX API 8 (Tizen 6.0) and 9 (Tizen 6.5), with the SDK's csc.
       - name: Build the Tizen 6 packages
-        run: python3 tools/make-tizen6.py dist/apl-launcher-full-v*.wgt dist
+        run: python3 tools/make-tizen6.py dist/aurora-full-v*.wgt dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: APL-Launcher-wgt
+          name: Aurora-wgt
           path: dist/
 
   # In this fork a release is published only for an approved version, so the releases stay few and each one
   # means something: a push to main whose commit message has [release], a tag v*, or a manual run on main.
   # Any other push to main still builds and checks everything, and the screens still get the new launcher
-  # from main (launcher/version.json) without a release. APL Launcher Setup installs the latest release.
+  # from main (launcher/version.json) without a release. Aurora Setup installs the latest release.
   release:
     if: >-
       startsWith(github.ref, 'refs/tags/v') ||
@@ -142,10 +141,10 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           files: |
-            dist/APL-Launcher-Setup.exe
-            dist/apl-launcher-v*.wgt
-            dist/apl-launcher-full-v*.wgt
-            dist/apl-launcher-tizen6*-v*.wgt
-            dist/apl-overlay-tizen6*-v*.tpk
+            dist/Aurora-Setup.exe
+            dist/aurora-v*.wgt
+            dist/aurora-full-v*.wgt
+            dist/aurora-tizen6*-v*.wgt
+            dist/aurora-overlay-tizen6*-v*.tpk
             dist/SHA256SUMS-wgt.txt
           generate_release_notes: true
