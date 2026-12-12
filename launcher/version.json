@@ -1,8 +1,8 @@
 {
- "version": "1.99.60",
+ "version": "1.99.61",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "TV enxuta: Ajustes só com o uso diário; chaves e edição uma-vez no Aurora Setup, valores salvos intactos.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

@@ -43,7 +43,6 @@
         if (item.type === "info" && item.label === "HDR" && sys.hdr() === "—") return true;
         // The sound output in use: the Sound Output row below opens the list, with the one in use ticked
         if (item.type === "info" && item.label === t("Digital Output Audio Format")) return true;
-        if (item.type === "info" && item.label === t("Storage")) return true;
         return false;
     }
 
@@ -52,11 +51,6 @@
         if (item.type === "samsung") {
             item.label = t("TV Settings");
             item.desc = t("LG's own settings, for what the launcher doesn't change itself: Wi-Fi, time, language, LG account, parental controls, Game Optimizer, reset.");
-        } else if (item.type === "info" && item.label === t("Tizen Version")) {
-            item.label = t("webOS Version");
-        } else if (item.type === "info" && item.label === t("Link to Vetro")) {
-            item.label = "LG Connect Apps";
-            item.desc = t("How the launcher lists your apps, reads the volume and turns the TV off: the TV asked once whether to allow it. Refused by mistake? TV Settings › General › Devices › External Devices, then start the launcher again.");
         } else if (item.type === "action" && item.label === t("Control Center")) {
             item.desc = t("Also opens with the red button or ⏯ on the remote, on the Home Screen.");
         } else if (item.type === "toggle" && item.key === "liveShelf") {
@@ -97,7 +91,7 @@
 
     /* LG's own rows. The TV doesn't let an app read or change its picture settings without root (LG
        Connect Apps answers "Application error", luna "Access denied"): the Picture menu opens LG's own,
-       the sound mode is read. Developer Mode's time left goes in About This Screen. */
+       the sound mode is read. About stays name/version (lean TV, 1.99.61). */
     var SOUND_MODES = { aiSoundPlus: "AI Sound Pro", aiSound: "AI Sound", standard: "Standard", cinema: "Cinema", clearVoice: "Clear Voice",
                         sports: "Sports", music: "Music", game: "Game Optimizer" };
     var soundMode = null;
@@ -120,9 +114,9 @@
             node.children.unshift({ type: "action", label: t("Picture Settings on the TV"), icon: "display",
                 run: function () { sys.openTvSettings(); },
                 desc: t("Picture mode, OLED Pixel Brightness, contrast, colour: in LG's own settings. Without root, the TV keeps them for its own menus.") });
-        } else if (node.label === t("Picture Expert Settings") && P.rooted) {
-            node.children.unshift(tvRow("tint", t("Tint (G/R)"), t("◀ ▶ to adjust, live.")),
-                                  tvRow("colorTemperature", t("Color Temperature"), t("Cool leans blue, warm leans red. ◀ ▶ to adjust, live.")));
+        } else if (node.label === t("Picture Expert Settings")) {
+            /* Lean TV (1.99.61): fine sliders live in Aurora Setup on LG too;
+               the menu keeps only its pointer row (and no Samsung reset). */
         } else if (node.label === t("Sound")) {
             var at = 0;
             node.children.forEach(function (c, i) { if (c.type === "mute") at = i + 1; });
@@ -140,12 +134,6 @@
                 options: [["1920x1080", t("1080p (Smooth)")], ["3840x2160", t("4K (Sharp)")]],
                 desc: t("4K: sharper text and glass, less smooth (the TV spends about 10 ms of each frame on the picture alone). The launcher rebuilds itself in the other one and opens again by itself, in about half a minute. Needs a rooted TV; otherwise run the launcher Setup again with Interface in 4K on or off."),
                 apply: function (v) { P.setResolution(v); } });
-        } else if (node.label === t("About This Screen") && P.rooted) {
-            node.children.push({ type: "info", label: t("Root Access"), get: function () { return t("On (Homebrew Channel)"); },
-                                 desc: t("The launcher's helper runs as root: picture settings, the apps left open, Free Up Memory. Given by webos/root/install.sh, again at each start.") });
-        } else if (node.label === t("About This Screen")) {
-            node.children.push({ type: "info", label: t("Developer Mode"), get: function () { return P.devmode ? P.devmode() : "—"; },
-                                 desc: t("LG deletes the apps installed in Developer Mode when its 1000 hours run out, this launcher included. The launcher renews them on its own, once a day, as the Developer Mode app's Extend button does.") });
         }
     };
 

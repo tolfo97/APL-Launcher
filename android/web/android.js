@@ -349,8 +349,8 @@
 
     /* ---------- the API keys ----------
        The published .apk has none (tools/make-android.py --release): they are kept by the app (Bridge.keys,
-       KeysReceiver.kt), typed in Settings › Apps › Online Services or sent by APL Launcher
-       Setup over adb. liveshelf.js and autoart.js read the same window.APL_KEYS object: filled in place here,
+       KeysReceiver.kt), sent by Aurora Setup over adb; Settings › Apps › Online Services
+       only shows whether each one is configured (lean TV, 1.99.61). liveshelf.js and autoart.js read the same window.APL_KEYS object: filled in place here,
        before launcher.js starts. A key kept by the app wins over the one in the package (your own build). */
     var KEY_NAMES = ["tmdb", "youtube", "fanart", "trakt", "traktsecret", "football", "spotify", "omdb", "anilist", "opensubtitles"];
     var KEYS = global.APL_KEYS = global.APL_KEYS || {};
@@ -818,76 +818,10 @@
         return menu(info.googleTv ? "Google TV" : "Android TV", "display", rows, T("Home app, remote buttons, the Control Center over apps."));
     }
 
-    /* Online Services: each key is typed on the TV (Android's keyboard, or the Google TV app on a phone) */
-    var KEY_LABELS = { tmdb: "TMDB Key", youtube: "YouTube Key", fanart: "Fanart.tv Key", trakt: "Trakt Client ID",
-                       traktsecret: "Trakt Client Secret", football: "football-data.org Token", spotify: "Spotify Client ID",
-                       omdb: "OMDb Key", anilist: "AniList Token", opensubtitles: "OpenSubtitles Api-Key" };
-    var KEY_DESCS = {
-        tmdb: "Films and series in What's Popular. Free on themoviedb.org › Settings › API (API Key). OK to type it.",
-        youtube: "Optional: trending videos in YouTube's Top Shelf (YouTube Data API v3, console.cloud.google.com). OK to type it.",
-        fanart: "Optional: HD backgrounds for movies and shows (fanart.tv › your profile › API Key). OK to type it.",
-        trakt: "Optional: Continue Watching and Watchlist, from your own app at trakt.tv/oauth/applications. OK to type it.",
-        traktsecret: "Optional: the secret of the same Trakt app. OK to type it.",
-        football: "Optional: Brasileirão Série A, free token at football-data.org. OK to type it.",
-        spotify: "Optional: Now Playing and playlists, from your own app at developer.spotify.com/dashboard. OK to type it.",
-        omdb: "Optional: IMDb and Rotten Tomatoes ratings, free key at omdbapi.com/apikey.aspx. OK to type it.",
-        anilist: "Optional: your Watching list, token from anilist.co/settings/developer. OK to type it.",
-        opensubtitles: "Optional: Portuguese subtitle availability, free Api-Key at opensubtitles.com/consumers. OK to type it."
-    };
-    function keyRows() {
-        var rows = KEY_NAMES.map(function (n) {
-            return { type: "info", label: T(KEY_LABELS[n]), desc: T(KEY_DESCS[n]),
-                     get: function () { return KEYS[n] ? T("Configured") : T("Missing"); },
-                     run: function (done) { askKey(n, done); } };
-        });
-        rows.push(action(T("Remove the Typed Keys"), function (done) {
-            KEY_NAMES.forEach(function (n) { B.setKey(n, ""); });
-            applyKeys();
-            if (done) done();
-            toast(T("Keys removed."), true);
-        }, T("The Top Shelf goes back to the keys in the app, if it has any."), "trash"));
-        return rows;
-    }
-    function askKey(name, done) {
-        var box = document.createElement("div");
-        box.className = "pprompt";
-        box.innerHTML = '<div class="pprompt__box"><h2 class="pprompt__title"></h2>' +
-            '<input class="pprompt__input" type="text" maxlength="1024" autocomplete="off" autocapitalize="off" spellcheck="false">' +
-            '<p class="pprompt__hint"></p></div>';
-        box.querySelector("h2").textContent = T(KEY_LABELS[name]);
-        box.querySelector("p").textContent = T("Type the key, then OK. The Google TV app on your phone can type it too. Back to cancel.");
-        document.body.appendChild(box);
-        var input = box.querySelector("input"), over = false;
-        function finish(ok) {
-            if (over) return;
-            over = true;
-            var v = String(input.value || "").replace(/\s+/g, "");
-            if (box.parentNode) box.parentNode.removeChild(box);
-            if (!ok || !v) return;
-            if (!/^[A-Za-z0-9._-]{8,1024}$/.test(v)) { toast(T("This doesn't look like a key.")); return; }
-            function save() {
-                if (!B.setKey(name, v)) { toast(T("This doesn't look like a key.")); return; }
-                applyKeys();
-                if (done) done();
-                toast(T("Saved: the Top Shelf uses it now."), true);
-            }
-            if (name !== "tmdb") { save(); return; }
-            // TMDB says at once whether the key is right: a refused one never replaces the key already there
-            var x = new global.XMLHttpRequest();
-            x.open("GET", "https://api.themoviedb.org/3/configuration?api_key=" + encodeURIComponent(v));
-            x.timeout = 15000;
-            x.onload = function () { if (x.status === 401) toast(T("TMDB refused this key: check it on themoviedb.org.")); else save(); };
-            x.onerror = x.ontimeout = save;          // no network now: kept, it is checked when the Top Shelf asks
-            x.send();
-        }
-        input.addEventListener("keydown", function (e) {
-            if (e.keyCode === 13) { e.preventDefault(); e.stopPropagation(); finish(true); }
-            else if (e.keyCode === 27 || e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); finish(false); }
-        });
-        // Android's keyboard can take the focus when it closes ("Done"): what was typed is kept, as for profile names
-        input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input) finish(true); }, 300); });
-        setTimeout(function () { input.focus(); }, 50);
-    }
+    /* Online Services: keys are read-only on the TV (lean TV, 1.99.61) —
+       "Configured ✓" / "Missing" from settings-tree.js, set in Aurora
+       Setup. The keys themselves still arrive as before (Bridge.keys /
+       APL_KEYS, read by liveshelf.js); only typing them here is gone. */
 
     var baseTree = APL.settingsTree;
     /* The tree is the tvOS 27 one (settings-tree.js): General (Appearance, Home
@@ -910,15 +844,8 @@
         if (watching && B.watchNextSupported && B.watchNextSupported()) watching.desc = T("Continue Watching from the apps that fill Android TV's Play Next row (Nuvio, YouTube, Plex…), as cards over the Top Shelf. Android asks once to let APL Launcher read it.");
         else if (shelf) shelf.children = without(shelf.children, ["What You're Watching"]);
         var online = apps && find(apps.children, "Online Services");
-        if (online && B.setKey) {
-            online.desc = T("The keys are kept on this device. Type them here, or APL Launcher Setup sends them from the PC.");
-            /* keyRows() replace the provider/key rows; the Brazil panels and
-               toggles (Trakt, Spotify, AniList, headlines…) stay: they work
-               on Android too. Samsung's Smart Hub diagnostics do not. */
-            var keep = online.children.filter(function (it) {
-                return it.type !== "info" && it.label !== T("API Keys") && it.label !== T("Smart Hub Diagnostics");
-            });
-            online.children = keyRows().concat(keep);
+        if (online) {
+            online.desc = T("Keys are set in Aurora Setup and only shown here. Accounts connect on the TV, by code or QR.");
         }
 
         if (home) {
@@ -987,12 +914,7 @@
             system.children = without(system.children, ["Launcher Update"]);
             if (ver) { ver.desc = T("Updates come with a new APK, from the GitHub releases."); system.children.unshift(ver); }
             var about = find(system.children, "About This Screen");
-            if (about) {
-                about.label = T("About This Device");
-                about.children = without(about.children, ["Link to Vetro"]);
-                var tz = find(about.children, "Tizen Version");
-                if (tz) tz.label = T("Android Version");
-            }
+            if (about) about.label = T("About This Device");   // name/version only (lean TV)
         }
 
         top.splice(1, 0, androidMenu());
