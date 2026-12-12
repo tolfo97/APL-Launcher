@@ -108,6 +108,8 @@
         homeAppSaved: null,         // { home, autostart } before "Start on APL Launcher", put back when it is turned off
         idleClose: true,            // an app left in the background for 10 min is closed (overlay/IdleApps.cs)
         pauseKey: "controlcenter",  // ⏯ in an app: "controlcenter" | "playpause", the app's own (overlay/Program.cs)
+        startApp: "launcher",       // at power-on: "launcher" | "apltv" (APL Boot on Samsung, LG's Home page, MainActivity on Android)
+        apltvHome: true,            // Home in APL TV: APL TV's Home page first, then the launcher (overlay/Program.cs, KeyService.kt, LG's Home page)
         watchRegion: "BR",          // where to watch (TMDB watch/providers, apis-brasil.js): Brazil by default
         footballTeam: "",           // Brasileirão team chosen in Settings (football-data.org id), "" = the league
         footballTeamName: "",
