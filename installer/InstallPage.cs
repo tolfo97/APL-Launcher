@@ -27,6 +27,8 @@ namespace APL.Setup
         private readonly CheckBox optimizeAfter, aplTvToggle;
         private readonly Grid vetroMark, footerMark, failMark, doneMark;
         private readonly TextBlock vetroText, vetroHelp, footerHint, overallText, overallPercent, failText;
+        private readonly StackPanel pairPanel;
+        private string pairId;
         private readonly StackPanel scanPanel, pcRows, sitesList, remapStatus;
         private readonly Border footer, failCard, continueCard;
         private readonly ProgressBar overallBar;
@@ -73,6 +75,8 @@ namespace APL.Setup
             doneMark = F<Grid>("DoneMark");
             vetroText = F<TextBlock>("VetroText");
             vetroHelp = F<TextBlock>("VetroHelp");
+            pairPanel = new StackPanel { Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+            ((Panel)vetroHelp.Parent).Children.Add(pairPanel);
             footerHint = F<TextBlock>("FooterHint");
             overallText = F<TextBlock>("OverallText");
             overallPercent = F<TextBlock>("OverallPercent");
@@ -220,6 +224,8 @@ namespace APL.Setup
             vetroMark.Children.Clear();
             vetroHelp.Inlines.Clear();
             Ui.Show(vetroHelp, false);
+            pairPanel.Children.Clear();
+            Ui.Show(pairPanel, false);
             string ip = Main.Ip;
             if (!Vetro.IsIPv4(ip))
             {
@@ -237,7 +243,15 @@ namespace APL.Setup
             }
             vetroText.Foreground = Ui.Brush("Text");
             var v = Main.Vetro;
-            if (v != null && v.AgentReady)
+            if (v != null && v.NeedsPairing)
+            {
+                vetroMark.Children.Add(Ui.Dot("Orange", 10));
+                vetroText.Text = T("Vetro asks this PC for a pairing code");
+                Ui.Rich(vetroHelp, T("Your Vetro only answers paired devices. Click below: a 6-digit code shows on the screen (open Vetro on the screen if it doesn't), then type it here. Done once for this PC."));
+                Ui.Show(vetroHelp, true);
+                RenderPairing(v);
+            }
+            else if (v != null && v.AgentReady)
             {
                 vetroMark.Children.Add(Ui.Dot("Green", 10));
                 vetroText.Text = string.IsNullOrEmpty(v.Version) ? T("Vetro is running") : T("Vetro is running · version {0}", v.Version);
@@ -256,6 +270,54 @@ namespace APL.Setup
                 Ui.Rich(vetroHelp, T("Vetro is required. Check that the screen is on and that Vetro is installed on it. [How to install Vetro]({0})", VetroGuide));
                 Ui.Show(vetroHelp, true);
             }
+        }
+
+        /// <summary>The pairing card: a button that shows the code on the screen, then a box for it.</summary>
+        private void RenderPairing(VetroInfo v)
+        {
+            Ui.Show(pairPanel, true);
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var error = Ui.Text("", "Secondary", new Thickness(0, 6, 0, 0));
+            error.Foreground = Ui.Brush("Red");
+            Ui.Show(error, false);
+            if (pairId == null)
+            {
+                row.Children.Add(Ui.Button(T("Show a Code on the Screen"), "Primary", async () =>
+                {
+                    try { pairId = await Vetro.PairAsync(v.Ip, v.Port); RenderVetro(); }
+                    catch (Exception ex) { Log.Error("vetro pair", ex); error.Text = ex is InvalidOperationException ? ex.Message : T("Vetro did not answer."); Ui.Show(error, true); }
+                }));
+            }
+            else
+            {
+                var codeBox = new TextBox { Tag = T("Code"), Width = 120, MaxLength = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+                row.Children.Add(codeBox);
+                Func<Task> confirm = async () =>
+                {
+                    try
+                    {
+                        await Vetro.ConfirmAsync(v.Ip, v.Port, pairId, codeBox.Text.Trim());
+                        pairId = null;
+                        Main.VetroChecked = false;
+                        CheckVetro(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("vetro confirm", ex);
+                        pairId = null;
+                        error.Text = ex is InvalidOperationException ? ex.Message : T("Vetro did not answer.");
+                        Ui.Show(error, true);
+                        var again = Ui.Button(T("Ask for a New Code"), "Plain", () => RenderVetro());
+                        pairPanel.Children.Add(again);
+                    }
+                };
+                row.Children.Add(Ui.Button(T("Pair"), "Primary", async () => await confirm()));
+                codeBox.KeyDown += async (s, e) => { if (e.Key == System.Windows.Input.Key.Enter) await confirm(); };
+                pairPanel.Children.Add(Ui.Text(T("Type the 6-digit code shown on the screen (it lasts 2 minutes)."), "Secondary", new Thickness(0, 0, 0, 6)));
+                codeBox.Loaded += (s, e) => codeBox.Focus();
+            }
+            pairPanel.Children.Add(row);
+            pairPanel.Children.Add(error);
         }
 
         private async void Scan()
@@ -543,6 +605,7 @@ namespace APL.Setup
             if (!Vetro.IsIPv4(Main.Ip)) return T("Type the screen's IP address first.");
             if (!Main.VetroChecked) return T("Looking for Vetro on the screen…");
             if (Main.Vetro == null) return T("Vetro must answer on the screen.");
+            if (Main.Vetro.NeedsPairing) return T("Pair this PC with Vetro first.");
             if (!Main.Vetro.AgentReady) return T("Vetro's root service must be ready.");
             if (Check == null) return checking || checkError == null ? T("Checking this PC…") : T("This PC could not be checked.");
             if (!TizenOk) return T("Tizen Studio is needed on this PC.");

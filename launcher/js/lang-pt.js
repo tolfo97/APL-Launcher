@@ -1368,5 +1368,15 @@ window.APL_LANG_PT = {
     "This replaces the settings and profiles on this screen. Accounts stay connected here; on another screen, reconnect them after.": "Isso substitui os ajustes e perfis desta tela. As contas continuam conectadas aqui; em outra tela, reconecte depois.",
     "{n} unknown settings in the code will be ignored.": "{n} ajustes desconhecidos no código serão ignorados.",
     "Restore This Backup?": "Restaurar este backup?",
-    "Settings restored. Restarting the launcher…": "Ajustes restaurados. Reiniciando o launcher…"
+    "Settings restored. Restarting the launcher…": "Ajustes restaurados. Reiniciando o launcher…",
+    "Add a Picture From a USB Stick": "Adicionar Foto de um Pen Drive",
+    "Adding {name}…": "Adicionando {name}…",
+    "Behind every app, instead of their pictures: your own pictures, Apple's Aerial videos, a drawn backdrop or a colour gradient.": "Atrás de cada app, no lugar das imagens dele: suas próprias fotos, os vídeos Aerial da Apple, um fundo desenhado ou um degradê de cores.",
+    "Family Friendly": "Para toda a família",
+    "Kids Profile": "Perfil infantil",
+    "The picture could not be read.": "Não foi possível ler a foto.",
+    "The pictures of the USB stick plugged into the screen: OK on one makes it the wallpaper, the size of the screen. Twelve are kept.": "As fotos do pen drive conectado à tela: OK em uma delas a torna o papel de parede, no tamanho da tela. As doze últimas são guardadas.",
+    "Up to {n} years": "Até {n} anos",
+    "Wallpaper: {name}": "Papel de parede: {name}",
+    "What's Popular leaves out what is for adults: films and series rated 16 and above, music videos and age-restricted videos. Per profile.": "Em alta deixa de fora o que é para adultos: filmes e séries para maiores de 16 anos, videoclipes e vídeos com restrição de idade. Por perfil.",
 };

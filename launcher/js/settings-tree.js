@@ -26,11 +26,27 @@
 
     var APL = global.APL, sys = APL.sys;
 
-    function menu(label, icon, children, desc) { return { type: "menu", label: label, icon: icon, children: children, desc: desc }; }
+    function menu(label, icon, children, desc) { return { type: "menu", label: label, icon: icon, children: children.filter(Boolean), desc: desc }; }   // null: not on this screen
     function info(label, get, desc) { return { type: "info", label: label, get: get, desc: desc }; }
     function toggle(label, key, desc) { return { type: "toggle", label: label, key: key, desc: desc }; }
     function choice(label, key, options, desc, apply) { return { type: "choice", label: label, key: key, options: options, desc: desc, apply: apply }; }
     function action(label, run, desc, icon) { return { type: "action", label: label, run: run, desc: desc, icon: icon }; }
+    /* A page whose rows are read when it opens (settings.js "dynamic") */
+    function dynamic(label, load, desc) { return { type: "dynamic", label: label, load: load, desc: desc }; }
+    /* The pictures of the USB stick, each one a row: OK makes it the wallpaper (genart.js APL.wallpapers) */
+    function usbPictures() {
+        return APL.wallpapers.usbList().then(function (files) {
+            return files.map(function (f) {
+                return action(f.name, function (done) {
+                    APL.toast(APL.t("Adding {name}…", { name: f.name }));
+                    APL.wallpapers.importPicture(f).then(function (name) {
+                        APL.toast(APL.t("Wallpaper: {name}", { name: name }), true);
+                        if (done) done();
+                    }, function (e) { APL.toast((e && e.message) || APL.t("The picture could not be read.")); });
+                }, f.folder);
+            });
+        });
+    }
     /* A row that only works through Vetro: without it on the screen, it says so (settings.js, needsVetro). */
     function vetro(item) { item.vetro = true; return item; }
     /* Real setting of the screen (sys.native): slider without "options", otherwise a list of values. */
@@ -196,6 +212,8 @@
                         APL.t("What you were watching in Stremio, Nuvio, APL TV and the IPTV apps: as cards over the Top Shelf, in full screen on the wall (◀ ▶ through them, OK to resume), or not at all.")),
                     toggle(APL.t("What's Popular"), "liveShelf",
                         APL.t("Trending films, series and videos on each service, top albums, games, sports. Films and series need a TMDB key, videos a YouTube key (see Online Services).")),
+                    APL.platform && APL.platform.allAges ? null : toggle(APL.t("Family Friendly"), "shelfFamily",
+                        APL.t("What's Popular leaves out what is for adults: films and series rated 16 and above, music videos and age-restricted videos. Per profile.")),
                     choice(APL.t("App Background"), "shelfArt",
                         [["sheets", APL.t("Sheets of Light")], ["logo", APL.t("Large Logo")], ["wall", APL.t("Wallpaper")], ["black", APL.t("Black")]],
                         APL.t("Apps with their own artwork keep it (YouTube, Netflix, Steam…). For the others: soft sheets of light in their colors, or their logo on a halo of their color. Wallpaper: the one chosen below behind every app. Black: plain dark behind every app, artwork included."),
@@ -203,9 +221,12 @@
                     /* One picture or gradient behind every app (genart.js APL.wallpapers): choosing one turns
                        Otherwise to Wallpaper */
                     visual(choice(APL.t("Wallpaper"), "shelfWall",
-                        (APL.wallpapers ? APL.wallpapers.list() : []).map(function (w) { return [w.id, w.name]; }),
-                        APL.t("Behind every app, instead of their pictures: a drawn backdrop, your own pictures (added with install-via-vetro.py --backdrops) or a colour gradient."),
+                        function () { return (APL.wallpapers ? APL.wallpapers.list() : []).map(function (w) { return [w.id, w.name]; }); },
+                        APL.t("Behind every app, instead of their pictures: your own pictures, Apple's Aerial videos, a drawn backdrop or a colour gradient."),
                         function () { APL.sys.setPref("shelfArt", "wall"); if (APL.restyleArt) APL.restyleArt(); }), "wallpaper"),
+                    APL.wallpapers && APL.wallpapers.canImport() ?
+                        dynamic(APL.t("Add a Picture From a USB Stick"), usbPictures,
+                            APL.t("The pictures of the USB stick plugged into the screen: OK on one makes it the wallpaper, the size of the screen. Twelve are kept.")) : null,
                     /* Online Services, grouped by kind (TV test: one flat list of 21 rows
                        with duplicated key status did not scale). Each service has one
                        home; key rows open that key's editor; API Keys stays the one

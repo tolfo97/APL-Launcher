@@ -194,6 +194,9 @@
        Samsung). The apps' own backgrounds are not used: often a store banner or a screenshot, where
        Samsung's version shows its catalogue artwork or its sheets of light. */
     var ART = "http://127.0.0.1:8767/";
+    /* Apple's Aerial videos, relayed by the same service (webos/service/aerial.js): Apple's server is https only
+       now, with a certificate the TV's browser doesn't know */
+    function aerialBase() { return Promise.resolve(ART + "aerial/"); }
     function iconUrl(lp) {
         var u = String(lp.largeIcon || lp.icon || ""), xl = String(lp.extraLargeIcon || "");
         var ok = /^https?:\/\/127\.0\.0\.1:300[01]\/resources\//.test(u), okXl = /^\/media\/cryptofs\/apps\/.*\.(png|jpe?g|webp)$/i.test(xl);
@@ -298,7 +301,15 @@
     function launchApp(id) {
         var a = null;
         (appsCache || []).forEach(function (x) { if (x.id === id) a = x; });
-        return launch(a && a.launchId || id, a && a.params).catch(function (e) {
+        // APL TV: the profile in use goes with it (sys.profiles.appData), beside the launch point's own parameters
+        var params = a && a.params, extra = APL.sys && APL.sys.profiles && APL.sys.profiles.appData ? APL.sys.profiles.appData(id) : null;
+        if (extra) {
+            var both = {};
+            Object.keys(params || {}).forEach(function (k) { both[k] = params[k]; });
+            Object.keys(extra).forEach(function (k) { both[k] = extra[k]; });
+            params = both;
+        }
+        return launch(a && a.launchId || id, params).catch(function (e) {
             throw new Error(t("Couldn't open the app") + (e && e.message ? " (" + e.message + ")" : ""));
         });
     }
@@ -447,7 +458,7 @@
         state: function () { return state; },
         onState: function (fn) { stateFns.push(fn); },
         reconnect: function () { if (conn) { endSub(conn); conn = null; } state = "idle"; connect(); },
-        launch: launch,
+        launch: launch, aerialBase: aerialBase,
         loadApps: loadApps, launchApp: launchApp, isInstalled: isInstalled, openUrl: openUrl,
         cachedApps: function () { return appsCache || []; },
         /* A new version is out (updater.js, once per version): how to get it on this TV. With the Homebrew

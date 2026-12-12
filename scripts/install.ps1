@@ -46,7 +46,7 @@ if (-not $Quiet) { Clear-Host }
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor White
 Write-Host (Tr "        APL Launcher - install on the screen" "        APL Launcher - installation sur l'écran" "        APL Launcher - instalação na TV") -ForegroundColor White
-Write-Host (Tr "        (installer version 24)" "        (installateur version 24)" "        (versão do instalador 24)") -ForegroundColor DarkGray
+Write-Host (Tr "        (installer version 25)" "        (installateur version 25)" "        (versão do instalador 25)") -ForegroundColor DarkGray
 Write-Host "  ==============================================" -ForegroundColor White
 Write-Host (Tr "  The screen must be on, on the same Wi-Fi as this PC." "  L'écran doit être allumé, sur le même Wi-Fi que ce PC." "  A TV deve estar ligada, no mesmo Wi-Fi deste PC.")
 
@@ -391,6 +391,32 @@ function Get-CliProfilesXml {
     }
     if (-not $data) { $data = Join-Path (Split-Path $studio -Parent) 'tizen-studio-data' }
     return Join-Path $data 'profile\profiles.xml'
+}
+
+# Tizen Studio writes its profile and its build files in its own folders. Installed by an administrator, they
+# can refuse a standard account, and the build then fails with "Cannot create the default security profile
+# directory" (#74). Say it plainly before, with the way out: APL Launcher Setup run as administrator.
+function Test-Writable([string]$dir) {
+    if (-not $dir -or -not (Test-Path $dir)) { return $true }
+    $probe = Join-Path $dir (".apl-write-test-" + [guid]::NewGuid().ToString('N'))
+    try { [IO.File]::WriteAllText($probe, 'ok'); Remove-Item $probe -Force -ErrorAction SilentlyContinue; return $true }
+    catch { return $false }
+}
+$studioDir = Split-Path (Split-Path (Split-Path (Split-Path $tizen -Parent) -Parent) -Parent) -Parent
+$dataDir = Split-Path (Split-Path (Get-CliProfilesXml) -Parent) -Parent
+$locked = @(@($dataDir, (Join-Path $studioDir 'tools')) | Where-Object { -not (Test-Writable $_) })
+if ($locked.Count) {
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+    $list = $locked -join ', '
+    if ($isAdmin) {
+        Write-Host (Tr "        Windows refuses writing in $list, even as administrator. Trying anyway…" "        Windows refuse l'écriture dans $list, même en administrateur. On tente quand même…") -ForegroundColor Yellow
+    } else {
+        Fail (Tr ("Windows doesn't let this account write in Tizen Studio's folders ($list).`n" +
+                  "  Close APL Launcher Setup, right-click it and choose Run as administrator, then install again.") `
+                 ("Windows ne laisse pas ce compte écrire dans les dossiers de Tizen Studio ($list).`n" +
+                  "  Ferme APL Launcher Setup, fais un clic droit dessus et choisis Exécuter en tant qu'administrateur, puis réinstalle."))
+    }
 }
 
 if ($signProfile -and $script:profileXml) {

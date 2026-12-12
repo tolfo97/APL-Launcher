@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -138,12 +142,184 @@ namespace APL.Bridge
             StopLater();
             string id = Item(e.Message, "id"), method = Item(e.Message, "method"), path = Item(e.Message, "path"), body = Item(e.Message, "body");
             if (method.Length == 0) method = "GET";
+            // Apple's Aerial videos: the relay below is opened, and its port given back
+            if (Regex.IsMatch(path, @"^/aerial-relay(\?|$)"))
+            {
+                bool ok = StartAerial();
+                Answer(id, ok ? 200 : 503, "{\"port\":" + (ok ? AerialPort : 0) + "}");
+                return;
+            }
             if (!Allowed.IsMatch(path) || (method != "GET" && method != "POST"))
             {
                 Answer(id, 404, "{\"error\":\"not relayed\"}");
                 return;
             }
             Relay(id, method, path, body);
+        }
+
+        // ---------- Apple's Aerial videos (#72, #77) ----------
+        // Apple's server (sylvan.apple.com) only answers over https since December 2026, with a certificate from
+        // Apple's own authority that the screen's browser doesn't know: no Aerial video started any more. Fetched
+        // here over https with Apple's root certificate checked (the official one, apple.com/appleca, SHA-256
+        // B0:B1:73:0E:CB:C7:FF:45:05:14:2C:49:F1:29:5E:6E:DA:6B:CA:ED:7E:2C:68:C5:BE:91:B5:A1:10:01:F0:24), and served
+        // on this screen only (127.0.0.1), the player's range requests passed on. Only Apple's Aerial videos go
+        // through. Same as launcher/bridge/service.js and webos/service/aerial.js.
+        private const int AerialPort = 8771;
+        private static readonly Regex AerialPath = new Regex(@"^/aerial/((?:Aerials/2x/)?Videos/[A-Za-z0-9_.-]+\.mov)$");
+        private static readonly object aerialLock = new object();
+        private static TcpListener aerialListener;
+        private static HttpClient aerialClient;
+        private const string AppleRootCa =
+            "-----BEGIN CERTIFICATE-----\n" +
+            "MIIEuzCCA6OgAwIBAgIBAjANBgkqhkiG9w0BAQUFADBiMQswCQYDVQQGEwJVUzET\n" +
+            "MBEGA1UEChMKQXBwbGUgSW5jLjEmMCQGA1UECxMdQXBwbGUgQ2VydGlmaWNhdGlv\n" +
+            "biBBdXRob3JpdHkxFjAUBgNVBAMTDUFwcGxlIFJvb3QgQ0EwHhcNMDYwNDI1MjE0\n" +
+            "MDM2WhcNMzUwMjA5MjE0MDM2WjBiMQswCQYDVQQGEwJVUzETMBEGA1UEChMKQXBw\n" +
+            "bGUgSW5jLjEmMCQGA1UECxMdQXBwbGUgQ2VydGlmaWNhdGlvbiBBdXRob3JpdHkx\n" +
+            "FjAUBgNVBAMTDUFwcGxlIFJvb3QgQ0EwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAw\n" +
+            "ggEKAoIBAQDkkakJH5HbHkdQ6wXtXnmELes2oldMVeyLGYne+Uts9QerIjAC6Bg+\n" +
+            "+FAJ039BqJj50cpmnCRrEdCju+QbKsMflZ56DKRHi1vUFjczy8QPTc4UadHJGXL1\n" +
+            "XQ7Vf1+b8iUDulWPTV0N8WQ1IxVLFVkds5T39pyez1C6wVhQZ48ItCD3y6wsIG9w\n" +
+            "tj8BMIy3Q88PnT3zK0koGsj+zrW5DtleHNbLPbU6rfQPDgCSC7EhFi501TwN22IW\n" +
+            "q6NxkkdTVcGvL0Gz+PvjcM3mo0xFfh9Ma1CWQYnEdGILEINBhzOKgbEwWOxaBDKM\n" +
+            "aLOPHd5lc/9nXmW8Sdh2nzMUZaF3lMktAgMBAAGjggF6MIIBdjAOBgNVHQ8BAf8E\n" +
+            "BAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUK9BpR5R2Cf70a40uQKb3\n" +
+            "R01/CF4wHwYDVR0jBBgwFoAUK9BpR5R2Cf70a40uQKb3R01/CF4wggERBgNVHSAE\n" +
+            "ggEIMIIBBDCCAQAGCSqGSIb3Y2QFATCB8jAqBggrBgEFBQcCARYeaHR0cHM6Ly93\n" +
+            "d3cuYXBwbGUuY29tL2FwcGxlY2EvMIHDBggrBgEFBQcCAjCBthqBs1JlbGlhbmNl\n" +
+            "IG9uIHRoaXMgY2VydGlmaWNhdGUgYnkgYW55IHBhcnR5IGFzc3VtZXMgYWNjZXB0\n" +
+            "YW5jZSBvZiB0aGUgdGhlbiBhcHBsaWNhYmxlIHN0YW5kYXJkIHRlcm1zIGFuZCBj\n" +
+            "b25kaXRpb25zIG9mIHVzZSwgY2VydGlmaWNhdGUgcG9saWN5IGFuZCBjZXJ0aWZp\n" +
+            "Y2F0aW9uIHByYWN0aWNlIHN0YXRlbWVudHMuMA0GCSqGSIb3DQEBBQUAA4IBAQBc\n" +
+            "NplMLXi37Yyb3PN3m/J20ncwT8EfhYOFG5k9RzfyqZtAjizUsZAS2L70c5vu0mQP\n" +
+            "y3lPNNiiPvl4/2vIB+x9OYOLUyDTOMSxv5pPCmv/K/xZpwUJfBdAVhEedNO3iyM7\n" +
+            "R6PVbyTi69G3cN8PReEnyvFteO3ntRcXqNx+IjXKJdXZD9Zr1KIkIxH3oayPc4Fg\n" +
+            "xhtbCS+SsvhESPBgOJ4V9T0mZyCKM2r3DYLP3uujL/lTaltkwGMzd/c6ByxW69oP\n" +
+            "IQ7aunMZT7XZNn/Bh1XZp5m5MkL72NVxnn6hUrcbvZNCJBIqxw8dtk2cXmPIS4AX\n" +
+            "UKqK1drk/NAJBzewdXUh\n" +
+            "-----END CERTIFICATE-----\n";
+
+        /// <summary>Opens the Aerial relay on 127.0.0.1 the first time the launcher asks; true when it listens.</summary>
+        internal static bool StartAerial()
+        {
+            lock (aerialLock)
+            {
+                if (aerialListener != null) return true;
+                try
+                {
+                    // Read by hand: Tizen 6's .NET (Core 3.1) has no CreateFromPem
+                    var pem = AppleRootCa.Replace("-----BEGIN CERTIFICATE-----", "").Replace("-----END CERTIFICATE-----", "").Replace("\n", "").Trim();
+                    var root = new X509Certificate2(Convert.FromBase64String(pem));
+                    var handler = new HttpClientHandler
+                    {
+                        AllowAutoRedirect = false,
+                        // A real check, with Apple's root as the only trusted one: the name must match and the chain
+                        // must lead to that root (the screen's own store doesn't have it)
+                        ServerCertificateCustomValidationCallback = (msg, cert, chain, errors) =>
+                        {
+                            if (cert == null || (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None) return false;
+                            // Tizen 6's .NET has no custom root store (CustomRootTrust): Apple's root goes in the extra
+                            // store, an unknown authority is allowed, and the chain must then end on exactly that root
+                            using (var check = new X509Chain())
+                            {
+                                check.ChainPolicy.ExtraStore.Add(root);
+                                check.ChainPolicy.VerificationFlags = X509VerificationFlags.AllowUnknownCertificateAuthority;
+                                check.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                                if (chain != null) foreach (var el in chain.ChainElements) check.ChainPolicy.ExtraStore.Add(el.Certificate);
+                                if (!check.Build(new X509Certificate2(cert))) return false;
+                                foreach (var st in check.ChainStatus)
+                                    if (st.Status != X509ChainStatusFlags.NoError && st.Status != X509ChainStatusFlags.UntrustedRoot) return false;
+                                var anchor = check.ChainElements[check.ChainElements.Count - 1].Certificate;
+                                return check.ChainElements.Count > 1 && anchor.RawData.SequenceEqual(root.RawData);
+                            }
+                        }
+                    };
+                    aerialClient = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+                    var listener = new TcpListener(IPAddress.Loopback, AerialPort);
+                    listener.Start();
+                    aerialListener = listener;
+                    Note("aerial relay on 127.0.0.1:" + AerialPort);
+                    _ = Task.Run(() => AcceptAerial(listener));
+                    return true;
+                }
+                catch (Exception ex) { Note("aerial relay: " + ex.Message); return false; }
+            }
+        }
+
+        private static async Task AcceptAerial(TcpListener listener)
+        {
+            while (true)
+            {
+                TcpClient client;
+                try { client = await listener.AcceptTcpClientAsync(); }
+                catch (Exception) { return; }
+                _ = Task.Run(() => ServeAerial(client));
+            }
+        }
+
+        /// <summary>One request from the screen's player: Apple's answer passed on as it comes, then the connection closed.</summary>
+        internal static async Task ServeAerial(TcpClient client)
+        {
+            using (client)
+            {
+                try
+                {
+                    var stream = client.GetStream();
+                    string head = await ReadHead(stream);
+                    if (head == null) return;
+                    var lines = head.Split("\r\n");
+                    var first = lines[0].Split(' ');
+                    string method = first.Length > 1 ? first[0] : "", target = first.Length > 1 ? first[1].Split('?')[0] : "";
+                    var m = AerialPath.Match(target);
+                    if ((method != "GET" && method != "HEAD") || !m.Success)
+                    {
+                        await WriteAscii(stream, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                        return;
+                    }
+                    string range = lines.Skip(1).Where(l => l.StartsWith("Range:", StringComparison.OrdinalIgnoreCase))
+                                        .Select(l => l.Substring(6).Trim()).FirstOrDefault();
+                    using (var req = new HttpRequestMessage(method == "HEAD" ? HttpMethod.Head : HttpMethod.Get, "https://sylvan.apple.com/" + m.Groups[1].Value))
+                    {
+                        if (!string.IsNullOrEmpty(range)) req.Headers.TryAddWithoutValidation("Range", range);
+                        using (var resp = await aerialClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead))
+                        {
+                            var h = new StringBuilder();
+                            h.Append("HTTP/1.1 ").Append((int)resp.StatusCode).Append(' ').Append(resp.ReasonPhrase ?? "OK").Append("\r\n");
+                            var c = resp.Content.Headers;
+                            if (c.ContentType != null) h.Append("Content-Type: ").Append(c.ContentType).Append("\r\n");
+                            if (c.ContentLength.HasValue) h.Append("Content-Length: ").Append(c.ContentLength.Value).Append("\r\n");
+                            if (c.ContentRange != null) h.Append("Content-Range: ").Append(c.ContentRange).Append("\r\n");
+                            h.Append("Accept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n");
+                            await WriteAscii(stream, h.ToString());
+                            if (method == "GET")
+                                using (var body = await resp.Content.ReadAsStreamAsync()) await body.CopyToAsync(stream);
+                        }
+                    }
+                }
+                catch (Exception) { }          // the player let go (a seek, another video), or Apple did
+            }
+        }
+
+        private static async Task<string> ReadHead(NetworkStream stream)
+        {
+            var buf = new byte[8192];
+            int n = 0;
+            while (n < buf.Length)
+            {
+                int r = await stream.ReadAsync(buf, n, buf.Length - n);
+                if (r <= 0) return null;
+                n += r;
+                string s = Encoding.ASCII.GetString(buf, 0, n);
+                int end = s.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+                if (end >= 0) return s.Substring(0, end);
+            }
+            return null;
+        }
+
+        private static Task WriteAscii(NetworkStream stream, string text)
+        {
+            var bytes = Encoding.ASCII.GetBytes(text);
+            return stream.WriteAsync(bytes, 0, bytes.Length);
         }
 
         private async void Relay(string id, string method, string path, string body)
