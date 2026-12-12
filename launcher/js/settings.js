@@ -100,6 +100,13 @@
         }
     }
 
+    /* A native write the screen confirmed on read-back says so, short:
+       silence read as "did it work?" (Auto Volume, TV test 1.99.51). The
+       toast replaces itself, so adjusting never stacks messages. */
+    function nativeConfirm(label, valueLabel) {
+        var note = sys.native.note ? sys.native.note() : "";
+        APL.toast(APL.t("{setting}: {value}", { setting: label, value: valueLabel }) + (note ? " " + note : ""), true);
+    }
     /* Screen setting: a slider, or the list of its values. */
     function nativeText(item, n) {
         if (item.options) {
@@ -121,14 +128,14 @@
                 if (slot) slot.textContent = "…";                         // the screen is being asked: shown at once
                 // Any failure says so, even one thrown before the write starts: "…" must never stay on its own
                 Promise.resolve().then(function () { return sys.native.set(item.id, next[0]); })
-                    .then(function () { refreshNativeRows(row); },
+                    .then(function () { refreshNativeRows(row); nativeConfirm(item.label, next[1]); },
                           function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); refreshNativeRows(row); });
                 return;
             }
             var at = 0;
             var opts = item.options.map(function (o, k) {
                 if (o[0] === n) at = k;
-                return { type: "nativeoption", id: item.id, label: o[1], v: o[0], selected: o[0] === n, desc: item.desc };
+                return { type: "nativeoption", id: item.id, label: o[1], v: o[0], selected: o[0] === n, desc: item.desc, parentLabel: item.label };
             });
             levels.push({ node: { label: item.label, icon: L.node.icon, children: opts }, index: at });
             render("fwd");
@@ -154,7 +161,10 @@
                 /* Closed (or closed and reopened) since the key press: the cancelled
                    value must not be written, nor come back on the next open. */
                 if (!isOpen || (st.gen || 0) !== gen) return;
-                sys.native.set(item.id, value).catch(function (e) {
+                sys.native.set(item.id, value).then(function () {
+                    if (!isOpen || (st.gen || 0) !== gen) return;
+                    nativeConfirm(item.label, item.format ? item.format(value) : String(value));
+                }, function (e) {
                     if (!isOpen || (st.gen || 0) !== gen) return;
                     APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings."));
                     st.value = undefined;
@@ -427,7 +437,7 @@
                 if (item.options) nativeChoice(item, row);
                 break;
             case "nativeoption":
-                sys.native.set(item.id, item.v).then(function () { back(); }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
+                sys.native.set(item.id, item.v).then(function () { nativeConfirm(item.parentLabel || item.label, item.label); back(); }, function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
                 break;
             case "service":
                 APL.services.toggle(item.group).then(function () { refreshRow(row); },
@@ -467,7 +477,8 @@
             var item = row._item;
             sys.tvAdjust(item.id, code === APL.KEY.RIGHT ? 1 : -1, function (nv) {
                 setValue(row.querySelector(".srow__value"), tvHtml(item, nv));
-            }).catch(function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
+            }, function (back) { nativeConfirm(item.label, String(back)); })
+              .catch(function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
             return true;
         }
         /* ◀ ▶ on a choice/toggle cycles it here, as in the Widgets menu:
