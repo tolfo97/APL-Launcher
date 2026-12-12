@@ -251,7 +251,7 @@
             return { id: "apl.source." + c.id, name: c.name, virtual: true, accent: "#2c5cc5", eyebrow: "SOURCE",
                      tile: c.device ? asset(c.device.tile) : null,
                      consoleKey: c.device ? c.device.key : null,         // a console: its trending games on the Top Shelf (liveshelf.js)
-                     tileHtml: c.device ? null : '<div class="vtile vtile--sources">' + APL.icon(c.icon, 92, 1.6) + '</div>',
+                     tileHtml: c.device ? null : '<div class="vtile vtile--sources"><span class="vtile__glyph">' + APL.icon(c.icon, 92, 1.6) + '</span><span class="vtile__name">' + String(c.name || "").replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</span></div>',
                      shelfHtml: '<div class="brandcard__glyph vtile--sources">' + APL.icon(c.icon, 180, 1.3) + '</div>',
                      run: function () { switchTo(c); } };
         });
