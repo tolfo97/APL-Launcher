@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no Diagnóstico do Smart Hub) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.60 · 12/12/2026
+
+- **Último canal com imagem de verdade no Top Shelf** (melhoria do original, ainda não na main do Knikt; implementada a partir da descrição, crédito a ele e ao APL-TV#109). Quando o APL TV manda `lastChannel.image` — a imagem do programa em exibição, vazia em notícia/esporte/sem título — o cartão do último canal vira **arte em tela cheia do cartão**, com o logo do canal pequeno por cima como selo, igual aos cartões de filme/série. Sem imagem, ou se ela falhar ao carregar, fica como antes: logo emoldurado e nome, sem cartão vazio. Não testado na TV ainda — depende também do APL TV atualizado mandando o campo novo.
+
 ## 1.99.59 · 12/12/2026
 
 - **Spotify "client_id: Invalid" com a chave certa: a chave chegava suja.** Colar com rótulo ("spotify: …", "Spotify Client ID: …"), aspas ou espaços fazia o valor salvo carregar o rótulo junto — no Setup, a limpeza antiga tirava a pontuação e **colava o rótulo na chave**; na TV, chave digitada antiga também vencia a do instalador. Agora toda chave é limpa ao salvar e ao carregar (TV, Setup, backup restaurado e `keys.local.js`): rótulo, aspas e espaços saem, e o formato conhecido é conferido antes (Spotify = 32 letras/números) com mensagem honesta sem mostrar a chave. A tela de conexão do Spotify mostra o diagnóstico mascarado (comprimento e pontas, ex. `32 · ab…yz`) e nem abre o QR se o formato estiver errado. Se a chave salva era a certa com sujeira, **só atualizar resolve**; se o diagnóstico mostrar comprimento diferente de 32, recolher o Client ID no campo Spotify. Não testado na TV ainda.

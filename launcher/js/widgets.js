@@ -428,8 +428,16 @@
                 var cards = [];
                 if (a) cards.push({ kind: "video", label: APL.t("Continue Watching"), title: String(c.title), image: a.image, images: a.images, titled: !!a.titled, logo: a.logo || "",
                                     sub: String(c.sub || ""), progress: c.progress > 0 ? Math.min(1, Number(c.progress)) : undefined, launch: pick(c.data, "resume") });
-                if (last && last.name) cards.push({ kind: "channel", label: APL.t("Last Channel"), title: String(last.name), image: safeUrl(last.logo),
-                                                    sub: String(last.now || ""), progress: last.progress > 0 ? Math.min(1, Number(last.progress)) : undefined, launch: pick(last.data, "channel") });
+                if (last && last.name) {
+                    /* APL TV 1.3.14+ (Knikt/APL-TV#109): lastChannel.image is a picture of the programme
+                       on now, empty for news/sport/no title. With it, the card is full-bleed art with
+                       the channel logo as a small badge, like the video cards; without it (or if it
+                       fails to load), the framed logo and name as before. */
+                    var art = safeUrl(last.image), logo = safeUrl(last.logo);
+                    cards.push({ kind: "channel", label: APL.t("Last Channel"), title: String(last.name),
+                                 image: art || logo, images: [art, logo].filter(Boolean), art: art, logo: art ? logo : "",
+                                 sub: String(last.now || ""), progress: last.progress > 0 ? Math.min(1, Number(last.progress)) : undefined, launch: pick(last.data, "channel") });
+                }
                 return cards;
             });
         });
@@ -585,13 +593,15 @@
                 pic.style.backgroundImage = "url('" + sized[i].replace(/'/g, "%27") + "')";
                 // The title is already on the picture: it isn't written a second time
                 if (c.titled && images[i] === c.image) card.classList.add("is-titled");
+                // A channel's programme picture fills the card; its logo fallback stays framed
+                if (c.art && images[i] === c.art) card.classList.add("is-art");
             };
             probe.onerror = function () { next(i + 1); };
             probe.src = sized[i];
         })(0);
         if (c.logo) {
             var logo = el("img", "wdg__logo");
-            logo.onload = function () { card.classList.add("is-titled"); };
+            logo.onload = function () { if (c.kind !== "channel") card.classList.add("is-titled"); };
             logo.onerror = function () { if (logo.parentNode) logo.parentNode.removeChild(logo); };
             logo.src = APL.artSize ? APL.artSize(c.logo, "w500") : c.logo;
             card.appendChild(logo);
