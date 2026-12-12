@@ -43,6 +43,8 @@
         screensaverDelay: 5,        // minutes, 0 = never
         screensaverStyle: "aerial", // "aerial" (Apple videos) | "shuffle" | "photos" | "art" (app artwork) | "clock" | "dark"
         screensaverClockMove: 0,    // minutes between two corners of the screen saver's clock, 0 = it stays put
+        weather: false,             // the temperature next to the clock (weather.js); the city is chosen in Aurora Setup
+        weatherPlace: null,         // { name, region, cc, lat, lon } — in DEFAULTS so the AURB1 backup keeps it (1.99.62)
         uiSounds: true,             // small navigation clicks, like on Apple TV
         hiddenApps: [],
         appIcons: {},               // Change Icon (hold OK on an app): { app id: tile picture } for the whole screen (launcher.js)

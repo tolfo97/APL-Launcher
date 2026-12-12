@@ -26,6 +26,7 @@ namespace APL.Setup
         internal readonly PlatformPage Choice;
         internal readonly InstallPage Install;
         internal readonly DevicePage Webos, Android;
+        internal readonly SettingsPage Settings;
         internal readonly OptimizePage Optimize;
         internal readonly RestorePage Restore;
         internal readonly ToolsPage Tools;
@@ -79,12 +80,13 @@ namespace APL.Setup
             Install = new InstallPage(this);
             Webos = new DevicePage(this, "webos");
             Android = new DevicePage(this, "android");
+            Settings = new SettingsPage(this);
             Optimize = new OptimizePage(this);
             Restore = new RestorePage(this);
             Tools = new ToolsPage(this);
             About = new AboutPage(this);
             var host = Ui.Find<Grid>(Window, "PageHost");
-            foreach (var p in new Page[] { Choice, Install, Webos, Android, Optimize, Restore, Tools, About })
+            foreach (var p in new Page[] { Choice, Install, Webos, Android, Settings, Optimize, Restore, Tools, About })
             {
                 pages[p.Key] = p;
                 p.View.Visibility = Visibility.Collapsed;

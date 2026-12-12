@@ -110,6 +110,10 @@ namespace APL.Setup
             Shot("07c-install-finish-remap-failed", true);
             install.ShowView("form");
 
+            // ---------- Settings (Ajustes, 1.99.62) ----------
+            main.Navigate("settings");
+            Shot("07d-settings", true);
+
             // ---------- Optimize ----------
             main.Navigate("optimize");
             Shot("08-optimize-start");
