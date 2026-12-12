@@ -45,7 +45,7 @@ namespace APL.Setup
         internal VetroInfo Vetro
         {
             get { return vetro; }
-            set { vetro = value; if (value != null) APL.Setup.Vetro.UsePort(value.Port); }
+            set { vetro = value; if (value != null) { APL.Setup.Vetro.UsePort(value.Port); APL.Setup.Vetro.UseKey(value.Ip); } }
         }
         internal bool VetroChecked;
         internal string ScriptsError;

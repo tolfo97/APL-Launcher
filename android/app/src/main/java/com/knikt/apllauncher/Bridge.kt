@@ -92,6 +92,9 @@ class Bridge(private val ctx: Context, private val host: Host) {
 
     @JavascriptInterface fun installed(pkg: String) = AppList.isInstalled(app, pkg)
 
+    /** Apple's Aerial videos, relayed on 127.0.0.1 (AerialRelay.kt): its port, 0 if it could not open. */
+    @JavascriptInterface fun aerialRelay(): Int = if (AerialRelay.start()) AerialRelay.PORT else 0
+
     /* Opens an app with one piece of data, as Samsung's app control does (APL TV from the Top Shelf:
        resume=<title>, channel=<channel>): an Intent extra. */
     @JavascriptInterface
@@ -99,6 +102,22 @@ class Bridge(private val ctx: Context, private val host: Host) {
         if (!Regex("^[a-z]{1,20}$").matches(key) || !Regex("^[A-Za-z0-9_.:|-]{1,80}$").matches(value)) return false
         val i = AppList.launchIntent(app, pkg) ?: return false
         return start(i.putExtra(key, value))
+    }
+    /* Several pieces of data at once, as a JSON object of strings (APL TV: resume or channel, and the profile
+       in use: profile, profileName, profileColor) */
+    @JavascriptInterface
+    fun launchWithData(pkg: String, json: String): Boolean {
+        val o = try { org.json.JSONObject(json) } catch (e: Exception) { return false }
+        if (o.length() < 1 || o.length() > 8) return false
+        val i = AppList.launchIntent(app, pkg) ?: return false
+        val keys = o.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = o.optString(k, "")
+            if (!Regex("^[A-Za-z]{1,20}$").matches(k) || v.length > 80 || v.any { it.isISOControl() }) return false
+            i.putExtra(k, v)
+        }
+        return start(i)
     }
 
     /* ---------- Android TV's Watch Next row (WatchNext.kt): the Top Shelf's cards for every app ---------- */

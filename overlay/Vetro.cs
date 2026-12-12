@@ -113,10 +113,35 @@ namespace APL
             throw last ?? new SocketException((int)SocketError.HostUnreachable);
         }
 
-        private static async Task<string> Request(string method, string path, string body)
+        /// <summary>
+        /// One request, within a time limit. Right after a wake Vetro's service is back before its agent: it took
+        /// the connection and never answered, so a request waited for ever. Reading the remote's keys was one, and
+        /// with it every Home press after the wake was ignored, one key being handled at a time (Program.KeyPressed),
+        /// until the screen was put to sleep again. The limit closes the socket, which ends the wait.
+        /// </summary>
+        private static async Task<string> Request(string method, string path, string body, int limitMs = 45000)
+        {
+            using (var limit = new CancellationTokenSource(limitMs))
+            {
+                try { return await RequestOnce(method, path, body, limit.Token); }
+                catch (Exception) when (limit.IsCancellationRequested)
+                {
+                    // That address took the request and kept quiet (seen after a wake, while a new APL Overlay
+                    // reached Vetro at once): the next request starts with the next address, on a fresh list
+                    var hosts = cachedHosts;
+                    if (hosts != null && hosts.Count > 1) Volatile.Write(ref hostIndex, (Volatile.Read(ref hostIndex) + 1) % hosts.Count);
+                    ForgetHosts();
+                    throw new TimeoutException("Vetro: no answer to " + path + " within " + limitMs / 1000 + " s");
+                }
+            }
+        }
+
+        private static async Task<string> RequestOnce(string method, string path, string body, CancellationToken token)
         {
             using (TcpClient client = await Connect())
+            using (token.Register(() => client.Dispose()))
             {
+                token.ThrowIfCancellationRequested();
                 NetworkStream stream = client.GetStream();
                 byte[] content = Encoding.UTF8.GetBytes(body ?? "");
                 string head = method + " " + path + " HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n" +
@@ -175,7 +200,7 @@ namespace APL
         public static async Task<List<KeyEvent>> KeyEvents()
         {
             List<KeyEvent> list = new List<KeyEvent>();
-            string answer = await Request("GET", "/input", null);
+            string answer = await Request("GET", "/input", null, 6000);   // a key waits on it: a short limit
             using (JsonDocument doc = JsonDocument.Parse(answer))
             {
                 JsonElement status, events;

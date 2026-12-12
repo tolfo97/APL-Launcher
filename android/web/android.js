@@ -622,7 +622,12 @@
             return apps;
         });
     };
-    APL.launchApp = function (id) { return B.launch(String(id)) ? Promise.resolve() : fail(T("Can't launch the app")); };
+    APL.launchApp = function (id) {
+        // APL TV: the profile in use goes with it as Intent extras (sys.profiles.appData), when this APK can send them
+        var data = APL.sys && APL.sys.profiles && APL.sys.profiles.appData ? APL.sys.profiles.appData(String(id)) : null;
+        if (data && B.launchWithData && B.launchWithData(String(id), JSON.stringify(data))) return Promise.resolve();
+        return B.launch(String(id)) ? Promise.resolve() : fail(T("Can't launch the app"));
+    };
 
     /* APL TV's Top Shelf (widgets.js): APL TV keeps it for APL Launcher only (its ShelfProvider) */
     if (B.appShelf) sys.appShelf = function () {
@@ -679,11 +684,20 @@
     APL.platform = {
         name: "android",
         trailerRelay: "https://apl.app/yt.html",     // the trailer through a page with an https origin (yt.html, Web.kt; #56)
+        /* Apple's Aerial videos (screensaver.js): relayed by the app (AerialRelay.kt), Apple's server being https only
+           with a certificate most devices don't know. An older APK without it: straight from Apple. */
+        aerialBase: function () {
+            var p = 0;
+            try { p = B.aerialRelay ? B.aerialRelay() : 0; } catch (e) {}
+            return Promise.resolve(p ? "http://127.0.0.1:" + p + "/aerial/" : null);
+        },
         /* An app opened with one piece of data (APL TV from the Top Shelf: resume / channel), as an Intent extra */
         launch: function (id, params) {
             var key = Object.keys(params || {})[0];
             // A Watch Next card: the program's own link, inside its app (WatchNext.open)
             if (key === "watchNext") return B.openWatchNext && B.openWatchNext(String(id), String(params[key])) ? Promise.resolve() : fail(T("Can't launch the app"));
+            // Every piece of data (the title or channel, and the profile in use) when this APK can send them
+            if (key && B.launchWithData) return B.launchWithData(String(id), JSON.stringify(params)) ? Promise.resolve() : fail(T("Can't launch the app"));
             if (!key || !B.launchWith) return fail(T("Can't launch the app"));
             return B.launchWith(String(id), key, String(params[key])) ? Promise.resolve() : fail(T("Can't launch the app"));
         },

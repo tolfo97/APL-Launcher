@@ -207,7 +207,7 @@
     function liveLocale() { return APL.contentLocale || APL.locale || ""; }
     /* The cache key carries the region and the language, so a list fetched for one country or language
        never serves another: the source id alone ("trending", "tmdb-8") said nothing about either. */
-    function cacheKey(k) { return REGION + "|" + liveLocale() + "|" + k; }
+    function cacheKey(k) { return REGION + "|" + liveLocale() + "|" + k + (family() ? ".family" : ""); }
     /* A token in an address (Plex's X-Plex-Token, from the Smart Hub tiles) is the app's credential: it
        must never be written to the screen's storage, neither in the lists nor in the kept pictures. */
     function hasToken(u) { return /[?&](?:X-Plex-Token|token|access_token)=/i.test(String(u || "")); }
@@ -524,6 +524,12 @@
        Tous publics, U, G, PG, FSK 0 or 6. Nothing rated -10, -12, PG-13, 12A, FSK 12 and above, nothing with no
        rating. The same rule as APL TV's screen saver (its js/meta.js, allAges). */
     var ALL_AGES = !!(APL.platform && APL.platform.allAges);
+    /* Family Friendly (pref shelfFamily, per profile, on unless turned off): on every screen, What's Popular
+       leaves out what is for adults - films and series rated 16 and above (or not rated), music videos and
+       age-restricted videos on YouTube, explicit videos on Dailymotion. Asked on 2 December: YouTube's
+       trending in France is full of music videos whose thumbnails were not for a living room. LG keeps its
+       stricter rule (all ages, under 10) at all times. */
+    function family() { return ALL_AGES || APL.sys.pref("shelfFamily") !== false; }
     var AGES = { G: 0, U: 0, TP: 0, AL: 0, KT: 0, T: 0, L: 0, APTA: 0, A: 0, "TV-Y": 0, "TV-G": 0, C: 0,
                  PG: 8, "TV-Y7": 7, C8: 8, "TV-PG": 10, "PG-13": 13, "TV-14": 14, "14A": 14, "12A": 12, R: 17, "TV-MA": 17,
                  "NC-17": 18, "18A": 18, R18: 18, X: 18, VM14: 14, VM18: 18 };
@@ -551,12 +557,12 @@
             });
             var worst = -1;
             ["US", "GB", "DE", "FR", REGION].forEach(function (cc) { if (by[cc]) worst = Math.max(worst, minAge(cc, by[cc])); });
-            return worst >= 0 && worst < 10;
+            return worst >= 0 && worst < (ALL_AGES ? 10 : 16);
         }).catch(function () { return false; });
     }
     /* The most popular ones, or on LG the most popular for all audiences (more are looked at: few are) */
     function pick(results, n) {
-        if (!ALL_AGES) return Promise.resolve(top(results, n));
+        if (!family()) return Promise.resolve(top(results, n));
         /* Only the 8 most popular are checked (before: 30 at once): an age rating is one TMDB call per
            title, and a shelf that needs more than the first 8 to fill up is rare enough to show fewer. */
         var many = top(results, 8);
@@ -619,10 +625,15 @@
 
     /* YouTube: trending videos in the screen's country (cat = category, e.g. "10" for music). */
     function youtube(cat) {
-        var url = "https://www.googleapis.com/youtube/v3/videos?part=snippet&chart=mostPopular&maxResults=10&regionCode=" +
-                  REGION + (cat ? "&videoCategoryId=" + cat : "") + "&key=" + encodeURIComponent(KEYS.youtube);
+        var fam = family();
+        var url = "https://www.googleapis.com/youtube/v3/videos?part=snippet" + (fam ? ",contentDetails" : "") + "&chart=mostPopular&maxResults=" +
+                  (fam ? 30 : 10) + "&regionCode=" + REGION + (cat ? "&videoCategoryId=" + cat : "") + "&key=" + encodeURIComponent(KEYS.youtube);
         return getJson(url).then(function (j) {
-            return (j.items || []).map(function (v) {
+            return (j.items || []).filter(function (v) {
+                if (!fam) return true;
+                var r = v.contentDetails && v.contentDetails.contentRating;
+                return !(r && r.ytRating) && v.snippet && v.snippet.categoryId !== "10";
+            }).slice(0, 10).map(function (v) {
                 var sn = v.snippet || {};
                 if (!sn.title) return null;
                 var t = sn.thumbnails || {};
@@ -873,9 +884,11 @@
 
     /* Dailymotion: trending videos in the screen's country (no key). */
     function dailymotion() {
-        return getJson("https://api.dailymotion.com/videos?fields=title,thumbnail_1080_url,thumbnail_240_url,owner.screenname" +
-                       "&flags=no_live&sort=trending&country=" + REGION.toLowerCase() + "&localization=" + APL.locale.replace("-", "_") + "&limit=10").then(function (j) {
-            return (j.list || []).map(function (v) {
+        var fam = family();
+        return getJson("https://api.dailymotion.com/videos?fields=title,thumbnail_1080_url,thumbnail_240_url,owner.screenname,explicit" +
+                       "&flags=no_live&sort=trending&country=" + REGION.toLowerCase() + "&localization=" + APL.locale.replace("-", "_") + "&limit=10" +
+                       (fam ? "&family_filter=true" : "")).then(function (j) {
+            return (j.list || []).filter(function (v) { return !fam || !v.explicit; }).map(function (v) {
                 return v.thumbnail_1080_url ? { bg: v.thumbnail_1080_url, bgSmall: v.thumbnail_240_url || v.thumbnail_1080_url,
                                                 logo: null, title: v.title || "", sub: v["owner.screenname"] || "Dailymotion" } : null;
             }).filter(Boolean);
@@ -1111,7 +1124,7 @@
         if (app.live === "youtube") return KEYS.youtube ? (APL.sys.pref("ytMine") && (APL.sys.pref("ytChannels") || []).length
             ? { id: "youtube-mine", ttl: 3 * 3600 * 1000, load: function () { return myChannels().then(function (l) { return l.length ? l : youtube(); }); } }
             : { id: "youtube", load: function () { return youtube(); } }) : null;
-        if (app.live === "youtube-music") return KEYS.youtube ? { id: "youtube-10", load: function () { return youtube("10"); } }
+        if (app.live === "youtube-music") return KEYS.youtube && !family() ? { id: "youtube-10", load: function () { return youtube("10"); } }
                                                               : { id: "music-" + REGION, load: appleCharts };
         if (app.live === "games") return { id: "games-steam", load: games };
         if (app.live === "gamepass") return { id: "gamepass", load: gamepass };

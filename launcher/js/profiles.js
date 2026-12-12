@@ -200,6 +200,13 @@
         setTimeout(function () { input.focus(); try { input.select(); } catch (e) {} }, 50);
     }
 
+    function kidLabel(age) { return +age ? APL.t("Up to {n} years", { n: +age }) : APL.t("Off"); }
+    function kidsMenu(p, t) {
+        var items = [0, 7, 12, 15].map(function (age) {
+            return { label: kidLabel(age), icon: (+p.kid || 0) === age ? "check" : "person", run: function () { P.update(p.id, { kid: age }); render(p.id); paintStatus(); } };
+        });
+        APL.contextMenu.open(t.querySelector(".pitem__avatar") || t, items);
+    }
     function menu(p, t) {
         var items = [
             { label: APL.t("Choose Avatar"), icon: "person", run: function () { chooseAvatar(p); } },
@@ -207,7 +214,9 @@
             { label: APL.t("Change Color"), icon: "sparkle", run: function () {
                 var c = P.colors, k = (c.indexOf(p.color) + 1) % c.length;
                 P.update(p.id, { color: c[k] }); render(p.id); paintStatus();
-            } }
+            } },
+            // Kids profile: APL TV (and later the other apps of the suite) open in their kids mode for this person
+            { label: APL.t("Kids Profile") + " · " + kidLabel(p.kid), icon: "person", run: function () { kidsMenu(p, t); } }
         ];
         if (P.list().length > 1) items.push({ label: APL.t("Delete Profile"), icon: "trash", destructive: true, run: function () {
             APL.alert({

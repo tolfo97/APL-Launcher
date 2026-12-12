@@ -99,6 +99,26 @@ html, body {
 }
 
 /* ===================== TOP SHELF ===================== */
+/* Aerial behind the Home Screen (screensaver.js APL.homeAerial): under every Top Shelf layer, which are
+   see-through with that wallpaper. Two videos crossfade, as in the screen saver. */
+.homeaerial {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    background: #000;
+    opacity: 0;
+    transition: opacity 600ms ease;
+    pointer-events: none;
+}
+.homeaerial.is-on { opacity: 1; }
+.homeaerial__video {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 2500ms ease;
+}
+.homeaerial__video.is-on { opacity: 1; }
 .bg {
     position: fixed;
     top: 0; right: 0; bottom: 0; left: 0;

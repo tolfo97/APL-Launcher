@@ -73,14 +73,15 @@
     var VETRO_TYPES = { tv: true, tvmode: true, game: true, native: true, service: true };
     function needsVetro(item) { return !!item && sys.noVetro() && (VETRO_TYPES[item.type] || item.vetro === true); }
 
+    /* A choice's values: a list, or a function for a list that changes (the wallpapers, with the user's own) */
+    function optionsOf(item) { return typeof item.options === "function" ? item.options() : item.options; }
     function valueHtml(item) {
         switch (item.type) {
             case "info": return item.get();
             case "toggle": return onOff(sys.pref(item.key));
             case "choice":
-                var v = sys.pref(item.key);
-                var opts = item.options || [];
-                for (var i = 0; i < opts.length; i++) if (opts[i][0] === v) return opts[i][1];
+                var v = sys.pref(item.key), options = optionsOf(item);
+                for (var i = 0; i < options.length; i++) if (options[i][0] === v) return options[i][1];
                 return String(v);
             case "volume":
                 var vol = Number(sys.audio.getVolume()) || 0;
@@ -199,7 +200,7 @@
        item.opens (settings-tree.js), so they carry the chevron too. */
     function accessory(item) {
         if (needsVetro(item)) return "";
-        if (item.opens || item.type === "menu" || item.type === "choice" || item.type === "tvmode" || (item.type === "native" && item.options && item.options.length > 2)) return APL.icon("chevron", 26, 2.4);
+        if (item.opens || item.type === "menu" || item.type === "choice" || item.type === "tvmode" || item.type === "dynamic" || (item.type === "native" && item.options && item.options.length > 2)) return APL.icon("chevron", 26, 2.4);
         if (item.type === "nativeoption" && item.selected) return APL.icon("check", 28, 2.6);
         if (item.type === "samsung") return APL.icon("external", 24, 2);
         if ((item.type === "option" || item.type === "tvoption") && item.selected) return APL.icon("check", 28, 2.6);
@@ -368,7 +369,7 @@
                 L.index = i;
                 if (item.visual) { openGridPicker(item); break; }
                 var sel = sys.pref(item.key), selIndex = 0;
-                var opts = item.options.map(function (o, k) {
+                var opts = optionsOf(item).map(function (o, k) {
                     if (o[0] === sel) selIndex = k;
                     return { type: "option", label: o[1], v: o[0], key: item.key, apply: item.apply, selected: o[0] === sel, desc: item.desc };
                 });
@@ -404,6 +405,22 @@
                 break;
             case "samsung":
                 sys.openSamsungSettings().catch(function (e) { APL.toast((e && e.message) || APL.t("The TV did not accept this setting. Try it in the Samsung settings.")); });
+                break;
+            /* A page whose rows are read when it opens (the pictures of a USB stick): load() gives its rows,
+               or fails with the sentence to show */
+            case "dynamic":
+                L.index = i;
+                var slot = row.querySelector(".srow__value");
+                if (slot) slot.textContent = "…";
+                item.load().then(function (children) {
+                    if (slot) slot.textContent = "";
+                    if (!isOpen) return;
+                    levels.push({ node: { label: item.label, icon: L.node.icon, children: children }, index: 0 });
+                    render("fwd");
+                }, function (e) {
+                    if (slot) slot.textContent = "";
+                    APL.toast((e && e.message) || APL.t("Unavailable"));
+                });
                 break;
             case "tvmode":
                 L.index = i;
