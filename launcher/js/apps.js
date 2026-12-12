@@ -157,13 +157,22 @@
     /* Images: on the screen, or on GitHub if they come from an update (boot.js) */
     function asset(p) { return p && global.APL_ASSET ? global.APL_ASSET(p) : p; }
 
+    /* A stable plate colour from the name, for an app with no accent of its
+       own: its tile is coloured and named, never an empty grey card. */
+    var PLATE_COLOURS = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#059669", "#0891b2", "#4f46e5", "#b45309"];
+    function plateColour(name) {
+        var text = String(name || "?"), h = 0, i;
+        for (i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+        return PLATE_COLOURS[h % PLATE_COLOURS.length];
+    }
+
     function decorate(app) {
         var m = lookup(app.id, app.name);
         return {
             id: app.id,
             name: (m.key === "appstore" && m.name ? global.APL.t(m.name) : m.name) || app.name || app.id,
             icon: app.icon || null,
-            accent: m.accent || app.accent || null,
+            accent: m.accent || app.accent || plateColour(app.name || app.id),
             eyebrow: global.APL.t(m.eyebrow || "APP"),
             tile: asset(m.tile) || null,
             bg: m.key ? asset(m.bg) || null : null,          // catalogue only (META's bg files do not exist): our own full-screen picture (App Store, Settings, Workspace)
@@ -320,6 +329,8 @@
         return list.filter(function (w) { return w && w.name && /^https?:\/\//.test(w.url || ""); }).map(function (w) {
             var a = decorate({ id: "web." + slug(w.name), name: w.name, icon: null });
             a.virtual = true; a.web = true; a.url = w.url; a.live = w.live || a.live;
+            var origin = /^https?:\/\/[^\/]+/.exec(w.url);
+            a.favicon = origin ? origin[0] + "/favicon.ico" : null;
             a.run = function () {
                 openUrl(w.url).catch(function (e) { if (global.APL.toast) global.APL.toast(e.message); });
             };

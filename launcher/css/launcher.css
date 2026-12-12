@@ -218,6 +218,9 @@ html, body {
     align-items: center;
     justify-content: center;
     box-shadow: 0 30px 70px rgba(0,0,0,0.5);
+    color: #fff;
+    font-size: 150px;
+    font-weight: 800;
 }
 .brandcard__name {
     font-size: 160px;
@@ -547,12 +550,71 @@ html, body {
     position: absolute;
     top: 0; right: 0; bottom: 0; left: 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 10px;
+    color: #fff;
+    text-align: center;
+}
+.vtile__glyph { font-size: 88px; line-height: 1; font-weight: 800; }
+.vtile__name {
+    max-width: 88%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 650;
+    letter-spacing: 0.2px;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.35);
 }
 .vtile--settings { background: linear-gradient(180deg, #e4e4e9 0%, #a3a3ab 100%); color: #3a3a3f; }
 .vtile--sources  { background: linear-gradient(180deg, #3d7bf0 0%, #1d47b5 100%); color: #fff; }
 .vtile--samsunghome { background: linear-gradient(180deg, #2a4fd6 0%, #1428a0 100%); color: #fff; }
+/* Service shortcuts (Trakt, Brasileirão, Spotify, AniList, headlines): brand
+   colours and the name on the tile itself, so the dock never shows a grey
+   card with a lone letter. These classes were missing, which is exactly
+   what left them on the tile card's grey default. */
+.vtile--trakt    { background: linear-gradient(145deg, #3a0d13 0%, #8f1019 55%, #ed1c24 100%); }
+.vtile--football { background: linear-gradient(145deg, #005c2e 0%, #009c3b 58%, #35b558 100%); }
+.vtile--spotify  { background: linear-gradient(145deg, #07130c 0%, #0d5c2e 55%, #1db954 100%); }
+.vtile--anilist  { background: linear-gradient(145deg, #0b1622 0%, #075985 58%, #02a9ff 100%); }
+.vtile--news     { background: linear-gradient(145deg, #5c0a06 0%, #a3130a 58%, #e02b20 100%); }
+/* An app or website with no artwork: a coloured plate with its initial and
+   its name, never an empty grey card. */
+.tile__fallback {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: #fff;
+    text-align: center;
+}
+.tile__fallback .tile__letter { font-size: 82px; line-height: 1; text-shadow: 0 2px 12px rgba(0,0,0,0.35); }
+.tile__fallback-name {
+    max-width: 88%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 650;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+}
+.webtile__icon {
+    width: 84px;
+    height: 84px;
+    object-fit: contain;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.92);
+    padding: 10px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+}
 /* The Home app: its own white plate, with the Home Assistant mark in the
    brand's blue. Only the logo differs from the HomeKit tile. */
 .vtile--ha-mark { background: #fff; color: #18bcf2; }

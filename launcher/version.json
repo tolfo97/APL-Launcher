@@ -1,8 +1,8 @@
 {
- "version": "1.99.57",
+ "version": "1.99.58",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Aéreo nunca só com o relógio (imagem confirmada antes de cobrir a foto, relay e último resultado na linha Mostrando) e Tipo como lista limpa tvOS com Prévia em tela cheia.",
+ "notes": "",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

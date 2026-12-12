@@ -777,6 +777,50 @@
         return el;
     }
 
+    /* A stable colour for an app with no artwork of its own, from its name:
+       the same app always gets the same plate, and it is never the grey
+       default that made four service shortcuts look like empty cards. */
+    var PLATE_COLOURS = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#059669", "#0891b2", "#4f46e5", "#b45309"];
+    function plateColour(app) {
+        if (app && app.accent) return app.accent;
+        var name = String((app && app.name) || "?"), h = 0, i;
+        for (i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+        return PLATE_COLOURS[h % PLATE_COLOURS.length];
+    }
+    /* Initial + name on a coloured plate: what a tile shows when there is no
+       logo, icon or generated art yet. The name is on the card itself
+       because the dock hides tile labels until focus. */
+    function fallbackPlate(app) {
+        var plate = document.createElement("div");
+        plate.className = "tile__fallback";
+        plate.style.background = "linear-gradient(145deg, rgba(0,0,0,0.38), rgba(0,0,0,0) 58%), " + plateColour(app);
+        plate.appendChild(letter(app && app.name));
+        var name = document.createElement("div");
+        name.className = "tile__fallback-name";
+        name.textContent = (app && app.name) || "";
+        plate.appendChild(name);
+        return plate;
+    }
+    /* A website added as an app: its favicon when the site serves one, its
+       initial when it does not, and its name either way. */
+    function webPlate(app) {
+        var plate = fallbackPlate(app);
+        plate.classList.add("webtile");
+        if (app.favicon) {
+            var img = document.createElement("img");
+            img.className = "webtile__icon";
+            img.alt = "";
+            img.onload = function () {
+                var initial = plate.querySelector(".tile__letter");
+                if (initial) plate.removeChild(initial);
+                plate.insertBefore(img, plate.firstChild);
+            };
+            img.onerror = function () { /* keep the initial + name plate */ };
+            img.src = app.favicon;
+        }
+        return plate;
+    }
+
     /* A Tizen icon is often a square with a background: its edge colour
        is extended over the whole tile for a full-bleed tvOS look. */
     function bleedIconColour(img, card, app) {
@@ -811,6 +855,8 @@
         if (chosen) {
             // Change Icon (hold OK): the picture chosen for this app
             card.style.background = "#111 center / cover no-repeat url('" + escUrl(asset(chosen)) + "')";
+        } else if (app.web) {
+            card.appendChild(webPlate(app));
         } else if (app.tileHtml) {
             card.innerHTML = app.tileHtml;
         } else if (app.tile) {
@@ -830,13 +876,14 @@
             img.onload = function () { bleedIconColour(img, card, app); };
             img.onerror = function () {
                 if (!img._vetro) { img._vetro = true; img.src = vetroIcon(app.id); return; }
-                card.removeChild(img); card.appendChild(letter(app.name));
+                card.classList.remove("tile__card--icon");
+                card.style.background = "";
+                card.removeChild(img); card.appendChild(fallbackPlate(app));
             };
             img.src = app.icon;
             card.appendChild(img);
         } else {
-            card.style.background = app.accent || "#2a2a2e";
-            card.appendChild(letter(app.name));
+            card.appendChild(fallbackPlate(app));
         }
 
         var label = document.createElement("div");
@@ -1792,37 +1839,37 @@
             // Home Assistant's dashboard, on the TV (homeassistant.js). Its address is a
             // private one, kept in js/keys.local.js: without it, the tile is not there at all.
             { id: "apl.homeassistant", name: APL.ha ? APL.ha.name() : "Home", virtual: true, accent: "#f5a623", eyebrow: "HOME",
-              tileHtml: '<div class="vtile vtile--ha-mark">' + HA_MARK + '</div>',
+              tileHtml: '<div class="vtile vtile--ha-mark"><span class="vtile__glyph">' + HA_MARK + '</span><span class="vtile__name">' + (APL.ha ? APL.ha.name() : "Home") + '</span></div>',
               when: function () { return !!(APL.ha && APL.ha.available()); },
               run: function () { APL.ha.open(); } },
             // Trakt (apis-brasil.js): only with the user's own Client ID + Secret typed on the TV.
             // OK connects the account (device code) or opens Continue Watching / Watchlist.
             { id: "apl.trakt", name: "Trakt", virtual: true, accent: "#ed1c24", eyebrow: "TRAKT", live: "trakt",
-              tileHtml: '<div class="vtile vtile--trakt">T</div>',
+              tileHtml: '<div class="vtile vtile--trakt"><span class="vtile__glyph">T</span><span class="vtile__name">Trakt</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--trakt">T</div>',
               when: function () { return !!(APL.brasil && APL.brasil.traktConfigured()); },
               run: function () { APL.brasil.openTrakt(); } },
             // Brasileirão (apis-brasil.js): only with the user's free football-data.org token.
             { id: "apl.football", name: APL.t("Brasileirão"), virtual: true, accent: "#009c3b", eyebrow: "SÉRIE A", live: "football",
-              tileHtml: '<div class="vtile vtile--football">⚽</div>',
+              tileHtml: '<div class="vtile vtile--football"><span class="vtile__glyph">⚽</span><span class="vtile__name">' + APL.t("Brasileirão") + '</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--football">⚽</div>',
               when: function () { return !!(APL.brasil && APL.brasil.footballConfigured()); },
               run: function () { APL.brasil.openFootball(); } },
             // Spotify (apis-brasil.js): only with the user's own Client ID typed on the TV.
             { id: "apl.spotify", name: "Spotify", virtual: true, accent: "#1db954", eyebrow: "SPOTIFY", live: "spotify",
-              tileHtml: '<div class="vtile vtile--spotify">♫</div>',
+              tileHtml: '<div class="vtile vtile--spotify"><span class="vtile__glyph">♫</span><span class="vtile__name">Spotify</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--spotify">♫</div>',
               when: function () { return !!(APL.brasil && APL.brasil.spotifyConfigured()); },
               run: function () { APL.brasil.openSpotify(); } },
             // AniList: opt-in toggle or the user's token; trending needs no account.
             { id: "apl.anilist", name: "AniList", virtual: true, accent: "#02a9ff", eyebrow: "ANIME", live: "anilist",
-              tileHtml: '<div class="vtile vtile--anilist">A</div>',
+              tileHtml: '<div class="vtile vtile--anilist"><span class="vtile__glyph">A</span><span class="vtile__name">AniList</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--anilist">A</div>',
               when: function () { return !!(APL.brasil && APL.brasil.anilistEnabled()); },
               run: function () { APL.brasil.openAnilist(); } },
             // g1/ge headlines: opt-in toggle in Settings, public RSS, no key.
             { id: "apl.news", name: APL.t("Headlines"), virtual: true, accent: "#c4170c", eyebrow: "G1 · GE", live: "news",
-              tileHtml: '<div class="vtile vtile--news">g1</div>',
+              tileHtml: '<div class="vtile vtile--news"><span class="vtile__glyph">g1</span><span class="vtile__name">' + APL.t("Headlines") + '</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--news">g1</div>',
               when: function () { return !!(APL.brasil && APL.brasil.newsEnabled()); },
               run: function () { APL.brasil.openNews(); } },
@@ -1831,13 +1878,13 @@
               tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),
               run: function () { APL.settings.open(); } },
             { id: "apl.sources", name: APL.t("Sources"), virtual: true, accent: "#2c5cc5", eyebrow: "SYSTÈME",
-              tileHtml: '<div class="vtile vtile--sources">' + APL.icon("source", 92, 1.6) + '</div>',
+              tileHtml: '<div class="vtile vtile--sources"><span class="vtile__glyph">' + APL.icon("source", 92, 1.6) + '</span><span class="vtile__name">' + APL.t("Sources") + '</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--sources">' + APL.icon("source", 180, 1.3) + '</div>',
               run: function () { APL.openSources(); } },
             // Samsung's own home: the way out now that Vetro keeps the Home key for the launcher.
             // Hidden like any app (Settings › Home Screen › Show on Home Screen, or hold OK › Hide App).
             { id: SAMSUNG_HOME_TILE, name: "Smart Hub", virtual: true, accent: "#1428a0", eyebrow: "SYSTÈME",
-              tileHtml: '<div class="vtile vtile--samsunghome">' + APL.icon("apps", 92, 1.6) + '</div>',
+              tileHtml: '<div class="vtile vtile--samsunghome"><span class="vtile__glyph">' + APL.icon("apps", 92, 1.6) + '</span><span class="vtile__name">Smart Hub</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--samsunghome">' + APL.icon("apps", 180, 1.3) + '</div>',
               run: openSamsungHome }
         ];
@@ -1949,7 +1996,15 @@
             return (!v.needs || list.some(function (a) { return a.id === v.needs; })) && (!v.when || v.when());
         }).concat(APL.sources ? APL.sources.homeTiles() : []);              // inputs pinned to the Home Screen
         var tube = usable.filter(function (v) { return v.id === "apl.tizentube"; });
-        defaultOrder = tube.concat(favs, usable.filter(function (v) { return tube.indexOf(v) === -1; }), rest, APL.folders.all().map(APL.folders.asApp));
+        /* The dock is for apps. Service shortcuts (Trakt, Brasileirão,
+           Spotify, AniList, headlines, Home Assistant) are useful, but they
+           are not apps: by default they sit after the real apps and
+           websites, not in the first row. Edit Home Screen can still move
+           one into the dock on purpose. */
+        var SERVICE_TILES = { "apl.trakt": 1, "apl.football": 1, "apl.spotify": 1, "apl.anilist": 1, "apl.news": 1, "apl.homeassistant": 1 };
+        var systemTiles = usable.filter(function (v) { return tube.indexOf(v) === -1 && !SERVICE_TILES[v.id]; });
+        var serviceTiles = usable.filter(function (v) { return !!SERVICE_TILES[v.id]; });
+        defaultOrder = tube.concat(favs, systemTiles, rest, serviceTiles, APL.folders.all().map(APL.folders.asApp));
         allApps = applySavedOrder(defaultOrder);
         // Artwork already found automatically (kept on the screen): right away
         if (APL.autoArt) APL.autoArt.applyCached(allApps);
@@ -2006,7 +2061,24 @@
         var ordered = list.map(function (a, i) { return { a: a, k: (a.id in pos) ? pos[a.id] : 100000 + i }; })
                           .sort(function (x, y) { return x.k - y.k; })
                           .map(function (x) { return x.a; });
-        if (moved || moveStremio) APL.sys.setPref("appOrder", ordered.map(function (a) { return a.id; }));
+        /* Only once (1.99.58): service shortcuts that the old default order
+           had parked in the dock row move just past it, so the dock shows
+           apps again. After this, Edit Home Screen decides: moving one
+           back into the dock sticks. */
+        var demoted = false;
+        if (!APL.sys.pref("serviceTilesOutOfDock")) {
+            var SERVICE = { "apl.trakt": 1, "apl.football": 1, "apl.spotify": 1, "apl.anilist": 1, "apl.news": 1, "apl.homeassistant": 1 };
+            var head = ordered.slice(0, 6), tail = ordered.slice(6);
+            var parked = head.filter(function (a) { return !!SERVICE[a.id]; });
+            if (parked.length) {
+                ordered = head.filter(function (a) { return !SERVICE[a.id]; })
+                    .concat(tail.slice(0, Math.max(0, 6 - (head.length - parked.length))), parked,
+                            tail.slice(Math.max(0, 6 - (head.length - parked.length))));
+                demoted = true;
+            }
+            APL.sys.setPref("serviceTilesOutOfDock", true);
+        }
+        if (moved || moveStremio || demoted) APL.sys.setPref("appOrder", ordered.map(function (a) { return a.id; }));
         if (moved) APL.sys.setPref("aquaInDock", true);
         if (moveStremio) APL.sys.setPref("stremioInDock", true);
         return ordered;
