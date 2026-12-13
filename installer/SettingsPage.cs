@@ -644,14 +644,41 @@ namespace APL.Setup
             try
             {
                 string origin = new Uri(url).GetLeftPart(UriPartial.Authority);
-                using (var req = new HttpRequestMessage(HttpMethod.Get, origin + "/api/"))
+                using (var req = new HttpRequestMessage(HttpMethod.Get, origin + "/api/states"))
                 {
                     req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
                     using (var resp = await Web.SendAsync(req).ConfigureAwait(true))
                     {
-                        haResult.Text = resp.IsSuccessStatusCode ? "✓ " + T("Home Assistant accepted the token.")
-                            : (int)resp.StatusCode == 401 ? "✗ " + T("Home Assistant refused that token.")
-                            : "✗ " + T("Home Assistant answered {0}.", (int)resp.StatusCode);
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            // Read-only: count entities and the ones the house can
+                            // control on the TV. The token never reaches the screen.
+                            string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(true);
+                            object json;
+                            int total = 0, controllable = 0;
+                            var domains = new System.Collections.Generic.HashSet<string>
+                                { "light", "switch", "fan", "climate", "media_player", "scene",
+                                  "cover", "lock", "input_boolean", "automation" };
+                            var list = Json.TryParse(body, out json)
+                                ? json as System.Collections.Generic.List<object> : null;
+                            if (list != null)
+                            {
+                                foreach (object item in list)
+                                {
+                                    string id = Json.Str(item, "entity_id");
+                                    if (string.IsNullOrEmpty(id)) continue;
+                                    total++;
+                                    if (domains.Contains(id.Split('.')[0])) controllable++;
+                                }
+                            }
+                            haResult.Text = "✓ " + T("Home Assistant accepted the token: {0} entities, {1} the house can control on the TV.",
+                                                     total, controllable);
+                        }
+                        else
+                        {
+                            haResult.Text = (int)resp.StatusCode == 401 ? "✗ " + T("Home Assistant refused that token.")
+                                : "✗ " + T("Home Assistant answered {0}.", (int)resp.StatusCode);
+                        }
                     }
                 }
             }
