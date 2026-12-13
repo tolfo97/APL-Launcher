@@ -288,7 +288,7 @@ namespace APL.Setup
         }
 
         /// <summary>g1/ge have no key to type: a state line and a test of the public
-        /// RSS feeds, so every service on the TV has its line here too (1.99.70).</summary>
+        /// RSS feeds, so every service on the TV has its line here too (1.99.70, reconciled with 1.99.69).</summary>
         private FrameworkElement NewsRow()
         {
             var g = new Grid { Margin = new Thickness(0, 12, 0, 12) };
