@@ -738,7 +738,7 @@
     }
     function traktConnect() {
         if (!traktConfigured()) {
-            showPanel("Trakt", APL.t("First type your Trakt Client ID in Settings › Apps › Online Services › API Keys. Create it free at trakt.tv/oauth/applications; new apps issue no Client Secret. It stays only on this TV."),
+            showPanel("Trakt", APL.t("First set your Trakt Client ID in Aurora Setup. Create it free at trakt.tv/oauth/applications; new apps issue no Client Secret. The account connects here, on the TV."),
                 [{ label: APL.t("Back"), run: openTrakt }]);
             return;
         }
@@ -794,7 +794,7 @@
         nextGen();
         backStack = [];
         if (!traktConfigured()) {
-            showPanel("Trakt", APL.t("Continue Watching, your Watchlist and recommendations from Trakt. First type your Trakt Client ID in Settings › Apps › Online Services › API Keys."),
+            showPanel("Trakt", APL.t("Continue Watching, your Watchlist and recommendations from Trakt. First set your Trakt Client ID in Aurora Setup."),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
@@ -839,7 +839,7 @@
         var gen = nextGen();
         backStack = [];
         if (!footballConfigured()) {
-            showPanel(APL.t("Brasileirão"), APL.t("Next match, last results and the Série A table. First type your free football-data.org token in Settings › Apps › Online Services › API Keys. On the free plan, scores are delayed."),
+            showPanel(APL.t("Brasileirão"), APL.t("Next match, last results and the Série A table. First set your free football-data.org token in Aurora Setup. On the free plan, scores are delayed."),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
@@ -1273,12 +1273,12 @@
         var gen = nextGen();
         backStack = [];
         if (!spotifyConfigured()) {
-            showPanel("Spotify", APL.t("Now Playing, controls and your playlists. First type your Spotify Client ID in Settings › Apps › Online Services › API Keys. Create the app free at developer.spotify.com/dashboard and add the redirect URI {uri} to it.", { uri: SPOTIFY_REDIRECT }),
+            showPanel("Spotify", APL.t("Now Playing, controls and your playlists. First set your Spotify Client ID in Aurora Setup. Create the app free at developer.spotify.com/dashboard and add the redirect URI {uri} to it.", { uri: SPOTIFY_REDIRECT }),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
         if (!spotifyIdOk()) {
-            showPanel("Spotify", APL.t("The Spotify Client ID saved here doesn't look right ({hint}): it should be 32 letters and numbers, without a label. Type it again in Settings › Apps › Online Services › API Keys.",
+            showPanel("Spotify", APL.t("The Spotify Client ID saved here doesn't look right ({hint}): it should be 32 letters and numbers, without a label — a longer value is another service's key. Fix it in Aurora Setup, then install again.",
                 { hint: APL.keyHint ? APL.keyHint("spotify", KEYS.spotify) : "" }),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
@@ -1471,7 +1471,7 @@
         }
         var note = KEYS.anilist
             ? APL.t("Your Watching list, with progress, and what is trending. Your token stays only on this TV.")
-            : APL.t("What is trending, with cover and score — no account needed. For your Watching list, paste your AniList token in Settings › Apps › Online Services › API Keys: create a client at anilist.co/settings/developer with the PIN redirect (https://anilist.co/api/v2/oauth/pin), open https://anilist.co/api/v2/oauth/authorize?client_id=YOUR_CLIENT_ID&response_type=token, approve, and copy the token it shows.");
+            : APL.t("What is trending, with cover and score — no account needed. For your Watching list, set your AniList token in Aurora Setup: create a client at anilist.co/settings/developer with the PIN redirect (https://anilist.co/api/v2/oauth/pin), open https://anilist.co/api/v2/oauth/authorize?client_id=YOUR_CLIENT_ID&response_type=token, approve, and copy the token it shows.");
         var items = [];
         if (KEYS.anilist) items.push({ label: APL.t("Watching"), run: function () { openAnilistList("watching"); } });
         items.push({ label: APL.t("Trending on AniList"), run: function () { openAnilistList("trending"); } });

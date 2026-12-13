@@ -261,8 +261,14 @@
         if (++tries < MAX_TRIES) { nextAerial(); return; }
         stopVideos();
         var code = aerialResultCode();
+        if (aerialDone) {
+            /* Shuffle: the result is recorded too (1.99.70) — before, this
+               branch returned without writing it, so Showing kept an older
+               result and the reason on screen was the only trace. */
+            noteDiag("", code === "aerial-failed" ? "shuffle-aerial-failed" : code);
+            var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return;
+        }
         noteDiag("", code);
-        if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
         showLabel(code === "aerial-no-relay"
             ? APL.t("The Aerial relay is missing here, so photos are showing instead. Reinstall with Aurora Setup, or choose Photos or Shuffle in Settings, Screen Saver, Type.")
             : code === "aerial-black"
@@ -274,9 +280,9 @@
     function nextAerial() {
         var a = pickAerial();
         if (!a) {
-            if (aerialDone) { var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
+            if (aerialDone) { noteReason("no-aerial"); var done = aerialDone; aerialDone = null; aerialOk = false; done(false); return; }
             noteReason("no-aerial");
-            showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes.", 9000));
+            showLabel(APL.t("No Aerial videos are chosen, so photos are showing instead. Choose themes or places in Settings, Screen Saver, Aerial Themes."), 9000);
             startStills("photos"); return;
         }
         var next = vids[1 - vcur], prev = vids[vcur], g = gen;
@@ -305,7 +311,10 @@
             root.classList.add("is-video");
             next.classList.add("is-on");
             prev.classList.remove("is-on");
-            setTimeout(function () { try { prev.pause(); prev.removeAttribute("src"); prev.load(); } catch (e) {} }, 2600);
+            setTimeout(function () {
+                if (vids[vcur] === prev) return;   // a fast next video made prev the current one: never pause it
+                try { prev.pause(); prev.removeAttribute("src"); prev.load(); } catch (e) {}
+            }, 2600);
             vcur = 1 - vcur;
             lastId = "aerial:" + a[3];
             showLabel(APL.t(a[0]));
@@ -329,7 +338,11 @@
         function checkFrame() {
             if (confirmed || !alive()) return;
             var t = next.currentTime || 0;
-            if ((lastTime >= 0 && t > lastTime + 0.05) || t > 0.3) progressed = true;
+            /* Progress is time advancing between polls, never an absolute
+               currentTime: a reused element can still report the previous
+               source's time before the new one loads, and that confirmed a
+               black video as a picture (1.99.70). */
+            if (lastTime >= 0 && t > lastTime + 0.05) progressed = true;
             lastTime = t;
             if (frameSeen || progressed || (playing && next.videoWidth > 0)) { confirm(); return; }
             clearTimeout(frameTimer);
@@ -398,7 +411,10 @@
     function withRelay(fn) {
         if (relay.known) { fn(); return; }
         if (!relay.asking) {
-            relay.asking = (sys.aerialBase ? sys.aerialBase() : Promise.resolve(null)).then(function (b) {
+            var ask;
+            try { ask = sys.aerialBase ? sys.aerialBase() : Promise.resolve(null); }
+            catch (e) { ask = Promise.resolve(null); }
+            relay.asking = ask.then(function (b) {
                 relay.base = b || null; relay.known = true; relay.asking = null;
                 noteDiag(relay.base ? "on" : sys.PREVIEW ? "direct" : "off", "");
             }, function () {
@@ -697,10 +713,21 @@
         /* A backdrop address that does not load must not leave a dark layer
            over the gradient: swap in a local backdrop (through APL_ASSET);
            if even that fails, the drawn gradient is what shows. */
-        var img = new Image();
+        var img = new Image(), fellBack = false;
         img.onerror = function () {
             if (!active || g !== gen || layer !== layers[cur]) return;
-            layer.style.backgroundImage = cssUrl(localPhotos()[0].url);
+            if (!fellBack && item.url !== localPhotos()[0].url) {
+                fellBack = true;
+                layer.style.backgroundImage = cssUrl(localPhotos()[0].url);
+                var img2 = new Image();
+                img2.onerror = img.onerror;
+                img2.src = assetUrl(localPhotos()[0].url);
+                return;
+            }
+            /* Even the local backdrop failed: no picture layer at all, so
+               the drawn gradient is the show — never clock on black. */
+            layer.style.backgroundImage = "";
+            layer.classList.remove("is-on");
         };
         img.src = assetUrl(item.url);
     }
@@ -722,7 +749,7 @@
         if (!item) {                       // nothing of this kind: the local photos, and say so
             if (kind !== "photos") {
                 noteReason("no-art");
-                showLabel(APL.t("No app artwork was found, so photos are showing instead.", 9000));
+                showLabel(APL.t("No app artwork was found, so photos are showing instead."), 9000);
                 startStills("photos"); return;
             }
             bagItems = shuffled(localPhotos());
@@ -760,8 +787,17 @@
         if (!active) return;
         var sources = shuffleSources();
         if (!sources.length) {
-            noteReason("shuffle-off");
-            showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle.", 9000));
+            var allOff = sys.pref("saverShuffleAerial") === false && sys.pref("saverShuffleArt") === false &&
+                         sys.pref("saverShufflePhotos") === false;
+            if (allOff) {
+                noteReason("shuffle-off");
+                showLabel(APL.t("Every Shuffle source is off, so photos are showing instead. Turn sources on in Settings, Screen Saver, Shuffle."), 9000);
+            } else {
+                /* The sources are on but Aerial just failed and art/photos
+                   are off: keep that result in Showing (1.99.70) instead of
+                   overwriting it with "every source is off", which is false. */
+                showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork."), 9000);
+            }
             startStills("photos"); return;
         }
         bagKinds = bagKinds.filter(function (k) { return sources.indexOf(k) !== -1; });
@@ -772,7 +808,7 @@
             tries = 0;
             aerialDone = function (ok) {
                 if (!active) return;
-                if (!ok) { showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork.", 9000)); }
+                if (!ok) { showLabel(APL.t("The Aerial videos did not load here, so Shuffle carries on with photos and artwork."), 9000); }
                 nextShuffle();
             };
             nextAerial();
@@ -1082,7 +1118,11 @@
         function checkFrame() {
             if (confirmed || !home.on) return;
             var t = next.currentTime || 0;
-            if ((lastTime >= 0 && t > lastTime + 0.05) || t > 0.3) progressed = true;
+            /* Progress is time advancing between polls, never an absolute
+               currentTime: a reused element can still report the previous
+               source's time before the new one loads, and that confirmed a
+               black video as a picture (1.99.70). */
+            if (lastTime >= 0 && t > lastTime + 0.05) progressed = true;
             lastTime = t;
             if (frameSeen || progressed || (playing && next.videoWidth > 0)) { confirm(); return; }
             clearTimeout(home.frame);
