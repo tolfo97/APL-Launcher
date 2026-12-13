@@ -14,7 +14,13 @@
    "photos" (1.99.46): Memories-style photos — the launcher's own
    wallpapers and, if the viewer pasted one in Settings, a photo
    album address (one image, or a JSON list of image addresses).
-   No account and no new service: Google Photos / Immich stay out.
+   1.99.69: Immich joins Photos (address + API key, optional album;
+   the key is a secret, kept in apl.immich.conn and sent only to that
+   server, in the x-api-key header). Google Photos stays out, honestly:
+   since 31/03/2025 its Library API only sees app-created media and the
+   Picker API needs the viewer's own Google Cloud OAuth project and an
+   interactive pick per session — no invented OAuth here; the album
+   address above and Immich are the ways in.
    "shuffle" (1.99.46, like tvOS 27.2): mixes the sources above —
    an Aerial segment, app artwork, photos — shuffled, never the
    same item twice in a row, each source switchable in Settings.
@@ -68,7 +74,7 @@
     var capTimer = null, loadTimer = null, frameTimer = null, gen = 0;
     var idx = 0, cur = 0, vcur = 0, tries = 0, history = [];
     var mode = "aerial", lastId = "", lastKind = "", bagKinds = [], bagItems = [], fails = 0;
-    var albumItems = [], aerialOk = true, aerialDone = null, aerialFailKind = "";
+    var albumItems = [], immichItems = [], aerialOk = true, aerialDone = null, aerialFailKind = "";
     var MAX_TRIES = 2, MAX_PHOTOS = 60, AERIAL_SEGMENT = 45000, AERIAL_WATCHDOG = 7000;
     /* Playing with no size, no progress and no presented frame for this long
        is a black video, not a slow one (1.99.57). The still shows meanwhile. */
@@ -456,14 +462,150 @@
         var walls = ((APL.wallpapers && APL.wallpapers.list()) || []).filter(function (w) { return w.url; })
             .map(function (w) { return { id: "photo:" + w.url, kind: "photos", url: w.url, name: w.name || "" }; });
         var seen = {}, out = [];
-        walls.concat(albumItems).forEach(function (it) { if (!seen[it.id]) { seen[it.id] = true; out.push(it); } });
+        immichItems.concat(walls, albumItems).forEach(function (it) { if (!seen[it.id]) { seen[it.id] = true; out.push(it); } });
         return out.length ? out : localPhotos();
     }
     function stillItems(kind) { return kind === "photos" ? photoItems() : artItems(); }
 
+    /* ---------- Immich (1.99.69) ----------
+       Address + API key (+ optional album id) in apl.immich.conn, written
+       here in Settings or arriving in the configuration package (key only
+       in the warned variant). Photos come from POST /api/search/random
+       (or GET /api/albums/<id>), previews from
+       /api/assets/<id>/thumbnail?size=preview. The key travels in the
+       x-api-key header; the picture itself is fetched as a blob so the
+       key never sits in an image address (the ?apiKey= form Immich also
+       accepts is only the fallback when the blob fetch is refused, and
+       it goes to the viewer's own server). Nothing is logged. */
+    var IMMICH_STORE = "apl.immich.conn";
+    function immichConn() {
+        try {
+            var c = JSON.parse(global.localStorage.getItem(IMMICH_STORE) || "null");
+            if (!c || !validUrl(c.url || "")) return null;
+            return { url: String(c.url).replace(/\/+$/, ""),
+                     key: typeof c.key === "string" ? c.key : "",
+                     album: typeof c.album === "string" ? c.album : "" };
+        } catch (e) { return null; }
+    }
+    function immichSave(patch) {
+        var c = immichConn() || { url: "", key: "", album: "" };
+        Object.keys(patch).forEach(function (k) { c[k] = patch[k]; });
+        try {
+            if (!c.url && !c.key && !c.album) global.localStorage.removeItem(IMMICH_STORE);
+            else global.localStorage.setItem(IMMICH_STORE, JSON.stringify(c));
+        } catch (e) {}
+        immichItems = [];
+        return c;
+    }
+    /* Assets as Immich lists them (search/random array, or an album's
+       assets): images only, capped, preview address built here. */
+    function parseImmichAssets(data, base) {
+        var list = null;
+        if (Object.prototype.toString.call(data) === "[object Array]") list = data;
+        else if (data && Object.prototype.toString.call(data.assets) === "[object Array]") list = data.assets;
+        if (!list || !validUrl(base)) return [];
+        var out = [], seen = {};
+        list.forEach(function (a) {
+            if (out.length >= MAX_PHOTOS || !a || typeof a.id !== "string") return;
+            if (!/^[A-Za-z0-9-]{8,64}$/.test(a.id) || seen[a.id]) return;
+            if (a.type && a.type !== "IMAGE") return;
+            seen[a.id] = true;
+            out.push({ id: "immich:" + a.id, kind: "photos", immich: true,
+                       url: base.replace(/\/+$/, "") + "/api/assets/" + a.id + "/thumbnail?size=preview",
+                       name: typeof a.originalFileName === "string" ? a.originalFileName : "" });
+        });
+        return out;
+    }
+    function immichRequest(conn, method, path, body, done) {
+        var xhr;
+        try { xhr = new XMLHttpRequest(); } catch (e) { done(0, null); return; }
+        xhr.open(method, conn.url + path, true);
+        xhr.timeout = 10000;
+        xhr.setRequestHeader("x-api-key", conn.key);
+        if (body) xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            var data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (e) {}
+            done(xhr.status, data);
+        };
+        xhr.onerror = function () { done(0, null); };
+        try { xhr.send(body ? JSON.stringify(body) : null); } catch (e) { done(0, null); }
+    }
+    function loadImmich() {
+        immichItems = [];
+        var conn = immichConn();
+        if (!conn || !conn.key) return;
+        var g = gen;
+        function got(status, data) {
+            if (g !== gen) return;
+            var items = status >= 200 && status < 300 ? parseImmichAssets(data, conn.url) : [];
+            if (items.length) { immichItems = items; return; }
+            /* Older Immich: /api/assets/random instead of search/random. */
+            if (!conn.album && status !== 401 && status !== 403) {
+                immichRequest(conn, "GET", "/api/assets/random?count=" + MAX_PHOTOS, null, function (st2, d2) {
+                    if (g !== gen) return;
+                    immichItems = st2 >= 200 && st2 < 300 ? parseImmichAssets(d2, conn.url) : [];
+                });
+            }
+        }
+        if (conn.album) immichRequest(conn, "GET", "/api/albums/" + encodeURIComponent(conn.album), null, got);
+        else immichRequest(conn, "POST", "/api/search/random", { size: MAX_PHOTOS, type: "IMAGE" }, got);
+    }
+    /* testImmich(cb): cb(message) — read-only, counts what would show. */
+    function testImmich(cb) {
+        var conn = immichConn();
+        if (!conn || !conn.key) {
+            cb(APL.t("Immich is not set up yet: set its address and API key here, or in Aurora Setup."));
+            return;
+        }
+        function answer(status, data) {
+            if (status === 401 || status === 403) {
+                cb(APL.t("Immich refused that API key. Create one in Immich under Account Settings, API Keys."));
+                return;
+            }
+            var items = status >= 200 && status < 300 ? parseImmichAssets(data, conn.url) : [];
+            if (items.length) {
+                cb(APL.t("Immich connected: {n} photos ready for the screen saver.", { n: items.length }));
+            } else if (status >= 200 && status < 300) {
+                cb(APL.t("Immich answered, but no photos came back (empty album or library?)."));
+            } else {
+                cb(APL.t("Immich did not answer. Check the address and that this screen is on the same network."));
+            }
+        }
+        if (conn.album) immichRequest(conn, "GET", "/api/albums/" + encodeURIComponent(conn.album), null, answer);
+        else immichRequest(conn, "POST", "/api/search/random", { size: 5, type: "IMAGE" }, answer);
+    }
+    /* One Immich preview as a blob URL (key in the header, never in the
+       address); the ?apiKey= address is the fallback. cb(url or ""). */
+    var immichBlobUrl = "";
+    function immichPicture(item, cb) {
+        var conn = immichConn();
+        if (!conn || !conn.key) { cb(""); return; }
+        var xhr;
+        try { xhr = new XMLHttpRequest(); } catch (e) { cb(""); return; }
+        xhr.open("GET", item.url, true);
+        xhr.timeout = 10000;
+        xhr.responseType = "blob";
+        xhr.setRequestHeader("x-api-key", conn.key);
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status >= 200 && xhr.status < 300 && xhr.response && global.URL && URL.createObjectURL) {
+                if (immichBlobUrl && URL.revokeObjectURL) URL.revokeObjectURL(immichBlobUrl);
+                immichBlobUrl = URL.createObjectURL(xhr.response);
+                cb(immichBlobUrl);
+            } else {
+                cb(item.url + "&apiKey=" + encodeURIComponent(conn.key));
+            }
+        };
+        xhr.onerror = function () { cb(item.url + "&apiKey=" + encodeURIComponent(conn.key)); };
+        try { xhr.send(); } catch (e) { cb(""); }
+    }
+
     /* The album address: one image, or a JSON list. Read once per run, kept
        on the screen for a day, and a failure just leaves the wallpapers. */
     function loadAlbum() {
+        loadImmich();
         albumItems = [];
         var url = String(sys.pref("saverPhotoUrl") || "").trim();
         if (!validUrl(url)) return;
@@ -511,7 +653,7 @@
             if (!active || g !== gen) return;
             if (!ok) { done(false); return; }
             var nextLayer = layers[1 - cur];
-            nextLayer.style.backgroundImage = cssUrl(item.url);
+            nextLayer.style.backgroundImage = cssUrl(item._shownUrl || item.url);
             nextLayer.classList.remove("is-on", "is-pan-a", "is-pan-b");
             void nextLayer.offsetWidth;
             idx++;
@@ -527,12 +669,19 @@
         img.onload = function () { settle(true); };
         img.onerror = function () { settle(false); };
         loadTimer = setTimeout(function () { settle(false); }, 8000);
-        img.src = assetUrl(item.url);
+        if (item.immich) {
+            immichPicture(item, function (url) {
+                if (!active || g !== gen) return;
+                if (!url) { settle(false); return; }
+                item._shownUrl = url;
+                img.src = url;
+            });
+        } else img.src = assetUrl(item.url);
     }
     /* Warm only the next still, so its crossfade is ready and nothing more
        is held in memory than the picture on screen and the one after it. */
     function preloadNext(item) {
-        if (!item || !item.url) return;
+        if (!item || !item.url || item.immich) return;
         var img = new Image();
         img.src = assetUrl(item.url);
     }
@@ -717,6 +866,60 @@
         setTimeout(function () { input.focus(); try { input.select(); } catch (e) {} }, 50);
     }
 
+    function promptText(title, hint, value, finish) {
+        var box = el("div", "pprompt");
+        box.innerHTML = '<div class="pprompt__box"><h2 class="pprompt__title"></h2>' +
+            '<input class="pprompt__input" type="text" maxlength="500" spellcheck="false" autocapitalize="off" autocomplete="off">' +
+            '<p class="pprompt__hint"></p></div>';
+        box.querySelector(".pprompt__title").textContent = title;
+        box.querySelector(".pprompt__hint").textContent = hint;
+        document.body.appendChild(box);
+        var input = box.querySelector("input"), done = false;
+        input.value = value || "";
+        function close(ok) {
+            if (done) return;
+            done = true;
+            var v = input.value.trim();
+            if (box.parentNode) box.parentNode.removeChild(box);
+            if (ok) finish(v);
+        }
+        input.addEventListener("keydown", function (e) {
+            if (e.keyCode === 13) { e.preventDefault(); e.stopPropagation(); close(true); }
+            else if (e.keyCode === 27 || e.keyCode === 10009) { e.preventDefault(); e.stopPropagation(); close(false); }
+        });
+        setTimeout(function () { input.focus(); try { input.select(); } catch (e) {} }, 50);
+    }
+    function editImmichUrl() {
+        var conn = immichConn();
+        promptText(APL.t("Immich Address"),
+            APL.t("Your Immich server, like http://192.168.1.10:2283. Empty clears Immich. OK to confirm · Back to cancel"),
+            conn ? conn.url : "", function (v) {
+                if (v && !validUrl(v)) { if (APL.toast) APL.toast(APL.t("That address doesn't look right. Nothing was saved.")); return; }
+                immichSave({ url: v.replace(/\/+$/, "") });
+                if (APL.toast) APL.toast(v ? APL.t("Immich address saved. Now set its API key.") : APL.t("Immich cleared."));
+            });
+    }
+    function editImmichKey() {
+        var conn = immichConn();
+        promptText(APL.t("Immich API Key"),
+            APL.t("Create it in Immich under Account Settings, API Keys. It stays on this screen and is sent only to your Immich. Empty keeps the saved key; a dash (-) clears it. OK to confirm · Back to cancel"),
+            "", function (v) {
+                if (!v) { if (APL.toast) APL.toast(conn && conn.key ? APL.t("Immich API key kept.") : APL.t("No Immich API key saved yet.")); return; }
+                immichSave({ key: v === "-" ? "" : v.replace(/[\s"']/g, "") });
+                if (APL.toast) APL.toast(v === "-" ? APL.t("Immich API key cleared.") : APL.t("Immich API key saved. Use Test Immich to check it."));
+            });
+    }
+    function editImmichAlbum() {
+        var conn = immichConn();
+        promptText(APL.t("Immich Album"),
+            APL.t("Optional: the album id from its Immich address. Empty shows random photos from the library. OK to confirm · Back to cancel"),
+            conn ? conn.album : "", function (v) {
+                if (v && !/^[A-Za-z0-9-]{8,64}$/.test(v)) { if (APL.toast) APL.toast(APL.t("That does not look like an album id. Nothing was saved.")); return; }
+                immichSave({ album: v });
+                if (APL.toast) APL.toast(v ? APL.t("Immich album saved.") : APL.t("Immich will show random photos."));
+            });
+    }
+
     /* ---------- start / stop ---------- */
     /* forceMode: Preview in Settings › Screen Saver › Type shows the focused
        type in full screen without changing the chosen one. */
@@ -809,12 +1012,15 @@
     APL.screensaver = { start: start, stop: stop, isActive: function () { return active; },
         lastReason: readReason, diag: readDiag,
         touch: function () { lastInput = now(); }, editPhotoUrl: editPhotoUrl,
+        editImmichUrl: editImmichUrl, editImmichKey: editImmichKey,
+        editImmichAlbum: editImmichAlbum, testImmich: testImmich,
+        immichConn: immichConn,
         _test: { shuffled: shuffled, buildBag: buildBag, pickFrom: pickFrom,
                  parsePhotos: parsePhotos, validUrl: validUrl, isImageUrl: isImageUrl,
                  localPhotos: localPhotos, artItems: artItems, photoItems: photoItems,
                  shuffleSources: shuffleSources, MODES: MODES, assetUrl: assetUrl,
                  noteReason: noteReason, readReason: readReason,
-                 noteDiag: noteDiag, readDiag: readDiag } };
+                 noteDiag: noteDiag, readDiag: readDiag, parseImmichAssets: parseImmichAssets } };
 
     /* ---------- Aerial behind the Home Screen ----------
        Settings › Appearance › Top Shelf › Wallpaper › Aerial (Video) (30/11: a video behind the Home Screen is

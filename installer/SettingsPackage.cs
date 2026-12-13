@@ -123,6 +123,8 @@ namespace APL.Setup
                             summary.Keys.Count, string.Join(", ", summary.Keys)));
             if (summary.HaToken)
                 lines.Add(T("Home Assistant token included: keep this code like a password."));
+            if (summary.ImmichKey)
+                lines.Add(T("Immich API key included: keep this code like a password."));
             if (withSecrets && summary.Keys.Count == 0 && !summary.HaToken)
                 lines.Add(T("No API keys or Home Assistant token are saved on this PC yet, so none went into the code."));
             if (!withSecrets)
@@ -229,6 +231,8 @@ namespace APL.Setup
                 lines.Add(T("API keys: {0} ({1}), saved on this PC like the Install page's. Keep the code like a password.",
                             s.Keys.Count, string.Join(", ", s.Keys)));
             if (s.HaToken) lines.Add(T("Home Assistant token included, kept encrypted on this PC."));
+            if (s.ImmichUrl.Length > 0) lines.Add(T("Immich address: {0}", s.ImmichUrl));
+            if (s.ImmichKey) lines.Add(T("Immich API key included, kept encrypted on this PC."));
             lines.Add(T("Loading replaces the values here that the code mentions; the rest is kept. Nothing is sent to the TV until you build a package and apply it there."));
             bool yes = await Main.Ask(T("Load This Code for Editing?"), string.Join("\n", lines),
                                       T("Load"), danger: true, glyph: "\uE8B5", tileColor: "Orange");
@@ -236,10 +240,11 @@ namespace APL.Setup
             try
             {
                 Dictionary<string, string> keys;
-                string haToken;
-                int ignored = AurPackage.ImportInto(state, decoded, out keys, out haToken);
+                string haToken, immichKey;
+                int ignored = AurPackage.ImportInto(state, decoded, out keys, out haToken, out immichKey);
                 if (keys.Count > 0) Saved.SaveKeysMerge(keys);
                 if (haToken != null) state.SaveHaToken(haToken);
+                if (immichKey != null) state.SaveImmichKey(immichKey);
                 state.Save();
                 Reload();
                 packageResult.Text = "✓ " + T("Code loaded for editing ({0} value(s) this page does not edit were left out). Build a package above when you are done.",

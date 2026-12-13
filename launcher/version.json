@@ -1,8 +1,8 @@
 {
- "version": "1.99.68",
+ "version": "1.99.69",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "Home Assistant: menu na TV com status, teste de conexão contando entidades e abrir a casa; layout preservado ao trocar o token.",
+ "notes": "Protetor com Immich (endereço, chave de API secreta, álbum, teste) e limite honesto do Google Photos na tela.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

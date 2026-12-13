@@ -514,8 +514,21 @@
                         APL.t("Paste one image address, or the address of a JSON list of image addresses (a list of addresses, or of {url, title}). No account needed. Empty keeps only the launcher wallpapers."), "photo")),
                     choice(APL.t("Time per Photo"), "saverPhotoSecs",
                         [[10, APL.t("10 seconds")], [14, APL.t("14 seconds")], [20, APL.t("20 seconds")], [30, APL.t("30 seconds")]],
-                        APL.t("How long each photo and artwork stays. Aerial videos in Shuffle play a short segment."))
-                ], APL.t("Memories-style photos, with the clock over them. Google Photos and Immich are not connected yet.")),
+                        APL.t("How long each photo and artwork stays. Aerial videos in Shuffle play a short segment.")),
+                    opens(action(APL.t("Immich Address"), function () { if (APL.screensaver && APL.screensaver.editImmichUrl) APL.screensaver.editImmichUrl(); },
+                        APL.t("Your own Immich server, like http://192.168.1.10:2283. Also editable in Aurora Setup; the package carries it here."), "photo")),
+                    opens(action(APL.t("Immich API Key"), function () { if (APL.screensaver && APL.screensaver.editImmichKey) APL.screensaver.editImmichKey(); },
+                        APL.t("A secret: kept on this screen, sent only to your Immich. In the package it travels only in the warned variant, like the Home Assistant token."), "photo")),
+                    opens(action(APL.t("Immich Album"), function () { if (APL.screensaver && APL.screensaver.editImmichAlbum) APL.screensaver.editImmichAlbum(); },
+                        APL.t("Optional album id; empty shows random photos from the library."), "photo")),
+                    action(APL.t("Test Immich"), function () {
+                        if (!APL.screensaver || !APL.screensaver.testImmich) return;
+                        APL.toast(APL.t("Testing the connection…"));
+                        APL.screensaver.testImmich(function (msg) { APL.toast(msg, true); });
+                    }, APL.t("Asks Immich for photos, read-only, and counts what would show.")),
+                    info("Google Photos", function () { return APL.t("Not connected"); },
+                        APL.t("Honest limit: since March 2025 Google's Library API only sees media an app created itself, and the official Picker API needs your own Google Cloud OAuth project plus picking photos interactively each session. Aurora does not invent an OAuth login. Ways in today: an album address above (one image or a JSON list), or Immich."))
+                ], APL.t("Memories-style photos, with the clock over them: your album address, or your Immich. Google Photos is not connected — the row below says why.")),
                 action(APL.t("Preview"), function () { if (APL.screensaver) APL.screensaver.start(); }, APL.t("Starts the screen saver now. Press any button to exit."))
             ], APL.t("Apple TV–style screen saver.")),
 
