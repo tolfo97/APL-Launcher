@@ -134,9 +134,10 @@ para o pacote).
 
 ## O pacote de configuração (AURB1 v2, Fase 1)
 
-Um pacote só, três portas — Setup do PC gera, Setup do celular gerará, a TV
-aplica — sem rede nova (a descoberta na rede local é a Fase 2, depois que a
-Fase 1 estiver provada na TV). O código tem o mesmo embrulho do backup
+Um pacote só, três portas — Setup do PC gera, Setup do celular gera, a TV
+aplica. Fase 1: código/QR colado na TV. Fase 2 (1.99.67): o Setup envia o
+mesmo pacote pela rede local para a caixa de entrada da Samsung (Vetro) e a
+TV pergunta Aplicar ou Recusar lá — ver abaixo. O código tem o mesmo embrulho do backup
 (`AURB1.<payload>.<crc32>`, LZ77 próprio + base64url, partes de até 360
 caracteres para QR), com o corpo versionado:
 
@@ -169,6 +170,21 @@ caracteres para QR), com o corpo versionado:
   releitura e recusa avisada, `remoteRules` pelas regras do Vetro,
   `giveHomeBack` pelo overlay e `artworkSearchAt` limpando a arte para buscar
   de novo na reinicialização. Depois mostra o resultado e reinicia o launcher.
+- **Fase 2, rede local (1.99.67).** Nos dois Setups, **Enviar para a TV na
+  rede local** (variante avisada em botão/interruptor próprio) encontra a
+  Samsung escolhida pelo Vetro e escreve, pelo `/exec` dele, o envelope
+  `{ "v": 1, "from": "Aurora Setup (PC|celular)", "at": "…", "code": "AURB1.…" }`
+  em `/opt/usr/home/owner/share/aurora-package-inbox.json` (base64 em pedaços,
+  decodificado e renomeado por cima — nunca um arquivo pela metade). O
+  launcher verifica a caixa a cada 20 s enquanto está na frente (nunca com o
+  protetor ativo ou outro alerta aberto) e em *Backup dos Ajustes › Verificar
+  a Rede Local*; ao achar um pacote, mostra remetente + resumo com **Aplicar
+  ou Recusar** (foco em Recusar). Aplicar ou recusar apaga o arquivo e guarda
+  o CRC do código em `apl.inboxSeen`, para nunca perguntar duas vezes; arquivo
+  danificado/estranho é apagado sem aplicar nada. Só pacote v2 entra pela
+  rede — backup v1 continua colado. Segredos só na variante avisada, só pela
+  rede local; AniList e contas nunca. **LG e Android TV não têm caixa de
+  entrada** (sem Vetro): a tela diz isso e o código/QR continua valendo.
 - **Whitelist dos dois lados.** Setup e TV só aceitam as listas conhecidas
   (buckets e preferências editáveis, nomes de chave sem `anilist`, ids/faixas
   de `native`, `requests` validados, token só no formato do Home Assistant);

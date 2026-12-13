@@ -41,8 +41,17 @@
    even shown: a code cannot write outside the lists below.
    The same code is the three doors (PC Setup, phone Setup
    later, this TV): Setup also reads a code made here to edit.
-   No network discovery yet: that is Fase 2, after this is
-   proven on a real screen.
+   Fase 2 (1.99.67), local network: Aurora Setup (PC or phone)
+   finds this screen through Vetro (Samsung) and drops the same
+   package, in a small JSON envelope { v, from, at, code }, into
+   the inbox file below through Vetro's /exec. The launcher polls
+   that file while it is in front and ALWAYS asks here first —
+   summary, Apply or Refuse — before anything changes; refusing
+   (or applying) deletes the file, and a package already decided
+   is never shown twice. No manual code, but also no silent apply:
+   whoever can write the file still needs the person with the
+   remote. LG and Android have no Vetro inbox: there the code/QR
+   above stays the way, and the panel says so.
 
    For QR codes the whole code is cut in parts of at most 360
    characters, each shown as "AURB1 <i>/<n> <chunk>" (the QR
@@ -946,6 +955,9 @@
             row(t("Create a Backup Code"), t("Settings and profiles, no keys, no accounts.")),
             row(t("Create a Code with API Keys"), t("Keep it like a password. The AniList token stays out.")),
             row(t("Restore or Apply a Code"), t("A backup from a TV, or a configuration package from Aurora Setup. Paste the code, or its QR parts one by one.")),
+            row(t("Check the Local Network"), inboxAvailable()
+                ? t("A package sent by Aurora Setup on this network waits here for your confirmation. Nothing applies by itself.")
+                : t("No local-network inbox on this screen (Samsung with Vetro only). The code and its QR parts above still work.")),
             row(t("Back"))
         ], 0);
     }
@@ -1062,6 +1074,108 @@
             lines.push(t("Profiles removed here: {n}.", { n: stored.removed.length }));
         return lines;
     }
+    /* Apply a decoded package and report, shared by the pasted code and
+       the local-network inbox: same summary result, same restart. */
+    function applyPackageFlow(r) {
+        close();
+        if (APL.toast) APL.toast(t("Applying the package…"), true);
+        applyPackage(r).then(function (stored) {
+            var lines = packageResultLines(stored);
+            var restart = function () { global.location.reload(); };
+            if (APL.alert) {
+                APL.alert({ title: t("Package Applied"), message: lines.join("\n"), focus: 0,
+                    buttons: [{ label: t("Restart Now"), run: restart }] });
+                global.setTimeout(function () { if (!isOpen) restart(); }, 30000);
+            } else {
+                if (APL.toast) APL.toast(lines.join(" "), true);
+                global.setTimeout(restart, 2500);
+            }
+        });
+    }
+    /* ---------- Fase 2: the local-network inbox (Samsung/Vetro) ---------- */
+    var INBOX_FILE = "/opt/usr/home/owner/share/aurora-package-inbox.json";
+    var inboxBusy = false, inboxShowing = false;
+    function inboxAvailable() {
+        return !!(APL.sys && APL.sys.exec && !APL.sys.PREVIEW && !APL.platform &&
+                  !(APL.sys.noVetro && APL.sys.noVetro()));
+    }
+    /* parseInbox(text) -> { from, at, code, parsed, id } or null. Only a
+       configuration package may arrive this way, never a v1 backup (that
+       one replaces everything and stays a pasted-code decision), and the
+       sender name is display text only, cleaned and capped. */
+    function parseInbox(text) {
+        var env;
+        try { env = JSON.parse(String(text || "")); } catch (e) { return null; }
+        if (!isObj(env) || env.v !== 1 || typeof env.code !== "string") return null;
+        if (env.code.length > 200000) return null;
+        var parsed = decode(env.code);
+        if (!parsed.ok || parsed.kind !== "package") return null;
+        var from = typeof env.from === "string"
+            ? env.from.replace(/[^A-Za-z0-9 _.-]/g, "").replace(/^\s+|\s+$/g, "").slice(0, 40) : "";
+        return { from: from, at: typeof env.at === "string" ? env.at.slice(0, 40) : "",
+                 code: env.code, parsed: parsed, id: crc32(env.code) };
+    }
+    function inboxSeen(id) {
+        try { return store().getItem("apl.inboxSeen") === id; } catch (e) { return false; }
+    }
+    function inboxDecide(id) {
+        try { store().setItem("apl.inboxSeen", id); } catch (e) {}
+        if (APL.sys && APL.sys.exec)
+            APL.sys.exec("rm -f " + INBOX_FILE).then(null, function () {});
+    }
+    function checkInbox(manual) {
+        if (inboxBusy) return;
+        if (!inboxAvailable()) {
+            if (manual && APL.toast)
+                APL.toast(t("On this screen there is no local-network inbox (it needs Samsung with Vetro). Use the code or its QR parts from Aurora Setup instead."), true);
+            return;
+        }
+        if (!manual && (inboxShowing || (global.document && global.document.hidden) ||
+                        (APL.alert && APL.alert.isOpen && APL.alert.isOpen()) ||
+                        (APL.screensaver && APL.screensaver.isActive && APL.screensaver.isActive()))) return;
+        inboxBusy = true;
+        APL.sys.exec("head -c 262144 " + INBOX_FILE + " 2>/dev/null").then(function (r) {
+            inboxBusy = false;
+            var text = String((r && r.output) || "").replace(/^\s+|\s+$/g, "");
+            if (!text) {
+                if (manual && APL.toast) APL.toast(t("No package waiting from the local network. In Aurora Setup, choose this TV and send the package; it appears here for your confirmation."));
+                return;
+            }
+            var box = parseInbox(text);
+            if (!box) {
+                /* A damaged or foreign file must not nag every poll. */
+                inboxDecide("damaged-" + crc32(text.slice(0, 4096)));
+                if (manual && APL.toast) APL.toast(t("What arrived on the local network was not a configuration package. Nothing was changed."), true);
+                return;
+            }
+            if (inboxSeen(box.id)) { inboxDecide(box.id); return; }
+            var s = summarize(box.parsed);
+            var when = s.at ? new Date(s.at) : null;
+            s.when = when && !isNaN(when.getTime()) ? when.toLocaleString(APL.locale || undefined) : (s.at || "?");
+            var lines = [t("Sent by {from} on the local network. Nothing was applied yet: check the summary and choose.", { from: box.from || "Aurora Setup" })]
+                .concat(packageLines(s));
+            inboxShowing = true;
+            if (!APL.alert) { inboxShowing = false; return; }
+            APL.alert({ title: t("Package Received — Apply or Refuse?"), message: lines.join("\n"), focus: 0,
+                buttons: [{ label: t("Refuse"), run: function () {
+                                inboxShowing = false; inboxDecide(box.id);
+                                if (APL.toast) APL.toast(t("Package refused. Nothing was changed."));
+                            } },
+                          { label: t("Apply"), destructive: true, run: function () {
+                                inboxShowing = false; inboxDecide(box.id);
+                                applyPackageFlow(box.parsed);
+                            } }] });
+        }, function () {
+            inboxBusy = false;
+            if (manual && APL.toast) APL.toast(t("Vetro is not responding (open Vetro once on the screen)"));
+        });
+    }
+    /* Poll while the launcher is in front: cheap (one cat), and the alert
+       only ever appears here, in front of the person with the remote. */
+    if (global.setInterval) {
+        global.setTimeout(function () { checkInbox(false); }, 8000);
+        global.setInterval(function () { checkInbox(false); }, 20000);
+    }
     function tryRestore() {
         var text = String(fieldEl.value || "");
         if (text.replace(/\s+/g, "")) pasted.push(text);
@@ -1083,22 +1197,7 @@
         var when = s.at ? new Date(s.at) : null;
         s.when = when && !isNaN(when.getTime()) ? when.toLocaleString(APL.locale || undefined) : (s.at || "?");
         if (s.kind === "package") {
-            var doPackage = function () {
-                close();
-                if (APL.toast) APL.toast(t("Applying the package…"), true);
-                applyPackage(r).then(function (stored) {
-                    var lines = packageResultLines(stored);
-                    var restart = function () { global.location.reload(); };
-                    if (APL.alert) {
-                        APL.alert({ title: t("Package Applied"), message: lines.join("\n"), focus: 0,
-                            buttons: [{ label: t("Restart Now"), run: restart }] });
-                        global.setTimeout(function () { if (!isOpen) restart(); }, 30000);
-                    } else {
-                        if (APL.toast) APL.toast(lines.join(" "), true);
-                        global.setTimeout(restart, 2500);
-                    }
-                });
-            };
+            var doPackage = function () { applyPackageFlow(r); };
             if (APL.alert) {
                 APL.alert({ title: t("Apply This Package?"), message: packageLines(s).join("\n"), focus: 0,
                     buttons: [{ label: t("Cancel") },
@@ -1131,6 +1230,7 @@
             if (i === 0) showExport(false);
             else if (i === 1) showExport(true);
             else if (i === 2) showImport();
+            else if (i === 3) { inboxShowing = false; checkInbox(true); }
             else close();
         } else if (view === "export") {
             if (i === 0) { if (fieldEl.select) fieldEl.select(); fieldEl.focus(); return; }
@@ -1167,6 +1267,8 @@
     APL.backup = { open: open, encode: encode, encodePackage: encodePackage,
                    decode: decode, collect: collect, apply: apply,
                    applyPackage: applyPackage, parts: parts, summarize: summarize,
+                   checkInbox: checkInbox, inboxAvailable: inboxAvailable,
                    _test: { lzCompress: lzCompress, lzDecompress: lzDecompress,
-                            utf8Encode: utf8Encode, utf8Decode: utf8Decode, crc32: crc32 } };
+                            utf8Encode: utf8Encode, utf8Decode: utf8Decode, crc32: crc32,
+                            parseInbox: parseInbox, INBOX_FILE: INBOX_FILE } };
 })(window);
