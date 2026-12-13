@@ -721,28 +721,6 @@ namespace APL.Setup
             string error;
             string url = SetupValidate.HaUrl(haUrlBox.Text, out error);
             if (error != null) { haResult.Text = "✗ " + T(error); return; }
-            string immichError;
-            string immichUrl = SetupValidate.HaUrl(immichUrlBox.Text, out immichError);
-            if (immichError != null) errors.Add(T("That Immich address doesn't look right. Nothing was saved."));
-            else if (immichUrl.Length > 0) state.Requests["immichUrl"] = immichUrl;
-            else state.Requests.Remove("immichUrl");
-            string immichAlbum = immichAlbumBox.Text.Trim();
-            if (immichAlbum.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(immichAlbum, "^[A-Za-z0-9-]{8,64}$"))
-                errors.Add(T("That does not look like an Immich album id. Nothing was saved."));
-            else state.Requests["immichAlbum"] = immichAlbum;
-            string immichKey = SetupValidate.CleanImmichKey(immichKeyBox.Text);
-            if (immichKey.Length > 0)
-            {
-                if (!SetupValidate.ImmichKeyShape(immichKey))
-                    errors.Add(T("That does not look like an Immich API key: paste only the key, without its label."));
-                else
-                {
-                    state.SaveImmichKey(immichKey);
-                    immichKeyBox.Text = "";
-                    immichKeyBox.Tag = T("Saved (type to replace)");
-                }
-            }
-
             string token = SetupValidate.CleanHaToken(haTokenBox.Text);
             if (token.Length == 0) token = SetupState.HaToken() ?? "";
             if (url.Length == 0 || token.Length == 0)
@@ -883,6 +861,28 @@ namespace APL.Setup
                     state.SaveHaToken(token);
                     haTokenBox.Text = "";
                     haTokenBox.Tag = T("Saved (type to replace)");
+                }
+            }
+
+            string immichError;
+            string immichUrl = SetupValidate.HaUrl(immichUrlBox.Text, out immichError);
+            if (immichError != null) errors.Add(T("That Immich address doesn't look right. Nothing was saved."));
+            else if (immichUrl.Length > 0) state.Requests["immichUrl"] = immichUrl;
+            else state.Requests.Remove("immichUrl");
+            string immichAlbum = immichAlbumBox.Text.Trim();
+            if (immichAlbum.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(immichAlbum, "^[A-Za-z0-9-]{8,64}$"))
+                errors.Add(T("That does not look like an Immich album id. Nothing was saved."));
+            else state.Requests["immichAlbum"] = immichAlbum;
+            string immichKey = SetupValidate.CleanImmichKey(immichKeyBox.Text);
+            if (immichKey.Length > 0)
+            {
+                if (!SetupValidate.ImmichKeyShape(immichKey))
+                    errors.Add(T("That does not look like an Immich API key: paste only the key, without its label."));
+                else
+                {
+                    state.SaveImmichKey(immichKey);
+                    immichKeyBox.Text = "";
+                    immichKeyBox.Tag = T("Saved (type to replace)");
                 }
             }
 
