@@ -114,9 +114,11 @@
             node.children.unshift({ type: "action", label: t("Picture Settings on the TV"), icon: "display",
                 run: function () { sys.openTvSettings(); },
                 desc: t("Picture mode, OLED Pixel Brightness, contrast, colour: in LG's own settings. Without root, the TV keeps them for its own menus.") });
-        } else if (node.label === t("Picture Expert Settings")) {
-            /* Lean TV (1.99.61): fine sliders live in Aurora Setup on LG too;
-               the menu keeps only its pointer row (and no Samsung reset). */
+        } else if (node.label === t("Picture Expert Settings") && P.rooted) {
+            /* Personalisation back on the TV (1.99.66): with root, LG's fine
+               sliders are editable here again. */
+            node.children.unshift(tvRow("tint", t("Tint (G/R)"), t("◀ ▶ to adjust, live.")),
+                                  tvRow("colorTemperature", t("Color Temperature"), t("Cool leans blue, warm leans red. ◀ ▶ to adjust, live.")));
         } else if (node.label === t("Sound")) {
             var at = 0;
             node.children.forEach(function (c, i) { if (c.type === "mute") at = i + 1; });
