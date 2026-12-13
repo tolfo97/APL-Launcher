@@ -28,7 +28,16 @@ Tudo o que a Aurora tem ou pode vir a ter, e em que fase está. Uma novidade só
 
 ## Em teste
 
-Nada no momento.
+| Nº | Novidade | Versão |
+|---|---|---|
+| A-013 | Identidade Arcos: ícone de três arcos e abertura com os arcos se formando, sem barra | 2.1.0 |
+| A-014 | Aurora Setup com campos guiados de todas as chaves de API e Trakt sem Client Secret (PKCE) | 2.2.0 |
+| A-015 | Pacote instalado já como Aurora (nome, ícone Arcos, abertura), mantendo Ajustes e chaves ao reinstalar | 2.2.0 |
+| A-016 | Protetor Aéreo nunca só no relógio; atalhos de serviços fora do dock, nomeados e coloridos | 2.2.0 |
+| A-017 | Chaves de API limpas e validadas na TV e no Setup, sem mostrar a chave | 2.2.0 |
+| A-018 | Último canal no Top Shelf, ajuste *Ao ligar* e Home dentro do APL TV | 2.2.0 |
+| A-019 | TV enxuta com personalização editável na TV; o resto no Aurora Setup | 2.2.0 |
+| A-020 | Pacote único de configuração entre TV e Setups, com ícones de apps no pacote | 2.2.0 |
 
 ## Ideias
 

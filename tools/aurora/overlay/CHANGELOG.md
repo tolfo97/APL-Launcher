@@ -2,6 +2,18 @@
 
 Só as versões que foram **aprovadas e publicadas**, da mais nova para a mais antiga. O que ainda está em teste ou em ideia fica no [catálogo](CATALOG.md). O histórico do APL Launcher original (1.3.x e anteriores) está em [CHANGELOG.upstream.md](CHANGELOG.upstream.md). Os caminhos de menu usam os nomes da interface em português.
 
+## 2.2.0 · em teste
+
+Reconcilia a Aurora com o laboratório até a 1.99.66 (a 2.1.0 parou na 1.99.53):
+
+- **Aurora Setup.** Instalador com nome e ícone Arcos e os campos guiados de todas as chaves de API, com links oficiais e botões de teste onde é possível; as chaves ficam no computador/TV de quem instala, nunca no pacote. O Trakt aceita aplicativos novos sem Client Secret (PKCE).
+- **Identidade no pacote.** O aplicativo instalado já se chama Aurora, com o ícone Arcos e a abertura com os arcos se formando, sem barra; reinstalar por cima mantém Ajustes, canais, perfis e chaves.
+- **Protetor de tela e dock.** O Aéreo nunca fica só no relógio quando há imagem confirmada, e o tipo do protetor vira uma lista limpa (Aéreo, Aleatório, Fotos). Os atalhos dos serviços de API saem da linha do dock, com nome e cor próprios; sites como apps ganham o favicon do site.
+- **Chaves conferidas.** As chaves de API são limpas e validadas ao salvar e ao carregar, na TV e no Setup, sem mostrar a chave; formato errado é avisado antes de abrir o QR.
+- **Último canal e APL TV.** Cartão do último canal no Top Shelf com imagem do programa e selo do canal, ajuste *Ao ligar* (Aurora ou APL TV) e o botão Home dentro do APL TV volta primeiro à página inicial dele.
+- **TV enxuta, personalização na TV.** O que é de uma vez só (chaves, rede, diagnósticos, botões do controle) fica no Aurora Setup, com linhas de leitura na TV apontando para ele; a personalização do dia a dia (papel de parede, cidade do clima, região, canais do YouTube, temas do Aéreo, álbum, ajustes finos e perfis) continua editável na TV, em *Ajustes*.
+- **Pacote único.** Um só pacote de configuração (código/QR) leva os Ajustes entre TV, Setup do computador e Setup do celular, com resumo do que muda e confirmação na TV antes de aplicar; os ícones personalizados dos apps viajam no pacote. Chaves só vão na variante com aviso explícito, e tokens de conta nunca viajam.
+
 ## 2.1.0 · em teste
 
 - **Identidade Arcos.** Ícone novo de três arcos de luz e abertura com os arcos se formando, sem barra. Traz também tudo do laboratório até a 1.99.56: correções do original 1.3.12/1.3.13 (relay do Aerial), Aurora Setup com todas as chaves de API e Trakt sem Client Secret.
