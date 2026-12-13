@@ -44,6 +44,8 @@ namespace APL.Setup
         private readonly Dictionary<string, CheckBox> placeChecks = new Dictionary<string, CheckBox>();
         private CheckBox shuffleAerial, shuffleArt, shufflePhotos;
         private TextBox albumBox;
+        private TextBox immichUrlBox, immichKeyBox, immichAlbumBox;
+        private TextBlock immichResult;
         private ComboBox albumSecsBox;
         private TextBlock albumResult;
         private string saverProfileId = "p1";
@@ -370,6 +372,31 @@ namespace APL.Setup
             albumResult.VerticalAlignment = VerticalAlignment.Center;
             testRow.Children.Add(albumResult);
             body.Children.Add(testRow);
+
+            body.Children.Add(Ui.Text(T("Immich"), "Label", new Thickness(0, 20, 0, 4)));
+            body.Children.Add(Ui.Text(T("Your own Immich server feeds Photos and Shuffle. The API key (in Immich: Account Settings, API Keys) is kept encrypted on this PC, never in the settings file and never in a log; it travels only in the warned variant of the package, like the Home Assistant token. Google Photos is not connected: since March 2025 Google's Library API only sees media an app created itself, and the official Picker API needs your own Google Cloud OAuth project plus picking photos interactively each session — the album address above and Immich are the ways in."),
+                                      "Secondary", new Thickness(2, 0, 0, 0)));
+            immichUrlBox = new TextBox { Text = Str(Json.Get(state.Requests, "immichUrl")), Tag = "http://192.168.1.10:2283" };
+            body.Children.Add(Row("Immich Address", null, immichUrlBox));
+            immichKeyBox = new TextBox { Tag = state.ImmichKeySaved ? T("Saved (type to replace)") : T("Paste the API key") };
+            body.Children.Add(Row("Immich API Key", "Paste only the key; a label or quotes around it are cleaned.", immichKeyBox));
+            immichAlbumBox = new TextBox { Text = Str(Json.Get(state.Requests, "immichAlbum")), Tag = T("Album id (optional)") };
+            body.Children.Add(Row("Immich Album", "Optional: the album id from its Immich address. Empty shows random photos from the library.", immichAlbumBox));
+            var immichRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            immichRow.Children.Add(Btn("Test Immich", "Secondary", TestImmich));
+            var forget = Btn("Forget Immich key", "Plain", () =>
+            {
+                state.SaveImmichKey(null);
+                immichKeyBox.Text = "";
+                immichKeyBox.Tag = T("Paste the API key");
+                immichResult.Text = T("Immich key forgotten on this PC. The TV keeps the one it has until the package is applied.");
+            });
+            forget.Margin = new Thickness(6, 0, 0, 0);
+            immichRow.Children.Add(forget);
+            immichResult = Ui.Text(state.ImmichKeySaved ? T("An Immich key is saved on this PC.") : "", "Secondary", new Thickness(12, 0, 0, 0));
+            immichResult.VerticalAlignment = VerticalAlignment.Center;
+            immichRow.Children.Add(immichResult);
+            body.Children.Add(immichRow);
             PaintSaver();
             return card;
         }
@@ -427,6 +454,73 @@ namespace APL.Setup
             var prefs = state.ProfilePrefs(saverProfileId);
             foreach (var kv in changed) prefs[kv.Key] = kv.Value;
             paintedSaver = now;
+        }
+
+        private async void TestImmich()
+        {
+            string error;
+            string url = SetupValidate.HaUrl(immichUrlBox.Text, out error);
+            if (error != null || url.Length == 0)
+            {
+                immichResult.Text = "✗ " + T("Type the Immich address first, like http://192.168.1.10:2283.");
+                return;
+            }
+            string key = SetupValidate.CleanImmichKey(immichKeyBox.Text);
+            if (key.Length == 0) key = SetupState.ImmichKey() ?? "";
+            if (key.Length == 0)
+            {
+                immichResult.Text = T("Paste the Immich API key first.");
+                return;
+            }
+            if (!SetupValidate.ImmichKeyShape(key))
+            {
+                immichResult.Text = "✗ " + T("That does not look like an Immich API key: paste only the key, without its label.");
+                return;
+            }
+            immichResult.Text = T("Testing…");
+            try
+            {
+                string album = immichAlbumBox.Text.Trim();
+                string path = album.Length > 0 ? "/api/albums/" + Uri.EscapeDataString(album)
+                                               : "/api/search/random";
+                using (var req = new HttpRequestMessage(
+                    album.Length > 0 ? HttpMethod.Get : HttpMethod.Post, url + path))
+                {
+                    req.Headers.TryAddWithoutValidation("x-api-key", key);
+                    if (album.Length == 0)
+                        req.Content = new StringContent("{\"size\":5,\"type\":\"IMAGE\"}",
+                                                        System.Text.Encoding.UTF8, "application/json");
+                    using (var resp = await Web.SendAsync(req).ConfigureAwait(true))
+                    {
+                        if (resp.IsSuccessStatusCode)
+                        {
+                            string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(true);
+                            object json;
+                            int n = 0;
+                            if (Json.TryParse(body, out json))
+                            {
+                                var list = json as System.Collections.Generic.List<object>
+                                           ?? Json.List(json, "assets");
+                                foreach (object item in list)
+                                {
+                                    string type = Json.Str(item, "type");
+                                    if (type == null || type == "IMAGE") n++;
+                                }
+                            }
+                            immichResult.Text = "✓ " + T("Immich connected: {0} photos ready for the screen saver.", n);
+                        }
+                        else if ((int)resp.StatusCode == 401 || (int)resp.StatusCode == 403)
+                            immichResult.Text = "✗ " + T("Immich refused that API key. Create one in Immich under Account Settings, API Keys.");
+                        else
+                            immichResult.Text = "✗ " + T("Immich answered {0}.", (int)resp.StatusCode);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("immich test", ex);   // the exception carries no key
+                immichResult.Text = "? " + T("Could not check (network?)");
+            }
         }
 
         private async void TestAlbum()
@@ -627,6 +721,28 @@ namespace APL.Setup
             string error;
             string url = SetupValidate.HaUrl(haUrlBox.Text, out error);
             if (error != null) { haResult.Text = "✗ " + T(error); return; }
+            string immichError;
+            string immichUrl = SetupValidate.HaUrl(immichUrlBox.Text, out immichError);
+            if (immichError != null) errors.Add(T("That Immich address doesn't look right. Nothing was saved."));
+            else if (immichUrl.Length > 0) state.Requests["immichUrl"] = immichUrl;
+            else state.Requests.Remove("immichUrl");
+            string immichAlbum = immichAlbumBox.Text.Trim();
+            if (immichAlbum.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(immichAlbum, "^[A-Za-z0-9-]{8,64}$"))
+                errors.Add(T("That does not look like an Immich album id. Nothing was saved."));
+            else state.Requests["immichAlbum"] = immichAlbum;
+            string immichKey = SetupValidate.CleanImmichKey(immichKeyBox.Text);
+            if (immichKey.Length > 0)
+            {
+                if (!SetupValidate.ImmichKeyShape(immichKey))
+                    errors.Add(T("That does not look like an Immich API key: paste only the key, without its label."));
+                else
+                {
+                    state.SaveImmichKey(immichKey);
+                    immichKeyBox.Text = "";
+                    immichKeyBox.Tag = T("Saved (type to replace)");
+                }
+            }
+
             string token = SetupValidate.CleanHaToken(haTokenBox.Text);
             if (token.Length == 0) token = SetupState.HaToken() ?? "";
             if (url.Length == 0 || token.Length == 0)

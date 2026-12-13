@@ -42,6 +42,7 @@ namespace APL.Setup
         internal readonly Dictionary<string, object> Native = new Dictionary<string, object>();
         internal readonly Dictionary<string, object> Requests = new Dictionary<string, object>();
         internal bool HaTokenSaved;
+        internal bool ImmichKeySaved;
 
         private static readonly string Dir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "APL-Launcher");
@@ -163,6 +164,7 @@ namespace APL.Setup
             }
             catch (Exception ex) { Log.Error("setup-settings.json", ex); }
             state.HaTokenSaved = HaToken() != null;
+            state.ImmichKeySaved = ImmichKey() != null;
             return state;
         }
 
@@ -218,38 +220,67 @@ namespace APL.Setup
             return n;
         }
 
-        // ---------- the Home Assistant token: DPAPI, never logged, never in the JSON ----------
+        // ---------- secrets: DPAPI, never logged, never in the JSON ----------
+        // One encrypted file, one "name value" per line: "ha" (Home Assistant
+        // token) and "immich" (Immich API key). Saving one keeps the other.
 
-        internal static string HaToken()
+        private static Dictionary<string, string> LoadSecrets()
         {
+            var all = new Dictionary<string, string>();
             try
             {
-                if (!File.Exists(SecretsPath)) return null;
+                if (!File.Exists(SecretsPath)) return all;
                 string text = Encoding.UTF8.GetString(
                     ProtectedData.Unprotect(File.ReadAllBytes(SecretsPath), null, DataProtectionScope.CurrentUser));
                 foreach (string line in text.Split('\n'))
                 {
                     string[] w = line.Trim().Split(new[] { ' ' }, 2);
-                    if (w.Length == 2 && w[0] == "ha" && w[1].Length > 0) return w[1];
+                    if (w.Length == 2 && w[1].Length > 0) all[w[0]] = w[1];
                 }
             }
             catch (Exception ex) { Log.Error("setup-secrets.dat", ex); }
-            return null;
+            return all;
+        }
+
+        private void SaveSecret(string name, string value)
+        {
+            Directory.CreateDirectory(Dir);
+            var all = LoadSecrets();
+            if (string.IsNullOrEmpty(value)) all.Remove(name);
+            else all[name] = value;
+            if (all.Count == 0)
+            {
+                if (File.Exists(SecretsPath)) File.Delete(SecretsPath);
+                return;
+            }
+            var lines = new List<string>();
+            foreach (var kv in all) lines.Add(kv.Key + " " + kv.Value);
+            File.WriteAllBytes(SecretsPath, ProtectedData.Protect(
+                Encoding.UTF8.GetBytes(string.Join("\n", lines)), null, DataProtectionScope.CurrentUser));
+        }
+
+        internal static string HaToken()
+        {
+            string v;
+            return LoadSecrets().TryGetValue("ha", out v) ? v : null;
         }
 
         internal void SaveHaToken(string token)
         {
-            Directory.CreateDirectory(Dir);
-            if (string.IsNullOrEmpty(token))
-            {
-                if (File.Exists(SecretsPath)) File.Delete(SecretsPath);
-                HaTokenSaved = false;
-                return;
-            }
-            byte[] bytes = ProtectedData.Protect(
-                Encoding.UTF8.GetBytes("ha " + token), null, DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(SecretsPath, bytes);
-            HaTokenSaved = true;
+            SaveSecret("ha", token);
+            HaTokenSaved = !string.IsNullOrEmpty(token);
+        }
+
+        internal static string ImmichKey()
+        {
+            string v;
+            return LoadSecrets().TryGetValue("immich", out v) ? v : null;
+        }
+
+        internal void SaveImmichKey(string key)
+        {
+            SaveSecret("immich", key);
+            ImmichKeySaved = !string.IsNullOrEmpty(key);
         }
 
         // ---------- JSON writing (the reader is Json.cs) ----------
@@ -469,6 +500,21 @@ namespace APL.Setup
         internal static bool HaTokenShape(string token)
         {
             return token != null && Regex.IsMatch(token, @"^eyJ[A-Za-z0-9_.-]{40,}$");
+        }
+
+        /// <summary>An Immich API key, cleaned like the other secrets; shape only,
+        /// the value never reaches a message or a log.</summary>
+        internal static string CleanImmichKey(string text)
+        {
+            string t = text ?? "";
+            var lab = Regex.Match(t, @"(?:immich[ _-]?api[ _-]?key|api[ _-]?key|key)\s*[:=]\s*", RegexOptions.IgnoreCase);
+            if (lab.Success) t = t.Substring(lab.Index + lab.Length);
+            return Regex.Replace(t, @"[""'\s]", "");
+        }
+
+        internal static bool ImmichKeyShape(string key)
+        {
+            return key != null && Regex.IsMatch(key, @"^[A-Za-z0-9._-]{16,128}$");
         }
 
         internal static string WeatherPlace(string name, string region, string cc, double lat, double lon)

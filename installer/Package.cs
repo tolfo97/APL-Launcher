@@ -59,8 +59,9 @@ namespace APL.Setup
             public int Settings, Profiles, Channels, Icons, Native, RemoteRules, Ignored;
             public List<string> Keys = new List<string>();
             public List<string> ProfileNames = new List<string>();
-            public bool HaToken, Artwork, GiveHomeBack;
-            public bool Warned { get { return Keys.Count > 0 || HaToken; } }
+            public bool HaToken, Artwork, GiveHomeBack, ImmichKey;
+            public string ImmichUrl = "";
+            public bool Warned { get { return Keys.Count > 0 || HaToken || ImmichKey; } }
         }
 
         // What this Setup edits, and therefore all it ever sends or takes in.
@@ -110,9 +111,12 @@ namespace APL.Setup
             };
             if (withSecrets)
             {
+                var secrets = new Dictionary<string, object>();
                 string token = SetupState.HaToken();
-                if (token != null && SetupValidate.HaTokenShape(token))
-                    body["secrets"] = new Dictionary<string, object> { { "haToken", token } };
+                if (token != null && SetupValidate.HaTokenShape(token)) secrets["haToken"] = token;
+                string immich = SetupState.ImmichKey();
+                if (immich != null && SetupValidate.ImmichKeyShape(immich)) secrets["immichKey"] = immich;
+                if (secrets.Count > 0) body["secrets"] = secrets;
             }
             string payload = B64Encode(LzCompress(Encoding.UTF8.GetBytes(WriteCompact(body))));
             string code = "AURB1." + payload + "." + Crc32(payload);
@@ -294,6 +298,8 @@ namespace APL.Setup
             s.Artwork = Json.Get(d.Requests, "artworkSearchAt") != null;
             s.GiveHomeBack = Json.Bool(d.Requests, "giveHomeBack");
             s.HaToken = Json.Get(d.Secrets, "haToken") is string;
+            s.ImmichKey = Json.Get(d.Secrets, "immichKey") is string;
+            s.ImmichUrl = Json.Str(d.Requests, "immichUrl") ?? "";
             return s;
         }
 
@@ -307,10 +313,12 @@ namespace APL.Setup
         /// for the caller to store where they belong; the AniList token, if a
         /// foreign code carries one, is dropped. Returns the ignored count.</summary>
         internal static int ImportInto(SetupState state, Decoded d,
-                                       out Dictionary<string, string> keys, out string haToken)
+                                       out Dictionary<string, string> keys, out string haToken,
+                                       out string immichKey)
         {
             keys = new Dictionary<string, string>();
             haToken = null;
+            immichKey = null;
             int ignored = d.Ignored;
             var data = d.Kind == "package" ? d.Data : CleanData(d.Data, ref ignored);
             foreach (var kv in data)
@@ -353,6 +361,8 @@ namespace APL.Setup
             foreach (var kv in d.Requests) state.Requests[kv.Key] = kv.Value;
             object token = Json.Get(d.Secrets, "haToken");
             if (token is string && SetupValidate.HaTokenShape((string)token)) haToken = (string)token;
+            object ikey = Json.Get(d.Secrets, "immichKey");
+            if (ikey is string && SetupValidate.ImmichKeyShape((string)ikey)) immichKey = (string)ikey;
             Log.Info("configuration code imported (" + d.Kind + ", " + keys.Count +
                      " keys, " + ignored + " ignored)");   // counts only
             return ignored;
@@ -586,6 +596,19 @@ namespace APL.Setup
                         else if (kv.Value is string && ((string)kv.Value).Length > 0) ignored++;
                         break;
                     }
+                    case "immichUrl":
+                    {
+                        string error;
+                        string url = SetupValidate.HaUrl(kv.Value as string, out error);
+                        if (error == null && url.Length > 0 && !url.Contains("@")) outMap[kv.Key] = url;
+                        else if (kv.Value is string && ((string)kv.Value).Length > 0) ignored++;
+                        break;
+                    }
+                    case "immichAlbum":
+                        if (kv.Value is string && Regex.IsMatch((string)kv.Value, "^[A-Za-z0-9-]{0,64}$"))
+                            outMap[kv.Key] = kv.Value;
+                        else ignored++;
+                        break;
                     case "artworkSearchAt":
                         if (kv.Value is string && ((string)kv.Value).Length > 0)
                             outMap[kv.Key] = ((string)kv.Value).Substring(0, Math.Min(40, ((string)kv.Value).Length));
@@ -630,6 +653,8 @@ namespace APL.Setup
             foreach (var kv in map)
             {
                 if (kv.Key == "haToken" && kv.Value is string && SetupValidate.HaTokenShape((string)kv.Value))
+                    outMap[kv.Key] = kv.Value;
+                else if (kv.Key == "immichKey" && kv.Value is string && SetupValidate.ImmichKeyShape((string)kv.Value))
                     outMap[kv.Key] = kv.Value;
                 else ignored++;
             }

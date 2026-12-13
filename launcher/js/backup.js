@@ -286,6 +286,12 @@
             if (k === "haUrl") {
                 var u = cleanHaUrl(value[k]);
                 if (u) out.haUrl = u; else if (value[k] && counter) counter.ignored++;
+            } else if (k === "immichUrl") {
+                var iu = cleanHaUrl(value[k]);
+                if (iu) out.immichUrl = iu; else if (value[k] && counter) counter.ignored++;
+            } else if (k === "immichAlbum") {
+                if (typeof value[k] === "string" && /^[A-Za-z0-9-]{0,64}$/.test(value[k])) out.immichAlbum = value[k];
+                else if (value[k] && counter) counter.ignored++;
             } else if (k === "artworkSearchAt") {
                 if (typeof value[k] === "string" && value[k]) out.artworkSearchAt = value[k].slice(0, 40);
                 else if (value[k] === true) out.artworkSearchAt = "yes";
@@ -308,6 +314,8 @@
         Object.keys(value).forEach(function (k) {
             if (k === "haToken" && typeof value[k] === "string" &&
                 /^eyJ[A-Za-z0-9_.-]{40,}$/.test(value[k])) out.haToken = value[k];
+            else if (k === "immichKey" && typeof value[k] === "string" &&
+                /^[A-Za-z0-9._-]{16,128}$/.test(value[k])) out.immichKey = value[k];
             else if (counter) counter.ignored++;
         });
         return out;
@@ -661,6 +669,8 @@
                      keys: keys, includesKeys: keys.length > 0,
                      haUrl: (parsed.requests && parsed.requests.haUrl) || "",
                      haToken: !!(parsed.secrets && parsed.secrets.haToken),
+                     immichUrl: (parsed.requests && parsed.requests.immichUrl) || "",
+                     immichKey: !!(parsed.secrets && parsed.secrets.immichKey),
                      native: Object.keys(parsed.native || {}),
                      remoteRules: (parsed.requests && parsed.requests.remoteRules) || [],
                      artwork: !!(parsed.requests && parsed.requests.artworkSearchAt),
@@ -785,6 +795,22 @@
                 ha = haToken ? "url+token" : "url";
                 applied.push("apl.ha.conn");
             } else ha = "no-url";
+        }
+        var immichUrl = parsed.requests && parsed.requests.immichUrl;
+        var immichAlbum = parsed.requests && parsed.requests.immichAlbum;
+        var immichKey = parsed.secrets && parsed.secrets.immichKey;
+        if (immichUrl || immichAlbum !== undefined || immichKey) {
+            var ic = {};
+            try { ic = JSON.parse(ls.getItem("apl.immich.conn") || "{}") || {}; } catch (e) { ic = {}; }
+            if (!isObj(ic)) ic = {};
+            var nextIc = { url: immichUrl || (typeof ic.url === "string" ? ic.url : ""),
+                           key: immichKey || (typeof ic.key === "string" ? ic.key : ""),
+                           album: immichAlbum !== undefined ? immichAlbum
+                                  : (typeof ic.album === "string" ? ic.album : "") };
+            if (nextIc.url || nextIc.key) {
+                ls.setItem("apl.immich.conn", JSON.stringify(nextIc));
+                applied.push("apl.immich.conn");
+            }
         }
         try { ls.setItem("apl.rev", String(Date.now())); } catch (e) {}
         return { applied: applied, ignored: parsed.ignored || 0, removed: removed, ha: ha };
@@ -1050,7 +1076,9 @@
                                         { n: s.keys.length, list: s.keys.join(", ") }));
         if (s.haUrl) lines.push(t("Home Assistant address: {url}", { url: s.haUrl }));
         if (s.haToken) lines.push(t("Includes the Home Assistant token: keep this code like a password."));
-        if (!s.keys.length && !s.haToken) lines.push(t("No API keys, no accounts."));
+        if (s.immichUrl) lines.push(t("Immich address: {url}", { url: s.immichUrl }));
+        if (s.immichKey) lines.push(t("Includes the Immich API key: keep this code like a password."));
+        if (!s.keys.length && !s.haToken && !s.immichKey) lines.push(t("No API keys, no accounts."));
         if (s.native.length) lines.push(t("Fine picture and sound: {list}", { list: labels(s.native, NATIVE_LABELS) }));
         if (s.remoteRules.length) lines.push(t("Remote buttons: {list}", { list: s.remoteRules.map(function (r) {
             return r.code + " → " + r.appId; }).join(", ") }));
