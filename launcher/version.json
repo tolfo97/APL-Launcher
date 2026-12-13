@@ -1,8 +1,8 @@
 {
- "version": "1.99.66",
+ "version": "1.99.67",
  "loader": 1,
  "reinstall": "1.0.0",
- "notes": "",
+ "notes": "Pacote de configuração pela rede local (Fase 2): o Aurora Setup envia, a TV mostra o resumo e pergunta Aplicar ou Recusar.",
  "scripts": [
   "js/diag.js",
   "js/webos.js",

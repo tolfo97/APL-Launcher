@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -13,7 +14,10 @@ namespace APL.Setup
     /// is saved on this page, copy it or photograph its QR parts, and apply it
     /// on the TV (Ajustes › Sistema › Backup dos Ajustes › Restaurar ou aplicar
     /// um código). The same card reads a code made on the TV back in for
-    /// editing — one package, three doors, no network discovery yet (Fase 2).
+    /// editing — one package, three doors. Fase 2 (1.99.67): the same package
+    /// can be sent over the local network to the chosen Samsung TV (Vetro
+    /// inbox); the TV shows the summary and asks Apply or Refuse there, so
+    /// sending never applies by itself and no code needs typing.
     /// The warned variant carries the API keys and the Home Assistant token:
     /// it is labelled "keep it like a password" wherever it appears, and the
     /// summary names keys, never values.
@@ -72,6 +76,15 @@ namespace APL.Setup
             qrRow.Children.Add(qrSide);
             body.Children.Add(qrRow);
 
+            var sendRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
+            sendRow.Children.Add(Btn("Send to the TV on the Local Network", "Secondary", () => SendPackage(false)));
+            var sendWarned = Btn("Send with API Keys and Home Assistant Token", "Plain", () => SendPackage(true));
+            sendWarned.Margin = new Thickness(10, 0, 0, 0);
+            sendRow.Children.Add(sendWarned);
+            body.Children.Add(sendRow);
+            body.Children.Add(Ui.Text(T("Sending finds the TV chosen on the Install page through Vetro (Samsung) and leaves the package in the launcher's inbox: the TV shows the summary and asks Apply or Refuse there — nothing applies by itself, and no code needs typing. On LG and Android TV there is no inbox yet; use the code or its QR parts above."),
+                                      "Secondary", new Thickness(2, 8, 0, 0)));
+
             packageResult = Ui.Text("", "Secondary", new Thickness(2, 12, 0, 0));
             body.Children.Add(packageResult);
 
@@ -115,6 +128,55 @@ namespace APL.Setup
             if (!withSecrets)
                 lines.Add(T("No API keys and no token in this code."));
             packageResult.Text = string.Join("\n", lines);
+            Reveal(packageResult);
+        }
+
+        private async void SendPackage(bool withSecrets)
+        {
+            if (!Samsung)
+            {
+                packageResult.Text = "✗ " + T("On LG and Android TV there is no local-network inbox yet; use the package code or its QR parts above.");
+                Reveal(packageResult);
+                return;
+            }
+            if (!Vetro.IsIPv4(TvIp))
+            {
+                packageResult.Text = "✗ " + T("Choose the TV first (Install page), so the Setup knows where to send.");
+                Reveal(packageResult);
+                return;
+            }
+            if (!Save()) return;
+            AurPackage.Summary summary;
+            string code = AurPackage.Encode(state, withSecrets, out summary);
+            packageResult.Text = T("Sending to the TV at {0}…", TvIp);
+            Reveal(packageResult);
+            try
+            {
+                string done = "";
+                foreach (string cmd in AurPackage.InboxCommands(code, "Aurora Setup (PC)"))
+                    done = await Exec(cmd, 30000);
+                if (done.IndexOf("aurora-inbox-ok", StringComparison.Ordinal) < 0)
+                    throw new InvalidOperationException(T("The TV did not confirm receiving the package."));
+                var lines = new List<string>
+                {
+                    "✓ " + T("Package sent to the TV at {0}: {1} settings, {2} profile(s). On the TV, check the summary and choose Apply or Refuse — nothing was applied yet.",
+                             TvIp, summary.Settings, summary.Profiles)
+                };
+                if (summary.Keys.Count > 0 || summary.HaToken)
+                    lines.Add(T("This package carries secrets (API keys and/or the Home Assistant token): it travelled only on your local network, into the TV's inbox, and the TV deletes it when you choose."));
+                else
+                    lines.Add(T("No API keys, no token in this package."));
+                packageResult.Text = string.Join("\n", lines);
+                Log.Info("configuration package sent to the TV inbox (" +
+                         (withSecrets ? "warned variant, " : "no secrets, ") +
+                         summary.Settings + " settings)");   // counts only, never a value or the code
+            }
+            catch (Exception ex)
+            {
+                packageResult.Text = "✗ " + ex.Message + " " +
+                    T("Nothing was applied. Check that the TV is on, Vetro answers (Install page) and both are on the same network, or use the code above.");
+                Log.Error("configuration package send", ex);
+            }
             Reveal(packageResult);
         }
 

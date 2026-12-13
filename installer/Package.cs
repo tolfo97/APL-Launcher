@@ -123,6 +123,45 @@ namespace APL.Setup
             return code;
         }
 
+        /// <summary>The launcher's local-network inbox on a Samsung TV (backup.js
+        /// INBOX_FILE). Aurora Setup drops one envelope there through Vetro /exec;
+        /// the launcher polls it and asks on the TV before applying anything.</summary>
+        internal const string InboxFile = "/opt/usr/home/owner/share/aurora-package-inbox.json";
+
+        /// <summary>Envelope { v, from, at, code } as JSON text. The code inside is
+        /// the same AURB1 package (secrets only in its warned variant); the sender
+        /// name is display text the TV cleans and caps.</summary>
+        internal static string InboxEnvelope(string code, string from)
+        {
+            var env = new Dictionary<string, object>
+            {
+                { "v", 1.0 },
+                { "from", Regex.Replace(from ?? "Aurora Setup", "[^A-Za-z0-9 _.-]", "").Trim() },
+                { "at", DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) },
+                { "code", code ?? "" }
+            };
+            return WriteCompact(env);
+        }
+
+        /// <summary>Shell commands that write the envelope into the inbox atomically
+        /// (base64 chunks appended, decoded, renamed over the inbox): the launcher
+        /// never reads a half-written package. No secret is logged by the caller;
+        /// the commands themselves carry the code, so they are never written down.</summary>
+        internal static List<string> InboxCommands(string code, string from)
+        {
+            string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(InboxEnvelope(code, from)));
+            var cmds = new List<string>();
+            string tmp = InboxFile + ".b64";
+            for (int i = 0; i < b64.Length; i += 4000)
+            {
+                string chunk = b64.Substring(i, Math.Min(4000, b64.Length - i));
+                cmds.Add("printf %s '" + chunk + "' " + (i == 0 ? ">" : ">>") + " " + tmp);
+            }
+            cmds.Add("base64 -d " + tmp + " > " + InboxFile + ".tmp && mv " + InboxFile + ".tmp " + InboxFile +
+                     " && rm -f " + tmp + " && echo aurora-inbox-ok");
+            return cmds;
+        }
+
         /// <summary>Parts of at most 360 characters, as the TV backup cuts them.</summary>
         internal static List<string> Parts(string code)
         {
