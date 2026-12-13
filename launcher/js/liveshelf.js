@@ -130,6 +130,63 @@
         return k.length + " · " + k.slice(0, 2) + "…" + k.slice(-2);
     }
     APL.cleanKey = cleanKey; APL.keyFormatOk = keyFormatOk; APL.keyHint = keyHint;
+    /* ---------- service diagnostics (1.99.70) ----------
+       One honest state per service, the same words on the TV (Settings >
+       Online Services and the diagnostics list) and in Aurora Setup:
+       absent / wrong format / configured / connected. "Connected" is only
+       for accounts with a saved login on this TV (Trakt, Spotify); a key
+       alone is "configured" until a test is accepted, and the last test
+       result is kept (with the key's masked hint, so changing the key
+       drops the old result) instead of being invented or forgotten.
+       g1/ge need no key: on/off plus the last feed test. No key value is
+       ever shown: only its length and ends (keyHint). */
+    var DIAG_STORE = "apl.apiDiag";
+    function diagStore() { try { return JSON.parse(global.localStorage.getItem(DIAG_STORE) || "{}") || {}; } catch (e) { return {}; } }
+    function noteTest(id, result, key) {
+        var all = diagStore();
+        all[id] = { r: result, at: Date.now(), hint: id === "news" ? "" : keyHint(id, key || "") };
+        try { global.localStorage.setItem(DIAG_STORE, JSON.stringify(all)); } catch (e) {}
+    }
+    function lastTest(id, key) {
+        var d = diagStore()[id];
+        if (!d || !d.r) return "";
+        if (id !== "news" && d.hint !== keyHint(id, key || "")) return "";   // the key changed: the old result says nothing
+        return d.r;
+    }
+    function authAccess(storeKey) {
+        try { var a = JSON.parse(global.localStorage.getItem(storeKey) || "null"); return !!(a && a.access); }
+        catch (e) { return false; }
+    }
+    function serviceState(id) {
+        if (id === "news") return APL.sys && APL.sys.pref && APL.sys.pref("newsOn") ? "on-nokey" : "off-nokey";
+        var v = (global.APL_KEYS || {})[id] || "";
+        if (!cleanKey(id, v)) return "absent";
+        if (!keyFormatOk(id, v)) return "bad-format";
+        if (id === "trakt" && authAccess("apl.trakt.auth")) return "connected";
+        if (id === "spotify" && authAccess("apl.spotify.auth")) return "connected";
+        return "configured";
+    }
+    function testText(id, key) {
+        var r = lastTest(id, key);
+        if (r === "ok") return APL.t("last test accepted");
+        if (r === "bad") return APL.t("last test refused");
+        if (r === "shape") return APL.t("shape checked; sign-in on the TV proves it");
+        if (r === "unknown") return APL.t("last test got no answer");
+        return "";
+    }
+    function serviceStateText(id) {
+        var v = id === "news" ? "" : ((global.APL_KEYS || {})[id] || "");
+        var st = serviceState(id), text;
+        if (st === "absent") text = id === "traktsecret" ? APL.t("Missing (optional)") : APL.t("Missing");
+        else if (st === "bad-format") text = APL.t("Wrong format ({hint})", { hint: keyHint(id, v) });
+        else if (st === "connected") text = APL.t("Connected");
+        else if (st === "on-nokey") text = APL.t("No key needed · on");
+        else if (st === "off-nokey") text = APL.t("No key needed · off");
+        else text = APL.t("Configured");
+        var tt = testText(id, v);
+        return tt ? text + " · " + tt : text;
+    }
+    APL.serviceState = serviceState; APL.serviceStateText = serviceStateText;
     function savedKeys() { try { return JSON.parse(global.localStorage.getItem(KEY_STORE) || "{}") || {}; } catch (e) { return {}; } }
     var PKG_KEYS = {};                      // the keys the installer wrote, before the typed ones take over
     KEY_NAMES.forEach(function (n) { if (global.APL_KEYS[n]) { global.APL_KEYS[n] = cleanKey(n, global.APL_KEYS[n]); PKG_KEYS[n] = global.APL_KEYS[n]; } });
@@ -1305,7 +1362,7 @@
 
     /* ---------- the keys window (Settings > Apps > API Keys) ----------
        A list of services; pick one to type or paste its key, with a QR code to the official page to get one. */
-    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false;
+    var kRoot = null, kField = null, kNote = null, kNav = null, kOpen = false, kMode = "keys";
     var kTitle, kListView, kEditView, kQrBox, kListRows = [], kEditRows = [], kView = "list", kCur = null, kBusy = false;
     function kEl(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
     function kName(id) { for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i].name; return id; }
@@ -1391,7 +1448,7 @@
         kListView.style.display = "";
         kListView.innerHTML = ""; wpickReset(kListView);
         kListRows = PROVIDERS.map(function (p) {
-            var row = kRow(p.name, (KEYS[p.id] ? (kTyped(p.id) ? APL.t("Key active") : APL.t("Installer key")) : APL.t("No key")) + " · " + APL.t(p.use));
+            var row = kRow(p.name, serviceStateText(p.id) + " · " + APL.t(p.use));
             kListView.appendChild(row);
             return row;
         });
@@ -1400,6 +1457,70 @@
         });
         kNav.setTiles(kListRows);
         kNav.focus(0);
+    }
+    /* The read-only diagnostics list (Settings > Online Services > Service
+       Diagnostics): every service with its state; OK tests that service,
+       the last row tests them all. Keys are edited in Aurora Setup, never
+       here (1.99.61) — this list only reads and tests. */
+    function kShowDiag(focus) {
+        kView = "list"; kCur = null;
+        kField.blur();
+        kTitle.textContent = APL.t("Service Diagnostics");
+        kEditView.style.display = "none";
+        kListView.style.display = "";
+        kListView.innerHTML = ""; wpickReset(kListView);
+        kListRows = PROVIDERS.map(function (p) {
+            var row = kRow(p.name, serviceStateText(p.id) + " · " + APL.t(p.use));
+            kListView.appendChild(row);
+            return row;
+        });
+        var news = kRow("g1 / ge", serviceStateText("news") + " · " + APL.t("Headlines from the public RSS feeds (no key)"));
+        kListView.appendChild(news); kListRows.push(news);
+        var all = kRow(APL.t("Test All Services"), APL.t("OK on a service tests only it"));
+        kListView.appendChild(all); kListRows.push(all);
+        kNav.setTiles(kListRows);
+        kNav.focus(focus || 0);
+    }
+    function kTestResultText(id, r) {
+        if (r === "ok") return APL.t("accepted");
+        if (r === "bad") return APL.t("refused — check the key in Aurora Setup");
+        if (r === "shape") return APL.t("shape is right; sign-in on the TV proves it");
+        if (r === "absent") return APL.t("missing — set it in Aurora Setup");
+        if (r === "bad-format") return APL.t("wrong format — fix it in Aurora Setup");
+        return APL.t("no answer (network?)");
+    }
+    function kTestOne(id, done) {
+        var st = serviceState(id);
+        if (id !== "news" && st === "absent") { noteTest(id, "absent", ""); done("absent"); return; }
+        if (st === "bad-format") { done("bad-format"); return; }
+        kCheck(id, KEYS[id] || "", function (r) { done(r); });
+    }
+    function kPickDiag(i) {
+        if (kBusy) return;
+        if (i < PROVIDERS.length || i === PROVIDERS.length) {
+            var id = i < PROVIDERS.length ? PROVIDERS[i].id : "news";
+            var name = i < PROVIDERS.length ? PROVIDERS[i].name : "g1 / ge";
+            kBusy = true;
+            APL.toast(APL.t("Testing {name}…", { name: name }));
+            kTestOne(id, function (r) {
+                kBusy = false;
+                if (kOpen && kMode === "diag") kShowDiag(i);
+                APL.toast(name + ": " + kTestResultText(id, r), r === "ok" || r === "shape");
+            });
+            return;
+        }
+        var ids = PROVIDERS.map(function (p) { return p.id; }).concat(["news"]);
+        var left = ids.length;
+        kBusy = true;
+        APL.toast(APL.t("Testing {name}…", { name: APL.t("all services") }));
+        ids.forEach(function (id) {
+            kTestOne(id, function () {
+                if (--left) return;
+                kBusy = false;
+                if (kOpen && kMode === "diag") kShowDiag(i);
+                APL.toast(APL.t("Tests done. Each line shows its state and last test."), true);
+            });
+        });
     }
     function kShowEdit(p) {
         kView = "edit"; kCur = p;
@@ -1428,6 +1549,7 @@
         kField.focus();
     }
     function kPickList(i) {
+        if (kMode === "diag") { kPickDiag(i); return; }
         if (i < PROVIDERS.length) kShowEdit(PROVIDERS[i]);
         else if (i === PROVIDERS.length) kShowEdit(null);
         else kClear();
@@ -1446,17 +1568,60 @@
         try { global.localStorage.setItem(KEY_STORE, JSON.stringify(sk)); return true; } catch (e) { kNote.textContent = APL.t("Could not save the keys."); return false; }
     }
     /* Tries a key on its service: "ok", "bad" (refused) or "unknown" (no answer: offline, or the service is down) */
+    /* What a test can prove, per service (1.99.70): TMDB/YouTube/Fanart/
+       Trakt/football-data/OMDb/OpenSubtitles answer a call made with the
+       key alone; AniList answers its public trending with no token, and
+       Viewer with the token when one is set; g1/ge are public RSS (the
+       feed answering with headlines is the test, a refusal here can be
+       the feed blocking a direct TV read — "no answer", never "refused");
+       Spotify's Client ID and the optional Trakt Secret cannot be tried
+       alone, so only their shape is checked and the sign-in on the TV is
+       what proves them. Results are kept by noteTest for the state line. */
     function kCheck(id, key, done) {
         var pr = null, i, finished = false;
         for (i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) pr = PROVIDERS[i];
-        if (!pr || !pr.check) { done("unknown"); return; }
-        function end(r) { if (!finished) { finished = true; done(r); } }
+        function end(r) { if (!finished) { finished = true; noteTest(id, r, key); done(r); } }
+        if (id === "spotify" || id === "traktsecret") { end(keyFormatOk(id, key) ? "shape" : "bad"); return; }
         try {
             var x = new global.XMLHttpRequest();
+            if (id === "anilist") {
+                x.open("POST", "https://graphql.anilist.co", true);
+                x.setRequestHeader("Content-Type", "application/json");
+                if (key) x.setRequestHeader("Authorization", "Bearer " + key);
+                x.timeout = 8000;
+                x.onload = function () {
+                    var bad = x.status === 400 || x.status === 401 || x.status === 403;
+                    if (!bad && x.status >= 200 && x.status < 300) {
+                        try { bad = !!JSON.parse(x.responseText || "{}").errors; } catch (e) { bad = false; }
+                        end(bad ? "bad" : "ok"); return;
+                    }
+                    end(bad ? "bad" : "unknown");
+                };
+                x.onerror = x.ontimeout = function () { end("unknown"); };
+                x.send(JSON.stringify({ query: key ? "query { Viewer { id } }"
+                    : "query { Page(perPage: 1) { media(type: ANIME, sort: TRENDING_DESC) { id } } }" }));
+                return;
+            }
+            if (id === "news") {
+                x.open("GET", "https://g1.globo.com/rss/g1/", true);
+                x.timeout = 8000;
+                x.onload = function () {
+                    end(x.status >= 200 && x.status < 300 && /<item[\s>]/.test(x.responseText || "") ? "ok" : "unknown");
+                };
+                x.onerror = x.ontimeout = function () { end("unknown"); };
+                x.send(null);
+                return;
+            }
+            if (!pr || !pr.check) { end("unknown"); return; }
             x.open("GET", pr.check(key), true);
             if (pr.headers) { var hs = pr.headers(key); for (var hn in hs) if (hs.hasOwnProperty(hn)) x.setRequestHeader(hn, hs[hn]); }
             x.timeout = 8000;
-            x.onload = function () { end(x.status >= 200 && x.status < 300 ? "ok" : (x.status === 400 || x.status === 401 || x.status === 403) ? "bad" : "unknown"); };
+            x.onload = function () {
+                /* OMDb answers a wrong key with 200 and "Invalid API key" in
+                   the body (the Setup already read it that way). */
+                if (id === "omdb" && /invalid api key/i.test(x.responseText || "")) { end("bad"); return; }
+                end(x.status >= 200 && x.status < 300 ? "ok" : (x.status === 400 || x.status === 401 || x.status === 403) ? "bad" : "unknown");
+            };
             x.onerror = x.ontimeout = function () { end("unknown"); };
             x.send(null);
         } catch (e) { end("unknown"); }
@@ -1546,12 +1711,22 @@
     function openKeys(id) {
         if (kOpen) return;
         if (!kRoot) kBuild();
+        kMode = "keys";
         kOpen = true;
         kRoot.classList.add("is-open");
         APL.pushNav(kNav);
         var p = null;
         if (id) PROVIDERS.forEach(function (x) { if (x.id === id) p = x; });
         if (p) kShowEdit(p); else kShowList();
+    }
+    function openDiag() {
+        if (kOpen) return;
+        if (!kRoot) kBuild();
+        kMode = "diag";
+        kOpen = true;
+        kRoot.classList.add("is-open");
+        APL.pushNav(kNav);
+        kShowDiag(0);
     }
     /* ---------- Smart Hub diagnostics (Settings > Appearance > Top Shelf > Online Services) ----------
        What each app publishes for Samsung's home: title, subtitle, section, picture and link, so a card that
@@ -1660,7 +1835,7 @@
         }
         cOpen = true; cRoot.classList.add("is-open"); APL.pushNav(cNav); cShow();
     }
-    APL.liveKeys = { open: openKeys, hubDiag: openHubDiag, channels: openChannels };
+    APL.liveKeys = { open: openKeys, diagnose: openDiag, hubDiag: openHubDiag, channels: openChannels };
 
     /* Search (search.js): films and series by name, or what is trending; and where one streams in this country. */
     function titleRow(r) {
@@ -1700,6 +1875,7 @@
         hasSource: function (app) { return !!sourceFor(app); },
         clearCache: clearCache,
         keys: function () { var o = {}; KEY_NAMES.forEach(function (n) { o[n] = !!KEYS[n]; }); return o; },
+        state: serviceState, stateText: serviceStateText, test: kTestOne,
         providers: PROVIDERS,
         region: function () { return REGION; }                           // the screen's country (autoart.js too)
     };
