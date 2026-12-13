@@ -772,9 +772,13 @@
                 var next = { url: url };
                 var token = haToken || (typeof conn.token === "string" ? conn.token : "");
                 if (token) next.token = token;
-                /* Rooms/scenes the viewer arranged here ride along untouched. */
+                /* Rooms/scenes the viewer arranged here ride along untouched
+                   when the house is the same (a fresh token for the same
+                   address must not wipe the layout); a different address is
+                   a different house, so its layout starts clean. */
+                var sameHouse = !haUrl || !conn.url || haUrl === conn.url;
                 ["rooms", "scenes", "refresh", "expires"].forEach(function (f) {
-                    if (conn[f] !== undefined && !haToken) next[f] = conn[f];
+                    if (conn[f] !== undefined && sameHouse) next[f] = conn[f];
                 });
                 ls.setItem("apl.ha.conn", JSON.stringify(next));
                 if (haToken) { try { ls.removeItem("apl.ha.signedout"); } catch (e) {} }

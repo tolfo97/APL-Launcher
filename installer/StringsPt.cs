@@ -794,6 +794,7 @@ namespace APL.Setup
             { "This package carries secrets (API keys and/or the Home Assistant token): it travelled only on your local network, into the TV's inbox, and the TV deletes it when you choose.", "Este pacote leva segredos (chaves de API e/ou o token do Home Assistant): ele viajou só pela sua rede local, para a caixa de entrada da TV, e a TV o apaga quando você escolher." },
             { "No API keys, no token in this package.", "Sem chaves de API, sem token neste pacote." },
             { "Nothing was applied. Check that the TV is on, Vetro answers (Install page) and both are on the same network, or use the code above.", "Nada foi aplicado. Confira se a TV está ligada, se o Vetro responde (página Instalar) e se os dois estão na mesma rede, ou use o código acima." },
+            { "Home Assistant accepted the token: {0} entities, {1} the house can control on the TV.", "O Home Assistant aceitou o token: {0} entidades, {1} que a casa controla na TV." },
         };
     }
 }

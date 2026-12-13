@@ -541,9 +541,20 @@
             menu(APL.t("Apps"), "apps", [
                 setupRow(APL.t("App Artwork"),
                     APL.t("Finding logos and artwork online, and searching again, is done in Aurora Setup. The artwork already found keeps showing, and showing or hiding apps stays in General › Home Screen.")),
-                info(APL.t("Home Assistant"), function () {
-                    return (APL.ha && APL.ha.connected && APL.ha.connected()) ? APL.t("Configured ✓") : "Aurora Setup";
-                }, APL.t("The Home Assistant address and token are set in Aurora Setup. Once configured, the house opens from its tile on the Home Screen.")),
+                menu(APL.t("Home Assistant"), "home", [
+                    info(APL.t("Status"), function () {
+                        var ha = global.CleanFrameHA;
+                        return (ha && ha.connected && ha.connected()) ? APL.t("Configured ✓") : APL.t("Not set up");
+                    }, APL.t("The address and the long-lived token are set in Aurora Setup (PC or phone) and arrive in the configuration package — by code, QR, or the local network, always with your confirmation here. The token is never shown on this screen.")),
+                    action(APL.t("Test Connection"), function () {
+                        var ha = global.CleanFrameHA;
+                        if (!ha || !ha.testConnection) { APL.toast(APL.t("Home Assistant is not set up")); return; }
+                        APL.toast(APL.t("Testing the connection…"));
+                        ha.testConnection(function (r) { APL.toast(r.message, true); });
+                    }, APL.t("Asks Home Assistant for its entities, read-only: nothing is switched. The answer counts the entities and how many the house can control here.")),
+                    opens(action(APL.t("Open the House"), function () { if (APL.ha) APL.ha.open(); },
+                        APL.t("Lights, climate, fans, media and scenes, controlled from this screen. The house also opens from its tile on the Home Screen."), "home"))
+                ], APL.t("Your house on this screen: entities and control, once Aurora Setup has sent the address and token.")),
                 vetro(toggle(APL.t("Close Unused Apps"), "idleClose",
                     APL.t("An app left in the background for more than 10 minutes closes on its own, TizenTube included: the screen keeps its memory and stays smooth. The app in front is never closed, nor are the Home Screen, the TV inputs and AirPlay."))),
                 vetro(action(APL.t("Free Up Memory"), function () { APL.freeMemory(); },

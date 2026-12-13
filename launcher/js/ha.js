@@ -574,6 +574,73 @@
     });
   }
 
+  /* Domains the Home app can actually press (home-app.js): the test below
+     counts them so "connected" also says whether there is anything to
+     control, not just that the token was accepted. */
+  var CONTROLLABLE = { light: 1, switch: 1, fan: 1, climate: 1, media_player: 1,
+                       scene: 1, cover: 1, lock: 1, input_boolean: 1, automation: 1 };
+  function entitySummary(list) {
+    var total = 0, controllable = 0, byDomain = {}, i, id, domain;
+    if (list && typeof list.length === 'number') {
+      for (i = 0; i < list.length; i++) {
+        id = list[i] && list[i].entity_id;
+        if (!id) continue;
+        total++;
+        domain = String(id).split('.')[0];
+        byDomain[domain] = (byDomain[domain] || 0) + 1;
+        if (CONTROLLABLE[domain]) controllable++;
+      }
+    }
+    return { total: total, controllable: controllable, byDomain: byDomain };
+  }
+  /* testConnection(cb): cb({ ok, entities, controllable, message }).
+     The same door the house itself uses (WebSocket get_states, REST
+     fallback), read-only: nothing is switched. The token never appears
+     in the result or the message. */
+  function testConnection(cb) {
+    var b = originOf(dashboardUrl()), tok = token();
+    if (!b || !tok) {
+      cb({ ok: false, entities: 0, controllable: 0,
+           message: APL.t('Home Assistant is not set up on this screen yet. Set the address and token in Aurora Setup and send the package; the TV asks before applying.') });
+      return;
+    }
+    function done(list) {
+      var sum = entitySummary(list);
+      online = true;
+      if (list) applyStates(list);
+      cb({ ok: true, entities: sum.total, controllable: sum.controllable,
+           message: APL.t('Connected: {n} entities, {c} the house can control here.',
+                          { n: sum.total, c: sum.controllable }) });
+    }
+    wsOpen(tok, function (ok) {
+      if (ok) {
+        wsCall({ type: 'get_states' }, function (good, list) {
+          if (good && list) { done(list); return; }
+          rest();
+        });
+      } else rest();
+    });
+    function rest() {
+      var x = new XMLHttpRequest();
+      x.open('GET', b + '/api/states', true);
+      x.setRequestHeader('Authorization', 'Bearer ' + tok);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        if (x.status === 200) {
+          try { done(JSON.parse(x.responseText)); return; } catch (e) {}
+          cb({ ok: false, entities: 0, controllable: 0, message: why(0) });
+        } else {
+          cb({ ok: false, entities: 0, controllable: 0,
+               message: x.status === 401 ? APL.t('Home Assistant refused that token.') : why(x.status) });
+        }
+      };
+      x.onerror = function () {
+        cb({ ok: false, entities: 0, controllable: 0, message: why(0) });
+      };
+      x.send();
+    }
+  }
+
   function disconnect() {
     setSignedOut(true);
     wsClose();
@@ -748,6 +815,8 @@
     dashboard: dashboardUrl(),
     socket: function () { return !!WS.ready; },
     setToken: setToken,
+    testConnection: testConnection,
+    entitySummary: entitySummary,
     disconnect: disconnect,
     roomsFrom: roomsFrom,
     /* The layout the viewer made on the screen: rooms and categories of
