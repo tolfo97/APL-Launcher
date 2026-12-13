@@ -256,10 +256,13 @@
                             (APL.live && APL.live.providers ? APL.live.providers : []).forEach(function (x) { if (x.id === id) prov = x; });
                             if (!prov) return info(id, function () { return ""; });
                             return info(APL.t("{name} Key", { name: prov.name }),
-                                function () { return APL.live.keys()[prov.id] ? APL.t("Configured ✓") : APL.t("Missing"); },
-                                APL.t("{use}. Set in Aurora Setup; on the TV this row only shows whether it is there.", { use: APL.t(prov.use) }));
+                                function () { return APL.live.stateText ? APL.live.stateText(prov.id)
+                                    : APL.live.keys()[prov.id] ? APL.t("Configured ✓") : APL.t("Missing"); },
+                                APL.t("{use}. Set in Aurora Setup; on the TV this row only shows its state. Service Diagnostics, at the top of Online Services, tests each service.", { use: APL.t(prov.use) }));
                         }
                         return [
+                            opens(action(APL.t("Service Diagnostics"), function () { if (APL.liveKeys && APL.liveKeys.diagnose) APL.liveKeys.diagnose(); },
+                                APL.t("Every service with its state — missing, wrong format, configured or connected — and a test for each one. Keys are set in Aurora Setup; here they are only read and tested."), "globe")),
                             menu(APL.t("Films and Series"), "photo", [
                                 keyRow("tmdb"),
                                 choice(APL.t("Where to Watch"), "watchRegion",
@@ -300,6 +303,8 @@
                                     keyRow("football")
                                 ], APL.t("Série A: next match, results, table.")),
                                 menu(APL.t("Headlines"), "globe", [
+                                    info("g1 / ge", function () { return APL.live && APL.live.stateText ? APL.live.stateText("news") : ""; },
+                                        APL.t("Public RSS feeds, no key. Service Diagnostics tests whether the feed answers from this TV.")),
                                     toggle(APL.t("g1 and ge Headlines"), "newsOn",
                                         APL.t("Headlines from g1 and ge on the Home Screen, from their public RSS feeds (no key). OK shows the summary; the full story stays on your phone.")),
                                     opens(action(APL.t("Open Headlines"), function () { if (APL.brasil) APL.brasil.openNews(); },

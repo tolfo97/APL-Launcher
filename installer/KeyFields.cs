@@ -36,11 +36,11 @@ namespace APL.Setup
                 "HD logos and textless backgrounds.",
                 "https://fanart.tv/get-an-api-key/", "fanart.tv", true),
             new KeyDef("trakt", "-Trakt", "Trakt Client ID",
-                "Continue Watching, Watchlist and recommendations, from your own Trakt app. Sign-in happens on the TV, with a code; it cannot be tested here.",
-                "https://trakt.tv/oauth/applications", "trakt.tv/oauth/applications", false),
+                "Continue Watching, Watchlist and recommendations, from your own Trakt app. The test asks Trakt with the Client ID alone; sign-in happens on the TV, with a code.",
+                "https://trakt.tv/oauth/applications", "trakt.tv/oauth/applications", true),
             new KeyDef("traktsecret", "-TraktSecret", "Trakt Client Secret (optional)",
-                "Only for older Trakt apps; new apps sign in with PKCE and issue no secret, so leave it empty. Sign-in happens on the TV, with a code; it cannot be tested here.",
-                "https://trakt.tv/oauth/applications", "trakt.tv/oauth/applications", false),
+                "Only for older Trakt apps; new apps sign in with PKCE and issue no secret, so leave it empty. It cannot be tried alone: only its shape is checked.",
+                "https://trakt.tv/oauth/applications", "trakt.tv/oauth/applications", true),
             new KeyDef("football", "-Football", "football-data.org token",
                 "Brasileirão Série A: next match, results and table (free plan, delayed scores).",
                 "https://www.football-data.org/client/register", "football-data.org", true),
@@ -51,8 +51,8 @@ namespace APL.Setup
                 "IMDb, Rotten Tomatoes and Metascore ratings (free key, 1,000 calls a day).",
                 "https://www.omdbapi.com/apikey.aspx", "omdbapi.com/apikey.aspx", true),
             new KeyDef("anilist", "-AniList", "AniList token",
-                "Your Watching list with progress (optional; trending and search need no token). Sign-in happens on the TV, with a PIN code; it cannot be tested here.",
-                "https://anilist.co/settings/developer", "anilist.co/settings/developer", false),
+                "Your Watching list with progress (optional; trending and search need no token). The test asks AniList who the token belongs to.",
+                "https://anilist.co/settings/developer", "anilist.co/settings/developer", true),
             new KeyDef("opensubtitles", "-OpenSubtitles", "OpenSubtitles Api-Key",
                 "Portuguese subtitle availability badge (free key; nothing is downloaded).",
                 "https://www.opensubtitles.com/consumers", "opensubtitles.com/consumers", true),
@@ -131,6 +131,9 @@ namespace APL.Setup
                 case "football": url = "https://api.football-data.org/v4/competitions/BSA"; header = "X-Auth-Token"; break;
                 case "omdb": url = "https://www.omdbapi.com/?apikey=" + Uri.EscapeDataString(key) + "&i=tt3896198"; break;
                 case "opensubtitles": url = "https://api.opensubtitles.com/api/v1/infos/formats"; header = "Api-Key"; break;
+                case "trakt": url = "https://api.trakt.tv/shows/trending?limit=1"; header = "trakt-api-key"; break;
+                case "anilist": return await CheckAniList(key).ConfigureAwait(false);
+                case "news": return await CheckNews().ConfigureAwait(false);
                 default: return null;
             }
             try
@@ -138,6 +141,7 @@ namespace APL.Setup
                 using (var req = new HttpRequestMessage(HttpMethod.Get, url))
                 {
                     req.Headers.TryAddWithoutValidation("User-Agent", "Aurora Setup");
+                    if (id == "trakt") req.Headers.TryAddWithoutValidation("trakt-api-version", "2");
                     if (header != null) req.Headers.TryAddWithoutValidation(header, key);
                     using (var res = await Http.SendAsync(req).ConfigureAwait(false))
                     {
@@ -154,6 +158,59 @@ namespace APL.Setup
                 }
             }
             catch { return null; }   // offline, DNS, timeout: unknown, not a refusal
+        }
+
+        /// <summary>AniList: with a token, Viewer proves it; without one, the public
+        /// trending proves the service answers (the token stays untested, and the
+        /// state line says so). A GraphQL "errors" body is a refusal.</summary>
+        private static async Task<bool?> CheckAniList(string key)
+        {
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Post, "https://graphql.anilist.co"))
+                {
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Aurora Setup");
+                    if (!string.IsNullOrEmpty(key)) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + key);
+                    string query = string.IsNullOrEmpty(key)
+                        ? "query { Page(perPage: 1) { media(type: ANIME, sort: TRENDING_DESC) { id } } }"
+                        : "query { Viewer { id } }";
+                    req.Content = new StringContent("{\"query\":\"" + query + "\"}",
+                        System.Text.Encoding.UTF8, "application/json");
+                    using (var res = await Http.SendAsync(req).ConfigureAwait(false))
+                    {
+                        int code = (int)res.StatusCode;
+                        if (code == 400 || code == 401 || code == 403) return false;
+                        if (!res.IsSuccessStatusCode) return null;
+                        string body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        return body.IndexOf("\"errors\"", StringComparison.Ordinal) >= 0 ? false : true;
+                    }
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>g1/ge: public RSS, no key. Both feeds answering with headlines is
+        /// the test; anything else is "could not check", never a refusal.</summary>
+        private static async Task<bool?> CheckNews()
+        {
+            foreach (string url in new[] { "https://g1.globo.com/rss/g1/", "https://ge.globo.com/rss/ge/" })
+            {
+                try
+                {
+                    using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+                    {
+                        req.Headers.TryAddWithoutValidation("User-Agent", "Aurora Setup");
+                        using (var res = await Http.SendAsync(req).ConfigureAwait(false))
+                        {
+                            if (!res.IsSuccessStatusCode) return null;
+                            string body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                            if (body.IndexOf("<item", StringComparison.OrdinalIgnoreCase) < 0) return null;
+                        }
+                    }
+                }
+                catch { return null; }
+            }
+            return true;
         }
     }
 
@@ -177,6 +234,8 @@ namespace APL.Setup
                 first = false;
                 View.Children.Add(Row(def));
             }
+            View.Children.Add(Ui.Separator(new Thickness(0)));
+            View.Children.Add(NewsRow());
             View.Children.Add(Ui.Separator(new Thickness(0)));
             var foot = new StackPanel { Margin = new Thickness(0, 12, 0, 4) };
             testAll = new Button { Content = T("Test keys"), Style = Ui.Res<Style>("Button.Secondary"), HorizontalAlignment = HorizontalAlignment.Left };
@@ -209,28 +268,70 @@ namespace APL.Setup
             var box = new TextBox { Tag = T("Not set") };
             boxes[def.Id] = box;
             right.Children.Add(box);
-            if (def.Testable)
-            {
-                var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-                var test = new Button { Content = T("Test"), Style = Ui.Res<Style>("Button.Plain"), Margin = new Thickness(-10, 0, 0, 0) };
-                var result = Ui.Text("", "Secondary");
-                result.VerticalAlignment = VerticalAlignment.Center;
-                results[def.Id] = result;
-                string id = def.Id;
-                test.Click += async (s, e) => await TestOne(id);
-                box.TextChanged += (s, e) => { result.Text = ""; };
-                line.Children.Add(test);
-                line.Children.Add(result);
-                right.Children.Add(line);
-            }
+            // Every service shows its state (1.99.70), the same words as the TV:
+            // missing / wrong format / configured, then the last test result.
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            var test = new Button { Content = T("Test"), Style = Ui.Res<Style>("Button.Plain"), Margin = new Thickness(-10, 0, 0, 0) };
+            var result = Ui.Text("", "Secondary");
+            result.VerticalAlignment = VerticalAlignment.Center;
+            results[def.Id] = result;
+            string id = def.Id;
+            test.Click += async (s, e) => await TestOne(id);
+            box.TextChanged += (s, e) => UpdateState(id);
+            line.Children.Add(test);
+            line.Children.Add(result);
+            right.Children.Add(line);
+            UpdateState(def.Id);
             Grid.SetColumn(right, 1);
             g.Children.Add(right);
             return g;
         }
 
+        /// <summary>g1/ge have no key to type: a state line and a test of the public
+        /// RSS feeds, so every service on the TV has its line here too (1.99.70, reconciled with 1.99.69).</summary>
+        private FrameworkElement NewsRow()
+        {
+            var g = new Grid { Margin = new Thickness(0, 12, 0, 12) };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(290) });
+            var t = new StackPanel { Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+            t.Children.Add(Ui.Text("g1 / ge", "Label"));
+            t.Children.Add(Ui.Text(T("Headlines from the public RSS feeds. No key, no account; the toggle is on the TV (Settings › Apps › Online Services)."), "Secondary", new Thickness(0, 2, 0, 0)));
+            g.Children.Add(t);
+            var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            var test = new Button { Content = T("Test"), Style = Ui.Res<Style>("Button.Plain"), Margin = new Thickness(-10, 0, 0, 0) };
+            var result = Ui.Text(T("No key needed"), "Secondary");
+            result.VerticalAlignment = VerticalAlignment.Center;
+            results["news"] = result;
+            test.Click += async (s, e) => await TestOne("news");
+            line.Children.Add(test);
+            line.Children.Add(result);
+            right.Children.Add(line);
+            Grid.SetColumn(right, 1);
+            g.Children.Add(right);
+            return g;
+        }
+
+        /// <summary>The state line under a field, before any test: missing, wrong
+        /// format (masked hint, never the key), or configured with the right shape
+        /// and not tested yet. A test result replaces it until the text changes.</summary>
+        private void UpdateState(string id)
+        {
+            TextBlock result;
+            if (!results.TryGetValue(id, out result)) return;
+            string key = KeyClean.Clean(id, boxes[id].Text);
+            if (key.Length == 0)
+                result.Text = id == "traktsecret" ? T("Missing (optional)") : T("Missing");
+            else if (!KeyClean.FormatOk(id, key))
+                result.Text = "✗ " + T("Wrong format ({0})", KeyClean.Hint(id, key));
+            else
+                result.Text = T("Configured ({0}); not tested yet", KeyClean.Hint(id, key));
+        }
+
         internal void Fill(SavedKeys keys)
         {
-            foreach (var def in KeyDefs.All) boxes[def.Id].Text = keys.Get(def.Id);
+            foreach (var def in KeyDefs.All) { boxes[def.Id].Text = keys.Get(def.Id); UpdateState(def.Id); }
         }
 
         internal Dictionary<string, string> Values()
@@ -246,6 +347,7 @@ namespace APL.Setup
             {
                 string v;
                 if (values != null && values.TryGetValue(def.Id, out v)) boxes[def.Id].Text = v;
+                UpdateState(def.Id);
             }
         }
 
@@ -269,14 +371,28 @@ namespace APL.Setup
         {
             TextBlock result;
             if (!results.TryGetValue(id, out result)) return;
+            if (id == "news")
+            {
+                result.Text = T("Testing…");
+                bool? feeds = await KeyTest.Check("news", "");
+                result.Text = feeds == true ? "✓ " + T("No key needed; both feeds answered")
+                            : "? " + T("No key needed; could not check the feeds (network?)");
+                return;
+            }
             string key = KeyClean.Clean(id, boxes[id].Text);
-            if (key.Length == 0) { result.Text = T("Nothing to test yet."); return; }
+            if (key.Length == 0)
+            {
+                result.Text = id == "traktsecret" ? T("Missing (optional): new Trakt apps issue no secret")
+                            : id == "anilist" ? T("Missing (optional); trending needs no token")
+                            : T("Missing: nothing to test yet");
+                return;
+            }
             if (!KeyClean.FormatOk(id, key))
             {
                 result.Text = "✗ " + T("Wrong shape ({0}): paste only the key, without its label", KeyClean.Hint(id, key));
                 return;
             }
-            if (id == "spotify") { result.Text = "✓ " + T("Shape OK ({0}); sign-in on the TV proves it", KeyClean.Hint(id, key)); return; }
+            if (id == "spotify" || id == "traktsecret") { result.Text = "✓ " + T("Shape OK ({0}); sign-in on the TV proves it", KeyClean.Hint(id, key)); return; }
             result.Text = T("Testing…");
             bool? ok = await KeyTest.Check(id, key);
             if (KeyClean.Clean(id, boxes[id].Text) != key) { result.Text = ""; return; }   // changed while testing
@@ -292,9 +408,11 @@ namespace APL.Setup
             testAll.IsEnabled = false;
             try
             {
+                // Every service gets a line, missing ones included (1.99.70):
+                // silently skipping them read as "all tested, all fine".
                 var pending = new List<Task>();
-                foreach (var def in KeyDefs.All)
-                    if (def.Testable && boxes[def.Id].Text.Trim().Length > 0) pending.Add(TestOne(def.Id));
+                foreach (var def in KeyDefs.All) pending.Add(TestOne(def.Id));
+                pending.Add(TestOne("news"));
                 await Task.WhenAll(pending);
             }
             finally { testing = false; testAll.IsEnabled = true; }
