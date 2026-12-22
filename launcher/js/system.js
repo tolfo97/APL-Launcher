@@ -103,6 +103,7 @@
         alexaBridge: true,          // the Echo Dot can open apps (overlay/Alexa.cs)
         servicesCut: {},            // blocked Samsung services and their original settings (services.js)
         bootCleanup: true,          // once per power-on: closes what Samsung opens on its own
+        trailers: false,            // a muted trailer in full screen on ▲ (trailer.js); in DEFAULTS so the backup/package keeps it
         trailerSound: false,        // the trailers' sound in full screen (trailer.js soundOn, #56)
         continueStyle: "cards",     // Continue Watching: "cards" over the Top Shelf | "wall" (the Top Shelf itself) | "off" (#56)
         supportReminder: ORIGINAL,  // once per power-on: the Ko-fi code over the Home Screen (launcher.js supportReminder)
@@ -139,8 +140,8 @@
        Home Screen layout, hidden apps, preferences, recent apps. */
     var PROFILE_KEYS = { hiddenApps: 1, appOrder: 1, clock24: 1, showHint: 1, reduceMotion: 1, dnd: 1,
                          uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1,
-                         saverShuffleAerial: 1, saverShuffleArt: 1, saverShufflePhotos: 1, saverPhotoUrl: 1, saverPhotoSecs: 1, liveShelf: 1, hubShelf: 1, recentApps: 1,
-                         uiSounds: 1, screensaverStyle: 1, screensaverDelay: 1, screensaverClockMove: 1, liveShelf: 1, shelfFamily: 1, hubShelf: 1, recentApps: 1,
+                         saverShuffleAerial: 1, saverShuffleArt: 1, saverShufflePhotos: 1, saverPhotoUrl: 1, saverPhotoSecs: 1,
+                         liveShelf: 1, shelfFamily: 1, hubShelf: 1, recentApps: 1,
                          appearance: 1, folders: 1, aerialHidden: 1, smartHubTileSet: 1 };
     DEFAULTS.recentApps = [];
     var COLORS = ["#ff9f0a", "#30d158", "#0a84ff", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];

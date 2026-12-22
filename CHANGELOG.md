@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.77 · 22/12/2026
+
+- **Testes do launcher + limpeza (varredura).** `tools/test-launcher.js`: 40 casos Node sobre os arquivos reais (AURB1 com vetores dourados iguais aos do Setup Android, updater, navegação, árvore de Ajustes, i18n), rodando no `check.py`/CI. Achado corrigido: o toggle de trailers escrevia pref fora dos padrões e fora do backup. Limpeza: 168 traduções pt órfãs removidas (os 242 alegados não reproduziram), 8 que faltavam, `PROFILE_KEYS` sem duplicatas. Imagens: re-encode PNG lossless medido −15,1% fica como receita no patch para o Claude (binário); WebP avaliado e adiado. Não testado na TV ainda.
+
 ## 1.99.76 · 22/12/2026
 
 - **Segredos, updater e polling (varredura).** Chaves de API, conexão Home Assistant/Immich e tokens saem da cópia IndexedDB dos ajustes (cópias antigas são purgadas e nunca restauradas); no Setup PC as chaves salvas vão para DPAPI (`setup-keys.dat`) com migração do `keys.local.js` puro, que é apagado. Atualização automática agora exige fingerprint de **todo** arquivo baixado e tetos de arquivos/tamanho — sem sum, não instala. Polling com backoff e pausa quando oculto (inbox, Home Assistant, wallpaper, relógio/tema). Senha opcional no pacote com chaves ficou desenhada, não implementada: exige cripto nas três superfícies e benchmark na TV. Não testado na TV/Windows ainda.

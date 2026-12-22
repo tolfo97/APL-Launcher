@@ -11,7 +11,8 @@
   fingerprints in version.json match the scripts and styles (the screens check them);
 - every image referenced by the catalogs exists;
 - no private file (keys, certificates, local avatars) is tracked by git;
-- no personal default ships (YouTube channels, profile name, team, photo album, city start empty).
+- no personal default ships (YouTube channels, profile name, team, photo album, city start empty);
+- the launcher unit tests pass (tools/test-launcher.js).
 """
 import json, os, re, subprocess, sys
 
@@ -158,6 +159,17 @@ for js in ("settings-tree.js", "launcher.js", "appmenu.js", "controlcenter.js", 
     for name in set(re.findall(r'APL\.icon\("([a-zA-Z]+)"', text)) | set(re.findall(r'menu\([^,]+, "([a-zA-Z]+)"', text)):
         if name not in known_icons:
             fail("%s names a missing pictogram: %s" % (js, name))
+
+# 7. the launcher unit tests (tools/test-launcher.js): AURB1 encode/decode/
+#    whitelist with the golden vectors shared with Aurora Setup Android,
+#    updater validation and ceilings, navigation, settings-tree invariants
+#    and the pt table's coverage/orphans. Plain Node, no dependencies.
+r = subprocess.run(["node", os.path.join(ROOT, "tools", "test-launcher.js")],
+                   capture_output=True, text=True)
+if r.returncode:
+    fail("launcher tests failed:\n" + (r.stdout + r.stderr).strip())
+else:
+    print(r.stdout.strip().splitlines()[-1])
 
 
 if errors:
