@@ -1951,13 +1951,13 @@
               tile: asset("images/apps/settings-tile.png"), bg: asset("images/apps/settings-bg.jpg"),
               run: function () { APL.settings.open(); } },
             { id: "apl.sources", name: APL.t("Sources"), virtual: true, accent: "#2c5cc5", eyebrow: "SYSTÈME",
-              tileHtml: '<div class="vtile vtile--sources"><span class="vtile__glyph">' + APL.icon("source", 92, 1.6) + '</span><span class="vtile__name">' + APL.t("Sources") + '</span></div>',
+              tile: asset("images/apps/fontes-tile.png"),
               shelfHtml: '<div class="brandcard__glyph vtile--sources">' + APL.icon("source", 180, 1.3) + '</div>',
               run: function () { APL.openSources(); } },
             // Samsung's own home: the way out now that Vetro keeps the Home key for the launcher.
             // Hidden like any app (Settings › Home Screen › Show on Home Screen, or hold OK › Hide App).
             { id: SAMSUNG_HOME_TILE, name: "Smart Hub", virtual: true, accent: "#1428a0", eyebrow: "SYSTÈME",
-              tileHtml: '<div class="vtile vtile--samsunghome"><span class="vtile__glyph">' + APL.icon("apps", 92, 1.6) + '</span><span class="vtile__name">Smart Hub</span></div>',
+              tile: asset("images/apps/smarthub-tile.png"),
               shelfHtml: '<div class="brandcard__glyph vtile--samsunghome">' + APL.icon("apps", 180, 1.3) + '</div>',
               run: openSamsungHome }
         ];

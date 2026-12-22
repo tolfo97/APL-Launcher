@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.79 · 22/12/2026
+
+- **Ícones Samsung no padrão Apple (v6 aprovada).** Depois de cinco rodadas rejeitadas, os tiles dos apps de sistema Samsung foram aprovados visualmente e publicados onde já há entrada: Loja (sacola mantida, fundo ajustado), Internet e SmartThings (logo original com melhorias), Samsung TV Plus, Workspace, Smart Hub, Fontes e as entradas HDMI, TV antena e USB-C (tela de Fontes e tiles fixados na Tela de Início). Galeria, Guia de canais, Modo Arte e Ajustes Samsung têm tile v6 aprovado, mas seguem sem entrada própria — criar a entrada é decisão separada, pendente (`docs/arte-samsung-v6.md`). Não testado na TV ainda.
+
 ## 1.99.78 · 22/12/2026
 
 - **Diagnóstico de instalação no Aurora Setup (varredura 7).** Ferramentas (Samsung) e a página de instalação LG/Android TV ganham **Diagnóstico de instalação** de um toque, só leitura: PC e TV na mesma sub-rede (máscaras reais do PC), matriz de compatibilidade, certificado Samsung com **backup em zip** (chaves privadas: aviso na tela), erro 1010/DUID, USB não suportado e rollback — o que o PC não vê (DUID dentro do certificado, versão do Tizen, isolamento do roteador), ele diz em vez de adivinhar. Relatório copiável. Não testado no Windows/TV ainda.
