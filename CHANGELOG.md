@@ -7,6 +7,10 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.74 · 22/12/2026
+
+- **Tiles brasileiros dos logotipos originais.** Os cinco tiles da 1.99.72 (Globoplay, RecordPlus, +SBT, Bandplay e Mercado Play) foram refeitos a partir dos logotipos oficiais vigentes, conferidos contra as lojas oficiais e aprovados visualmente; origem e cuidado de marca em `docs/arte-br-origem.md`. As fontes do gerador de Bandplay/Mercado Play agora embutem o tile oficial (knockout do fundo), para rodar o `make-art.mjs` não reverter aos wordmarks antigos. Não testado na TV ainda.
+
 ## 1.99.73 · 22/12/2026
 
 - **Canais do YouTube zerados numa instalação nova (correção urgente).** A lista pessoal de canais que vinha como padrão saiu do código: instalação nova começa **sem canal nenhum** e cada um coloca os seus em *Ajustes › Tela de Início › Canais do YouTube* ou pelo Aurora Setup; sem canais, o Top Shelf do YouTube mostra os em alta, como antes. **Quem já configurou canais mantém os seus** — o que está salvo na TV não é tocado, só o padrão de instalação nova muda. Varredura junto: nome de perfil, time do Brasileirão, álbum de fotos e cidade do clima já nasciam vazios e continuam; o exemplo da documentação do Setup foi anonimizado; e o `tools/check.py` agora **recusa** qualquer padrão pessoal desses, para não voltar. Não testado na TV ainda.

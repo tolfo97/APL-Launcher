@@ -329,7 +329,7 @@
       "key": "bandplay",
       "name": "Bandplay",
       "eyebrow": "STREAMING",
-      "accent": "#8dc63f",
+      "accent": "#223eff",
       "match": [
         "bandplay",
         "band play"
@@ -337,11 +337,12 @@
       "ids": [],
       "logo": {
         "src": "file:bandplay.svg",
+        "knockout": "#070d31",
         "crop": true
       },
       "tile": {
-        "bg": "#0d1a12",
-        "w": 0.74
+        "bg": "#070d31",
+        "w": 0.39
       }
     },
     {
@@ -355,11 +356,12 @@
       "ids": [],
       "logo": {
         "src": "file:mercadoplay.svg",
+        "knockout": "#ffe600",
         "crop": true
       },
       "tile": {
         "bg": "#ffe600",
-        "w": 0.8
+        "w": 0.65
       }
     },
     {
