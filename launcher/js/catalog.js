@@ -188,6 +188,66 @@ window.APL_CATALOG = [
     "tile": "images/apps/crunchyroll-tile.png"
   },
   {
+    "key": "globoplay",
+    "name": "Globoplay",
+    "eyebrow": "STREAMING",
+    "accent": "#fb0234",
+    "match": [
+      "globoplay"
+    ],
+    "ids": [],
+    "tile": "images/apps/globoplay-tile.png"
+  },
+  {
+    "key": "recordplus",
+    "name": "Record Plus",
+    "eyebrow": "STREAMING",
+    "accent": "#e30613",
+    "match": [
+      "record ?plus",
+      "playplus",
+      "recordplus"
+    ],
+    "ids": [],
+    "tile": "images/apps/recordplus-tile.png"
+  },
+  {
+    "key": "maissbt",
+    "name": "+SBT",
+    "eyebrow": "STREAMING",
+    "accent": "#009fe3",
+    "match": [
+      "\\+ ?sbt",
+      "sbt videos",
+      "^sbt$"
+    ],
+    "ids": [],
+    "tile": "images/apps/maissbt-tile.png"
+  },
+  {
+    "key": "bandplay",
+    "name": "Bandplay",
+    "eyebrow": "STREAMING",
+    "accent": "#8dc63f",
+    "match": [
+      "bandplay",
+      "band play"
+    ],
+    "ids": [],
+    "tile": "images/apps/bandplay-tile.png"
+  },
+  {
+    "key": "mercadoplay",
+    "name": "Mercado Play",
+    "eyebrow": "STREAMING",
+    "accent": "#ffe600",
+    "match": [
+      "mercado ?play"
+    ],
+    "ids": [],
+    "tile": "images/apps/mercadoplay-tile.png"
+  },
+  {
     "key": "jiohotstar",
     "name": "JioHotstar",
     "eyebrow": "STREAMING",

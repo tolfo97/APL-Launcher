@@ -22,6 +22,8 @@ window.APL_LANG_MS = {
     "Delete Folder": "Padam Folder",
     "Folder deleted: its apps are back on the Home Screen": "Folder dipadam: aplikasinya kembali ke Skrin Utama",
     "Move to Folder": "Pindah ke Folder",
+    "Move left": "Alih ke kiri",
+    "Move right": "Alih ke kanan",
     "Hide App": "Sembunyi Aplikasi",
     "Change Icon": "Tukar Ikon",
     "Original": "Asal",
