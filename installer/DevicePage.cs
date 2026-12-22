@@ -206,6 +206,37 @@ namespace APL.Setup
             pcRow.Children.Add(pcText);
             accessBody.Children.Add(pcRow);
 
+            // ---- install diagnostics: one touch, read-only (InstallDiag.cs) ----
+            StackPanel diagBody;
+            formView.Children.Add(Card("\uE9D9", "Accent", T("Install diagnostics"),
+                T("One touch: same network, compatibility, USB and rollback. Read-only; what the PC cannot see, it says instead of guessing."), out diagBody));
+            var diagResults = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var diagButton = Ui.Button(T("Run the checks"), "Secondary", () =>
+            {
+                diagResults.Children.Clear();
+                foreach (var row in InstallDiag.Rows(lg ? "webos" : "android", Ip, rooted, null, null, false, false, false))
+                {
+                    diagResults.Children.Add(Ui.Separator(new Thickness(38, 6, 0, 6)));
+                    var g = new Grid();
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+                    g.ColumnDefinitions.Add(new ColumnDefinition());
+                    var badge = Ui.Badge(row.State, 22);
+                    badge.HorizontalAlignment = HorizontalAlignment.Left;
+                    badge.VerticalAlignment = VerticalAlignment.Top;
+                    g.Children.Add(badge);
+                    var texts = new StackPanel();
+                    texts.Children.Add(Ui.Text(row.Title, "Label"));
+                    texts.Children.Add(Ui.Text(row.Detail, "Secondary", new Thickness(0, 2, 0, 0)));
+                    Grid.SetColumn(texts, 1);
+                    g.Children.Add(texts);
+                    diagResults.Children.Add(g);
+                }
+            });
+            diagButton.HorizontalAlignment = HorizontalAlignment.Left;
+            diagBody.Children.Add(diagButton);
+            diagBody.Children.Add(diagResults);
+
+
             // ---- options ----
             StackPanel opts;
             formView.Children.Add(Card("", "Purple", T("Options"), T("All optional. Leave a key empty to do without that feature."), out opts));

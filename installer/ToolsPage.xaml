@@ -90,6 +90,25 @@
                     </DockPanel>
                 </Border>
             </UniformGrid>
+            <!-- Install diagnostics: one touch, read-only (InstallDiag.cs) -->
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconTile}" Background="{StaticResource Brush.Accent}" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Text.Icon}" Text="&#xE9D9;" Foreground="White"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Style="{StaticResource ToolTitle}" Text="Install diagnostics"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Text.Secondary}" Margin="0,12,0,0" Text="One touch: same network, compatibility, certificate, error 1010/DUID, USB and rollback. Read-only; what the PC cannot see, it says instead of guessing."/>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button x:Name="DiagButton" Style="{StaticResource Button.Secondary}" Content="Run the checks" Margin="0,0,10,0"/>
+                        <Button x:Name="CertBackupButton" Style="{StaticResource Button.Secondary}" Content="Back Up Certificate…" Margin="0,0,10,0"/>
+                        <Button x:Name="DiagCopyButton" Style="{StaticResource Button.Secondary}" Content="Copy Report"/>
+                    </StackPanel>
+                    <StackPanel x:Name="DiagResults" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
             <TextBlock x:Name="ToolsHint" Style="{StaticResource Text.Caption}" Margin="2,10,0,0" Text="Repair and the diagnostics open in their own window, because they ask questions."/>
         </StackPanel>
     </ScrollViewer>

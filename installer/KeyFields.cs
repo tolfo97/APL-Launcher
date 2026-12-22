@@ -189,11 +189,11 @@ namespace APL.Setup
             catch { return null; }
         }
 
-        /// <summary>g1/ge: public RSS, no key. Both feeds answering with headlines is
+        /// <summary>g1/ge/Agência Brasil: public RSS, no key. All feeds answering with headlines is
         /// the test; anything else is "could not check", never a refusal.</summary>
         private static async Task<bool?> CheckNews()
         {
-            foreach (string url in new[] { "https://g1.globo.com/rss/g1/", "https://ge.globo.com/rss/ge/" })
+            foreach (string url in new[] { "https://g1.globo.com/rss/g1/", "https://ge.globo.com/rss/ge/", "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml" })
             {
                 try
                 {
@@ -287,7 +287,7 @@ namespace APL.Setup
             return g;
         }
 
-        /// <summary>g1/ge have no key to type: a state line and a test of the public
+        /// <summary>g1/ge/Agência Brasil have no key to type: a state line and a test of the public
         /// RSS feeds, so every service on the TV has its line here too (1.99.70, reconciled with 1.99.69).</summary>
         private FrameworkElement NewsRow()
         {
@@ -295,7 +295,7 @@ namespace APL.Setup
             g.ColumnDefinitions.Add(new ColumnDefinition());
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(290) });
             var t = new StackPanel { Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
-            t.Children.Add(Ui.Text("g1 / ge", "Label"));
+            t.Children.Add(Ui.Text("g1 / ge / Agência Brasil", "Label"));
             t.Children.Add(Ui.Text(T("Headlines from the public RSS feeds. No key, no account; the toggle is on the TV (Settings › Apps › Online Services)."), "Secondary", new Thickness(0, 2, 0, 0)));
             g.Children.Add(t);
             var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

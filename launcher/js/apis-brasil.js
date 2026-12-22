@@ -1496,7 +1496,7 @@
         showPanel("AniList", note, items);
     }
 
-    /* ---------- g1 / ge headlines (public RSS, no key) ----------
+    /* ---------- g1 / ge / Agência Brasil headlines (public RSS, no key) ----------
        Behind an opt-in toggle: off, nothing is asked. The TV
        shows title, summary, source and time in the panel —
        there is no useful browser on the TV, so no article is
@@ -1504,7 +1504,10 @@
        (CORS), the panel says so and nothing else changes. */
     var NEWS_FEEDS = [
         { id: "g1", name: "g1", url: "https://g1.globo.com/rss/g1/" },
-        { id: "ge", name: "ge", url: "https://ge.globo.com/rss/ge/" }
+        { id: "ge", name: "ge", url: "https://ge.globo.com/rss/ge/" },
+        /* Agência Brasil (EBC), its official public feed: free to reproduce
+           with the source cited, which the panel does on every item. */
+        { id: "agencia", name: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml" }
     ];
     function newsEnabled() { return !!sys.pref("newsOn"); }
     function parseRss(xml, source) {
@@ -1541,11 +1544,75 @@
         return Promise.all(NEWS_FEEDS.map(function (f) {
             return newsFeed(f).catch(function () { return []; });
         })).then(function (res) {
-            var out = res[0].concat(res[1]);
+            var out = [];
+            res.forEach(function (r) { out = out.concat(r || []); });
             out.sort(function (a, b) { return (Date.parse(b.when) || 0) - (Date.parse(a.when) || 0); });
             return out;
         }).catch(function () { return []; });
     }
+    /* ---------- INMET weather alerts (official, no key) ----------
+       Only with headlines on AND a Brazilian city configured for the
+       weather (weatherPlace): no city, no fetch, and no city is ever
+       assumed. The official active-alerts answer lists every affected
+       municipality ("Name - UF (code)"); an alert shows only when the
+       configured city + state match exactly, so a same-named city in
+       another state never triggers it. Only the filtered alerts are
+       cached (the full answer carries polygons and icons), 30 min,
+       stale at most 1 h and never past the alert's own end. Any
+       failure (network, CORS, shape change) is silent: no alert row,
+       headlines unchanged. Source cited on the row and the detail. */
+    var INMET_URL = "https://apiprevmet3.inmet.gov.br/avisos/ativos";
+    var UF_BY_STATE = {
+        "acre": "AC", "alagoas": "AL", "amapa": "AP", "amazonas": "AM", "bahia": "BA",
+        "ceara": "CE", "distrito federal": "DF", "espirito santo": "ES", "goias": "GO",
+        "maranhao": "MA", "mato grosso": "MT", "mato grosso do sul": "MS",
+        "minas gerais": "MG", "para": "PA", "paraiba": "PB", "parana": "PR",
+        "pernambuco": "PE", "piaui": "PI", "rio de janeiro": "RJ",
+        "rio grande do norte": "RN", "rio grande do sul": "RS", "rondonia": "RO",
+        "roraima": "RR", "santa catarina": "SC", "sao paulo": "SP", "sergipe": "SE",
+        "tocantins": "TO"
+    };
+    function foldText(s) {
+        return String(s || "").toLowerCase()
+            .replace(/[àáâãä]/g, "a").replace(/[èéêë]/g, "e").replace(/[ìíîï]/g, "i")
+            .replace(/[òóôõö]/g, "o").replace(/[ùúûü]/g, "u").replace(/ç/g, "c").replace(/ñ/g, "n")
+            .replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    }
+    /* The configured city as { name, uf }, or null when there is none, it is
+       not in Brazil, or its state is unknown (then matching would guess). */
+    function inmetCity() {
+        var p = sys.pref("weatherPlace");
+        if (!p || !p.name || String(p.cc || "").toUpperCase() !== "BR") return null;
+        var state = foldText(String(p.region || "").split(",")[0]);
+        var uf = UF_BY_STATE[state] || (/^[a-z]{2}$/.test(state) ? state.toUpperCase() : "");
+        return uf ? { name: String(p.name), uf: uf } : null;
+    }
+    function inmetAlerts() {
+        var city = newsEnabled() ? inmetCity() : null;
+        if (!city) return Promise.resolve([]);
+        var needle = foldText(city.name) + " - " + city.uf.toLowerCase() + " (";
+        return cached("inmet:" + foldText(city.name) + "-" + city.uf, 30 * 60 * 1000, function () {
+            return fetchJson(INMET_URL, { timeout: 15000 }).then(function (j) {
+                var all = ((j && j.hoje) || []).concat((j && j.futuro) || []), out = [];
+                all.forEach(function (a) {
+                    if (!a || foldText(a.municipios).indexOf(needle) === -1) return;
+                    var risks = (a.riscos || []).concat(a.instrucoes || [])
+                        .map(function (x) { return stripHtml(x); }).filter(Boolean).join(" ");
+                    out.push({ title: stripHtml(a.descricao || ""), severity: stripHtml(a.severidade || ""),
+                               risks: risks.slice(0, 600), start: a.inicio || "", end: a.fim || "",
+                               city: city.name, uf: city.uf });
+                });
+                return out.slice(0, 4);
+            });
+        }, 3600 * 1000).then(function (list) {
+            var now = Date.now();
+            return (list || []).filter(function (a) {
+                var end = Date.parse(String(a.end || "").replace(" ", "T"));
+                return !end || isNaN(end) || end > now;
+            });
+        }).catch(function () { return []; });
+    }
+
     function newsWhen(s) {
         var d = new Date(s);
         if (isNaN(d.getTime())) return "";
@@ -1582,27 +1649,40 @@
         var gen = nextGen();
         backStack = [];
         if (!newsEnabled()) {
-            showPanel(APL.t("Headlines"), APL.t("g1 and ge headlines on the Home Screen. Turn them on in Settings › Apps › Online Services › g1 and ge Headlines."),
+            showPanel(APL.t("Headlines"), APL.t("g1, ge and Agência Brasil headlines on the Home Screen. Turn them on in Settings › Apps › Online Services › Headlines."),
                 [{ label: APL.t("Back"), run: closePanel }]);
             return;
         }
         loading(APL.t("Headlines"));
-        newsAll().then(function (list) {
+        Promise.all([newsAll(), inmetAlerts()]).then(function (both) {
+            var list = both[0], alerts = both[1];
             if (!alive(gen)) return;
-            if (!list.length) {
-                showPanel(APL.t("Headlines"), APL.t("The g1/ge feeds did not answer from this TV (the network, or the feed refusing a direct read). Nothing else changes; try again later."),
-                    [{ label: APL.t("Try Again"), run: function () { cacheDrop("news:"); openNews(); } },
+            if (!list.length && !alerts.length) {
+                showPanel(APL.t("Headlines"), APL.t("The headline feeds did not answer from this TV (the network, or a feed refusing a direct read). Nothing else changes; try again later."),
+                    [{ label: APL.t("Try Again"), run: function () { cacheDrop("news:"); cacheDrop("inmet:"); openNews(); } },
                      { label: APL.t("Back"), run: closePanel }]);
                 return;
             }
-            var items = list.slice(0, 20).map(function (n) {
+            var items = alerts.map(function (a) {
+                return { label: "INMET · " + a.title + (a.severity ? " — " + a.severity : ""),
+                    sub: a.city + " - " + a.uf + (a.end ? " · " + APL.t("until {when}", { when: newsWhen(a.end) || a.end }) : ""),
+                    run: function () {
+                        backStack.push(openNews);
+                        showPanel("INMET", a.title + (a.severity ? " — " + a.severity : "") +
+                            "\n" + a.city + " - " + a.uf + (a.end ? " · " + APL.t("until {when}", { when: newsWhen(a.end) || a.end }) : "") +
+                            (a.risks ? "\n\n" + a.risks : "") +
+                            "\n\n" + APL.t("Source: INMET (Instituto Nacional de Meteorologia). In an emergency, follow Defesa Civil (199) and Corpo de Bombeiros (193)."),
+                            [{ label: APL.t("Back"), run: function () { var b = backStack.pop(); if (b) b(); } }]);
+                    } };
+            });
+            items = items.concat(list.slice(0, 20).map(function (n) {
                 return { label: n.title, image: n.image,
                     sub: n.source + (newsWhen(n.when) ? " · " + newsWhen(n.when) : ""),
                     run: function () { openNewsItem(n, openNews); } };
-            });
-            items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("news:"); openNews(); } });
+            }));
+            items.push({ label: APL.t("Refresh"), run: function () { cacheDrop("news:"); cacheDrop("inmet:"); openNews(); } });
             items.push({ label: APL.t("Back"), run: closePanel });
-            showPanel(APL.t("Headlines"), APL.t("From g1 and ge. OK shows the summary; the full story stays on your phone."), items);
+            showPanel(APL.t("Headlines"), APL.t("From g1, ge and Agência Brasil; weather alerts from INMET for your configured city. OK shows the summary; the full story stays on your phone."), items);
         });
     }
 
@@ -1641,6 +1721,7 @@
             return false;
         },
         newsEnabled: newsEnabled,
+        inmetAlerts: inmetAlerts,
         newsShelf: newsShelf,
         newsCards: newsCards,
         openNews: openNews,

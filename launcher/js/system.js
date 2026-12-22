@@ -118,7 +118,7 @@
         footballTeam: "",           // Brasileirão team chosen in Settings (football-data.org id), "" = the league
         footballTeamName: "",
         anilistOn: false,           // AniList trending on Home (opt-in: public API, no key; token adds Watching)
-        newsOn: false,              // g1/ge headlines on Home (opt-in: public RSS, no key)
+        newsOn: false,              // g1/ge/Agência Brasil headlines + INMET alerts for weatherPlace (opt-in: public RSS/API, no key)
         saverShuffleAerial: true,   // Shuffle screen saver (1.99.46): which sources mix
         saverShuffleArt: true,
         saverShufflePhotos: true,

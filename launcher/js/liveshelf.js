@@ -1474,7 +1474,7 @@
             kListView.appendChild(row);
             return row;
         });
-        var news = kRow("g1 / ge", serviceStateText("news") + " · " + APL.t("Headlines from the public RSS feeds (no key)"));
+        var news = kRow("g1 / ge / Agência Brasil", serviceStateText("news") + " · " + APL.t("Headlines from the public RSS feeds (no key)"));
         kListView.appendChild(news); kListRows.push(news);
         var all = kRow(APL.t("Test All Services"), APL.t("OK on a service tests only it"));
         kListView.appendChild(all); kListRows.push(all);
