@@ -776,7 +776,9 @@
     }
 
     var goneAt = 0;
-    setInterval(function () { if (isOpen) refresh(); }, 15000);
+    /* Only while it is open and in front: open() refreshes on the way in, so
+       a hidden panel loses nothing by skipping the redraw. */
+    setInterval(function () { if (isOpen && !document.hidden) refresh(); }, 15000);
 
     APL.controlCenter = {
         open: open, close: close, isOpen: function () { return isOpen; },

@@ -35,6 +35,8 @@ function Ask([string]$question, [string]$default) {
     if ([string]::IsNullOrWhiteSpace($a)) { return $default } else { return $a.Trim() }
 }
 function Fail([string]$msg) {
+    # A keys file this run generated for the package (Setup-driven) does not stay behind in plain text
+    if ($script:GeneratedKeysFile) { Remove-Item -LiteralPath $script:GeneratedKeysFile -Force -ErrorAction SilentlyContinue }
     Write-Host ""
     Write-Host (Tr "  PROBLEM: $msg" "  PROBLÈME : $msg" "  PROBLEMA: $msg") -ForegroundColor Red
     if ($Quiet) { Send-Gui ("APL-RESULT fail " + ($msg -replace '\s*\r?\n\s*', ' ')); exit 1 }
@@ -80,8 +82,8 @@ try { Test-TvIp $TvIp } catch { Fail $_.Exception.Message }
 Save-TvIp $TvIp
 
 $keysFile = Join-Path $Root "launcher\js\keys.local.js"
-# Backup copy of the keys outside the ZIP folder: a new download finds them again.
-$keysSaved = Join-Path $env:APPDATA "APL-Launcher\keys.local.js"
+# The keys are also remembered outside the ZIP folder (setup-keys.dat, DPAPI,
+# lib.ps1): a new download finds them again, without a plain copy on disk.
 if ($Unattended) {
     # The app passes every key and the websites: the keys file is written from them.
     $clean = { param($k) ("$k" -replace '[^A-Za-z0-9._-]', '') }
@@ -99,22 +101,23 @@ if ($Unattended) {
     }
     $content = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    trakt: `"$(& $clean $Trakt)`",`r`n    traktsecret: `"$(& $clean $TraktSecret)`",`r`n    football: `"$(& $clean $Football)`",`r`n    spotify: `"$(& $clean $Spotify)`",`r`n    omdb: `"$(& $clean $Omdb)`",`r`n    anilist: `"$(& $clean $AniList)`",`r`n    opensubtitles: `"$(& $clean $OpenSubtitles)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $content, (New-Object Text.UTF8Encoding($false)))
-    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
-    Copy-Item $keysFile $keysSaved -Force
+    $script:GeneratedKeysFile = $keysFile   # deleted again when this Setup-driven install ends (or fails)
+    Save-SavedKeysText $content | Out-Null
 }
-if (-not (Test-Path $keysFile) -and (Test-Path $keysSaved)) { Copy-Item $keysSaved $keysFile -Force }
+if (-not (Test-Path $keysFile)) {
+    $savedKeys = Get-SavedKeysText
+    if ($savedKeys) { [IO.File]::WriteAllText($keysFile, $savedKeys, (New-Object Text.UTF8Encoding($false))) }
+}
 if (-not (Test-Path $keysFile)) {
     Write-Host (Tr "        TMDB key: on themoviedb.org > Settings > API > 'API Key'." "        Clé TMDB : sur themoviedb.org > Paramètres > API > « Clé de l'API »." "        Chave TMDB: em themoviedb.org > Ajustes > API > 'API Key'.")
     $tmdb = Ask (Tr "Paste your TMDB key (or Enter to skip)" "Colle ta clé TMDB (ou Entrée pour passer)" "Cole sua chave TMDB (ou Enter para pular)") ""
     $yt = Ask (Tr "YouTube Data API key, optional (or Enter to skip)" "Clé YouTube Data API, optionnelle (ou Entrée pour passer)" "Chave da YouTube Data API, opcional (ou Enter para pular)") ""
     $content = "window.APL_KEYS = {`r`n    tmdb: `"$tmdb`",`r`n    youtube: `"$yt`"`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $content, (New-Object Text.UTF8Encoding($false)))
-    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
-    Copy-Item $keysFile $keysSaved -Force
+    Save-SavedKeysText ([IO.File]::ReadAllText($keysFile)) | Out-Null
     Write-Host (Tr "        Keys saved on this PC only." "        Clés enregistrées sur ce PC uniquement." "        Chaves salvas somente neste PC.") -ForegroundColor Green
 } else {
-    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
-    Copy-Item $keysFile $keysSaved -Force
+    Save-SavedKeysText ([IO.File]::ReadAllText($keysFile)) | Out-Null
     Write-Host (Tr "        Keys already saved." "        Clés déjà enregistrées." "        Chaves já salvas.") -ForegroundColor Green
 }
 # (1.3.16) Vetro's port when Setup found it on another one than 8099: the launcher's service on the screen tries it
@@ -129,7 +132,7 @@ if ($vetroHint -and $vetroHint -ne 8099) {
 }
 if ($keysText -ne [IO.File]::ReadAllText($keysFile)) {
     [IO.File]::WriteAllText($keysFile, $keysText, (New-Object Text.UTF8Encoding($false)))
-    Copy-Item $keysFile $keysSaved -Force
+    Save-SavedKeysText ([IO.File]::ReadAllText($keysFile)) | Out-Null
 }
 # Fanart.tv key (HD logos and backgrounds for movies and shows): asked only once
 $keysText = [IO.File]::ReadAllText($keysFile)
@@ -138,7 +141,7 @@ if ($keysText -notmatch 'fanart\s*:') {
     $fan = (Ask (Tr "Paste your Fanart.tv key (or Enter to skip)" "Colle ta clé Fanart.tv (ou Entrée pour passer)" "Cole sua chave Fanart.tv (ou Enter para pular)") "") -replace '[^A-Za-z0-9]', ''
     $keysText = $keysText -replace '(\S)\s*\};\s*$', "`$1,`r`n    fanart: `"$fan`"`r`n};`r`n"
     [IO.File]::WriteAllText($keysFile, $keysText, (New-Object Text.UTF8Encoding($false)))
-    Copy-Item $keysFile $keysSaved -Force
+    Save-SavedKeysText ([IO.File]::ReadAllText($keysFile)) | Out-Null
     if ($fan) { Write-Host (Tr "        Fanart.tv key saved on this PC only." "        Clé Fanart.tv enregistrée sur ce PC uniquement." "        Chave Fanart.tv salva somente neste PC.") -ForegroundColor Green }
 }
 # Personal websites to show as apps (opened in Internet): asked only once
@@ -158,7 +161,7 @@ if ($keysText -notmatch 'webApps\s*:') {
     $list = "[" + ($sites -join ", ") + "]"
     $keysText = $keysText -replace '(\S)\s*\};\s*$', ('$1,' + "`r`n    webApps: " + $list + "`r`n};`r`n")
     [IO.File]::WriteAllText($keysFile, $keysText, (New-Object Text.UTF8Encoding($false)))
-    Copy-Item $keysFile $keysSaved -Force
+    Save-SavedKeysText ([IO.File]::ReadAllText($keysFile)) | Out-Null
     if ($sites.Count) { Write-Host (Tr "        $($sites.Count) site(s) saved on this PC only." "        $($sites.Count) site(s) enregistré(s) sur ce PC uniquement." "        $($sites.Count) site(s) salvo(s) somente neste PC.") -ForegroundColor Green }
 }
 
@@ -575,6 +578,10 @@ if ($AplTv) {
     try { & "$PSScriptRoot\06-install-apltv.ps1" -TvIp $TvIp -ProfileName $signProfile -TizenCli $tizen -Sdb $sdb -NoLaunch }
     catch { Write-Host ((Tr "        APL TV was not installed: " "        APL TV n'a pas été installé : " "        O APL TV não foi instalado: ") + $_.Exception.Message + (Tr " The launcher works anyway." " Le launcher marche quand même." " O launcher funciona mesmo assim.")) -ForegroundColor DarkYellow }
 }
+
+# The package is built and installed: the plain keys file this run generated
+# for it (Setup-driven) goes away; the keys themselves stay in setup-keys.dat.
+if ($script:GeneratedKeysFile) { Remove-Item -LiteralPath $script:GeneratedKeysFile -Force -ErrorAction SilentlyContinue }
 
 Write-Host ""
 Write-Host "  ==============================================" -ForegroundColor Green

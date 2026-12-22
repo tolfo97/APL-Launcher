@@ -35,8 +35,9 @@ the user sees).
 
 The app starts `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts\<script>.ps1 …` with `APL_GUI=1` (and `APL_LANG=en|fr`), no window, standard input closed, and reads the output as UTF-8. Lines starting with `APL-CHECK`, `APL-PLAN`, `APL-STEP`, `APL-PROGRESS` and `APL-RESULT` drive the screens; every other line goes to *Details*. The websites are passed to `install.ps1 -Sites` as base64 (UTF-8 JSON). The API keys (TMDB,
 YouTube, Fanart.tv, Trakt Client ID and Secret, football-data.org, Spotify Client ID, OMDb, AniList
-token, OpenSubtitles) are passed to the three install scripts as parameters and written to
-`keys.local.js`; they are on the runner's redaction list and never reach the log. Where a service
+token, OpenSubtitles) are passed to the three install scripts as parameters and kept in
+`setup-keys.dat` (DPAPI, the same store `Saved.cs` reads; a legacy plain `keys.local.js`
+there is migrated and deleted); they are on the runner's redaction list and never reach the log. Where a service
 allows it without an account (TMDB, YouTube, Fanart.tv, football-data.org, OMDb, OpenSubtitles),
 each field has a **Test** button (and one **Test keys** for all): ✓ accepted, ✗ refused, ? could
 not check — a network failure never blocks installing. Trakt, Spotify and AniList sign in on the TV
@@ -66,7 +67,7 @@ from the PC, and reinstalling keeps them.
 | `ScriptRunner.cs` | Runs the scripts and parses their marker lines |
 | `Vetro.cs` | Vetro status check and the network scan (`GET /status` only) |
 | `Payload.cs` | Finds or extracts the scripts |
-| `Saved.cs` | Reads `tv-ip.txt` and `keys.local.js` (every key) to prefill the form |
+| `Saved.cs` | Reads `tv-ip.txt` and the DPAPI key store `setup-keys.dat` (every key) to prefill the form |
 | `KeyFields.cs` | The API-key fields shared by the install pages, their official links, and the key test |
 | `Strings.cs`, `StringsPt.cs`, `StringsFr.cs` | `T("English")`, the Brazilian Portuguese texts (the default) and the French texts |
 | `Steps.cs`, `Ui.cs`, `Json.cs` | Step list, small UI helpers, minimal JSON |

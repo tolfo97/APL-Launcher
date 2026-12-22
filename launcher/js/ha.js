@@ -676,15 +676,37 @@
   /* Set by setPanelActive: a closed app asks Home Assistant nothing, not even
      from a timer that a toggle had already scheduled. */
   var panelActive = false;
+  var pollFails = 0;
+
+  function noteResult(ok) {
+    online = !!ok;
+    pollFails = online ? 0 : pollFails + 1;
+  }
+  /* The poll is a chain, not a fixed interval: ten seconds while Home
+     Assistant answers, then 20 s, 40 s… up to a minute while it does not
+     (a server that is off should not be asked six times a minute all
+     evening), and nothing at all while the page is hidden behind another
+     app — coming back to the front refreshes at once, below. A manual
+     refresh (a toggle, the panel opening) resets the cadence. */
+  function pollSchedule() {
+    if (!panelActive) return;
+    if (timer) clearTimeout(timer);
+    var delay = (root.document && root.document.hidden) ? 30000
+      : pollFails < 2 ? POLL
+      : Math.min(POLL * Math.pow(2, pollFails - 1), 60000);
+    timer = setTimeout(function () { timer = 0; refresh(); }, delay);
+  }
 
   function refresh() {
     if (!panelActive) return;
+    pollSchedule();
+    if (root.document && root.document.hidden) return;
     var b = originOf(dashboardUrl()), tok = token();
     if (!b || !tok) { if (PREVIEW && !conn) notify(); return; }
     wsOpen(tok, function (ok) {
       if (!ok) { refreshRest(b, tok); return; }
       wsCall({ type: 'get_states' }, function (good, list) {
-        online = !!good && !!list;
+        noteResult(!!good && !!list);
         if (online) applyStates(list);
         notify();
       });
@@ -698,13 +720,14 @@
     x.setRequestHeader('Authorization', 'Bearer ' + tok);
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
-      online = x.status >= 200 && x.status < 300;
-      if (online) {
-        try { applyStates(JSON.parse(x.responseText)); } catch (e) { online = false; }
+      var ok = x.status >= 200 && x.status < 300;
+      if (ok) {
+        try { applyStates(JSON.parse(x.responseText)); } catch (e) { ok = false; }
       }
+      noteResult(ok);
       notify();
     };
-    x.onerror = function () { online = false; notify(); };
+    x.onerror = function () { noteResult(false); notify(); };
     x.send();
   }
 
@@ -792,18 +815,23 @@
   }
 
   /* Polling runs only while the panel is open: a closed app asks Home
-     Assistant nothing, which is the point of an app on a set-top box. */
+     Assistant nothing, which is the point of an app on a set-top box.
+     refresh() itself keeps the chain going (pollSchedule above). */
   function setPanelActive(on) {
     panelActive = !!on;
     if (on) {
+      pollFails = 0;
       refresh();
-      if (!timer) timer = setInterval(refresh, POLL);
     } else {
-      if (timer) { clearInterval(timer); timer = 0; }
+      if (timer) { clearTimeout(timer); timer = 0; }
       /* The socket goes with the poll: a closed app leaves nothing open. */
       wsClose();
     }
   }
+  if (root.document && root.document.addEventListener)
+    root.document.addEventListener('visibilitychange', function () {
+      if (panelActive && !root.document.hidden) refresh();
+    });
 
   if (PREVIEW && !token()) seedDemo();
 

@@ -343,9 +343,10 @@ $config = [IO.File]::ReadAllText((Join-Path $L "config.xml"))
 $version = ([regex]::Match($config, '<widget[^>]*\sversion="([^"]+)"')).Groups[1].Value
 if (-not $version) { Fail (Tr "No version in launcher\config.xml." "Pas de version dans launcher\config.xml." "Nenhuma versão em launcher\config.xml.") }
 
-# Keys and websites: the same keys.local.js as on Samsung (kept in %APPDATA%\APL-Launcher for next time)
-$keysSaved = Join-Path $env:APPDATA "APL-Launcher\keys.local.js"
+# Keys and websites: the same keys as on Samsung (kept encrypted in
+# %APPDATA%\APL-Launcher\setup-keys.dat for next time, lib.ps1)
 $keysJs = $null
+$savedKeysText = Get-SavedKeysText   # also migrates a legacy plain copy into the encrypted store
 if ($Unattended) {
     $clean = { param($k) ("$k" -replace '[^A-Za-z0-9._-]', '') }
     $list = @()
@@ -361,14 +362,13 @@ if ($Unattended) {
         } catch {}
     }
     $keysJs = "window.APL_KEYS = {`r`n    tmdb: `"$(& $clean $Tmdb)`",`r`n    youtube: `"$(& $clean $YouTube)`",`r`n    fanart: `"$(& $clean $Fanart)`",`r`n    trakt: `"$(& $clean $Trakt)`",`r`n    traktsecret: `"$(& $clean $TraktSecret)`",`r`n    football: `"$(& $clean $Football)`",`r`n    spotify: `"$(& $clean $Spotify)`",`r`n    omdb: `"$(& $clean $Omdb)`",`r`n    anilist: `"$(& $clean $AniList)`",`r`n    opensubtitles: `"$(& $clean $OpenSubtitles)`",`r`n    webApps: [" + ($list -join ", ") + "]`r`n};`r`n"
-    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
-    [IO.File]::WriteAllText($keysSaved, $keysJs, (New-Object Text.UTF8Encoding($false)))
+    Save-SavedKeysText $keysJs | Out-Null
 } elseif ($PersonalDir -and (Test-Path -LiteralPath (Join-Path $PersonalDir "js\keys.local.js"))) {
     $keysJs = [IO.File]::ReadAllText((Join-Path $PersonalDir "js\keys.local.js"))
 } elseif (Test-Path -LiteralPath (Join-Path $L "js\keys.local.js")) {
     $keysJs = [IO.File]::ReadAllText((Join-Path $L "js\keys.local.js"))
-} elseif (Test-Path -LiteralPath $keysSaved) {
-    $keysJs = [IO.File]::ReadAllText($keysSaved)
+} elseif ($savedKeysText) {
+    $keysJs = $savedKeysText
 } else {
     $keysJs = [IO.File]::ReadAllText((Join-Path $L "js\keys.example.js"))
 }

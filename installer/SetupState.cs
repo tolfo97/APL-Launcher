@@ -33,8 +33,9 @@ namespace APL.Setup
     ///                         travel only in the warned variant of the package, like the API
     ///                         keys; the AniList token never travels at all.
     ///   }
-    /// API keys stay where they already were (keys.local.js, written by the install scripts
-    /// with the cleaning/validation of 1.99.59); they are not duplicated here.
+    /// API keys stay where they already were (setup-keys.dat, the DPAPI store Saved.cs
+    /// and the install scripts share, with the cleaning/validation of 1.99.59); they are
+    /// not duplicated here.
     /// </summary>
     internal sealed class SetupState
     {

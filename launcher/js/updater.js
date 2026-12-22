@@ -18,6 +18,17 @@
    "ref"), which never changes, and each one must match its fingerprint
    ("sums", written by tools/make-build.py). Otherwise nothing is
    installed and the screen tries again 10 minutes later.
+
+   The fingerprint is not optional: a downloaded file with no sum in
+   the manifest is not installed at all, however it arrived. The tag
+   ("ref") stays optional on purpose — a brand-new version may not
+   have its tag yet, and waiting for it is a release decision, not
+   something the screen should enforce; without the tag the files
+   come from main, but each still has to match its sum, so a stale
+   cache mix is refused exactly the same way. Sizes are capped too
+   (manifest, file count, each file, the whole download, body,
+   notes): a manifest is small by construction, and anything far
+   beyond today's sizes is refused before it is saved.
    ============================================================ */
 (function (global) {
     "use strict";
@@ -42,9 +53,24 @@
             function (e) { clearTimeout(t); throw e; });
     }
 
-    function getText(url) {
+    /* Size caps, with generous headroom over today (1.99.75: 50 files,
+       the largest 160 KB, 2.0 MB in all, a 2.5 KB body, a 10 KB
+       manifest). They exist so a broken or hostile manifest cannot make
+       the screen download, hold or save an unbounded bundle. */
+    var MAX_MANIFEST = 262144;              // version.json itself
+    var MAX_FILES = 128;                    // scripts + styles listed
+    var MAX_FILE = 1048576;                 // one downloaded file, characters
+    var MAX_TOTAL = 8388608;                // the whole download, characters
+    var MAX_BODY = 65536;                   // version.json "body" (the page skeleton)
+    var MAX_NOTES = 512;                    // version.json "notes" (one sentence, shown in a toast)
+
+    function getText(url, max) {
         return timedFetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "t=" + Date.now())
-            .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+            .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+            .then(function (t) {
+                if (max && t.length > max) throw new Error(APL.t("the update file is invalid"));
+                return t;
+            });
     }
 
     /* version.json is code the screen will run, so its shape is checked
@@ -65,16 +91,24 @@
         var bad = new Error(APL.t("the update file is invalid"));
         if (!v || typeof v !== "object") throw bad;
         if (typeof v.version !== "string" || !/^\d+\.\d+\.\d+$/.test(v.version)) throw bad;
-        if (v.scripts !== undefined && (!Array.isArray(v.scripts) || !v.scripts.every(function (p) {
-            return p.indexOf("js/") === 0 && isSafeRelPath(p, ".js"); }))) throw bad;
+        if (!Array.isArray(v.scripts) || !v.scripts.length || !v.scripts.every(function (p) {
+            return typeof p === "string" && p.indexOf("js/") === 0 && isSafeRelPath(p, ".js"); })) throw bad;
         if (v.styles !== undefined && (!Array.isArray(v.styles) || !v.styles.every(function (p) {
-            return p.indexOf("css/") === 0 && isSafeRelPath(p, ".css"); }))) throw bad;
+            return typeof p === "string" && p.indexOf("css/") === 0 && isSafeRelPath(p, ".css"); }))) throw bad;
+        var listed = v.scripts.concat(v.styles || []), seen = {};
+        if (listed.length > MAX_FILES) throw bad;
+        for (var i = 0; i < listed.length; i++) {
+            if (seen[listed[i]]) throw bad;                 // a file listed twice is not a manifest make-build.py wrote
+            seen[listed[i]] = 1;
+        }
         if (v.loader !== undefined && typeof v.loader !== "number") throw bad;
         if (v.reinstall !== undefined && typeof v.reinstall !== "string") throw bad;
-        if (v.notes !== undefined && typeof v.notes !== "string") throw bad;
-        if (v.body !== undefined && v.body !== null && typeof v.body !== "string") throw bad;
+        if (v.notes !== undefined && (typeof v.notes !== "string" || v.notes.length > MAX_NOTES)) throw bad;
+        if (v.body !== undefined && v.body !== null && (typeof v.body !== "string" || v.body.length > MAX_BODY)) throw bad;
+        /* "ref" is checked for shape when present, never required: see the header. */
         if (v.ref !== undefined && (typeof v.ref !== "string" || !/^[\w.\-]+$/.test(v.ref))) throw bad;
         if (v.sums !== undefined && (!v.sums || typeof v.sums !== "object" || Array.isArray(v.sums) ||
+            Object.keys(v.sums).length > MAX_FILES ||
             !Object.keys(v.sums).every(function (p) {
                 return ((p.indexOf("js/") === 0 && isSafeRelPath(p, ".js")) ||
                         (p.indexOf("css/") === 0 && isSafeRelPath(p, ".css"))) &&
@@ -99,7 +133,7 @@
     function manifestOf(v) {
         if (!v.ref || !/^[\w.\-]+$/.test(v.ref)) return Promise.resolve({ v: v, base: U.RAW });
         var base = at(v.ref);
-        return getText(base + "version.json").then(function (txt) {
+        return getText(base + "version.json", MAX_MANIFEST).then(function (txt) {
             var t = validateVersion(JSON.parse(txt));
             return t.version === v.version ? { v: t, base: base } : { v: v, base: U.RAW };
         }, function () { return { v: v, base: U.RAW }; });
@@ -151,7 +185,7 @@
         }
         busy = true;
         if (manual) APL.toast(APL.t("Checking for an update…"), true);
-        return getText(U.RAW + "version.json").then(function (txt) {
+        return getText(U.RAW + "version.json", MAX_MANIFEST).then(function (txt) {
             var v = validateVersion(JSON.parse(txt));
             if (U.cmp(v.version, U.running) <= 0) {
                 if (manual) APL.toast(APL.t("The launcher is up to date (version {v})", { v: U.running }));
@@ -171,10 +205,20 @@
             return manifestOf(v).then(function (m) {
                 v = m.v;
                 var paths = (v.scripts || []).concat(v.styles || []).filter(function (p) { return !/\.local\./.test(p); });
-                var files = {}, sums = v.sums || null;
+                var files = {}, sums = v.sums || {}, total = 0;
+                /* Every downloaded file must carry its fingerprint: no sum, no
+                   install. This is refused as an invalid manifest, not as a stale
+                   cache — retrying in ten minutes cannot invent a sum, and the
+                   next scheduled check (or a manual one) sees the fixed manifest.
+                   The .local. files are the screen's own and are never downloaded,
+                   so they are the only listed files without a sum. */
+                for (var i = 0; i < paths.length; i++)
+                    if (!sums[paths[i]]) throw new Error(APL.t("the update file is invalid"));
                 return Promise.all(paths.map(function (p) {
-                    return getText(m.base + p).then(function (t) {
-                        if (sums && sums[p] && sum(t) !== sums[p]) throw stale(p, v.version);
+                    return getText(m.base + p, MAX_FILE).then(function (t) {
+                        total += t.length;
+                        if (total > MAX_TOTAL) throw new Error(APL.t("the update file is invalid"));
+                        if (sum(t) !== sums[p]) throw stale(p, v.version);
                         files[p] = t;
                     });
                 })).then(function () {
@@ -252,7 +296,7 @@
     function notice(manual) {
         busy = true;
         if (manual) APL.toast(APL.t("Checking for an update…"), true);
-        return getText(U.RAW + "version.json").then(function (txt) {
+        return getText(U.RAW + "version.json", MAX_MANIFEST).then(function (txt) {
             var v = validateVersion(JSON.parse(txt));
             if (U.cmp(v.version, U.installed) <= 0) {
                 if (manual) APL.toast(APL.t("The launcher is up to date (version {v})", { v: U.installed }));

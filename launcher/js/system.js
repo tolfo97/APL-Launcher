@@ -177,8 +177,13 @@
        on every window change. */
     /* Account tokens and the Brazil APIs' cache are not settings either: they stay
        in local storage only, never in the IndexedDB copy (a restore must not bring
-       back a disconnected account or another account's lists). */
-    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored|trakt\.auth$|spotify\.auth$|brasil\.cache$|.*\.auth$)/;
+       back a disconnected account or another account's lists). The same goes for
+       every secret the screen holds: the API keys (apl.keys, AniList token inside),
+       the Home Assistant token (apl.ha.conn), the Immich key (apl.immich.conn), the
+       remote token (apl.remoteToken) and the webOS pairing key (apl.webos.key,
+       already covered by webos\. above). A copy is a second place a secret can be
+       read from, and a restore bringing one back would resurrect a revoked key. */
+    var COPY_SKIP = /^apl\.(bundle$|live\.|webos\.|ccSeen$|copyRestored|trakt\.auth$|spotify\.auth$|brasil\.cache$|.*\.auth$|keys$|ha\.conn$|immich\.conn$|remoteToken$)/;
     var COPY_MAX = 262144;                     // 256 KB per value: a restore stays quick
     var COPY_REV = "apl.rev";                  // when the settings were last written, in both stores
     var copyDb = null, copyPending = {}, copySeen = {}, copyTimer = null, copyHold = false, copySweepTimer = 0;
@@ -216,8 +221,8 @@
         copyTimer = setTimeout(copyFlush, 280);
         copySweepSoon();
     }
-    /* The modules that write straight into local storage (the Home Assistant
-       connection, a picture's address, the chosen region) do not go through
+    /* The modules that write straight into local storage (a picture's address,
+       the chosen region) do not go through
        save(), so a sweep follows a change to catch them. It is not on a clock:
        reading every key every twenty seconds walked over the generated artwork
        for nothing, which is the kind of background work 1.3.0 took out on LG. */
@@ -259,8 +264,8 @@
     }
     function copyDrop(k) { copyPending[k] = null; copyLater(); }
     /* Everything the launcher keeps, read out of local storage and written to the
-       copy. Most modules write straight into local storage (the Home Assistant
-       connection, the address of each app's picture, the chosen region) without
+       copy. Most modules write straight into local storage (the address of each
+       app's picture, the chosen region) without
        passing through save(), so the copy is swept rather than only fed by it - a
        walk over the keys after a change, and at the moment the page is hidden or
        closed, which is when the power can go - and only the values that are not in
@@ -320,10 +325,18 @@
                 clearTimeout(watchdog);
                 if (answered) return;               // the start has already gone on without it
                 answered = true;
-                var keys = Object.keys(saved || {}).filter(function (k) {
-                    return (COPY_KEYS.test(k) || k === COPY_REV) && typeof saved[k] === "string";
+                /* Copies made before a key joined COPY_SKIP (the secrets above) still
+                   hold it: never put one back, and delete it from the copy now. The
+                   deletion rides the normal flush; if this start reloads for a restore
+                   first, the next start finds it again and finishes the purge. */
+                var stale = Object.keys(saved || {}).filter(function (k) {
+                    return COPY_KEYS.test(k) && COPY_SKIP.test(k);
                 });
-                if (!keys.length) { copyHold = false; copySweep(); return; }
+                for (var si = 0; si < stale.length; si++) copyPending[stale[si]] = null;
+                var keys = Object.keys(saved || {}).filter(function (k) {
+                    return (k === COPY_REV || (COPY_KEYS.test(k) && !COPY_SKIP.test(k))) && typeof saved[k] === "string";
+                });
+                if (!keys.length) { copyHold = false; if (stale.length) copyFlush(); else copySweep(); return; }
                 var there = Number(saved[COPY_REV] || 0), here = 0;
                 try { here = Number(global.localStorage.getItem(COPY_REV) || 0); } catch (e) { here = 0; }
                 /* Only what the copy can actually fill: a key this code never wrote
@@ -338,7 +351,7 @@
                 } catch (e) {}
                 /* A minute of slack: two clocks that disagree must not cause a restore. */
                 var behind = !!there && there > here + 60000;
-                if (!partial && !behind) { copyHold = false; return; }   // nothing to put back: the copy follows a change from here
+                if (!partial && !behind) { copyHold = false; if (stale.length) copyFlush(); return; }   // nothing to put back: the copy follows a change from here
                 /* The guard is here to stop a reload loop, not to stop the next
                    restore: it used to live in window.name, which survives every
                    reload in the tab, so one restore in a session turned every
@@ -347,14 +360,19 @@
                    needs and far shorter than a session. */
                 var last = 0;
                 try { last = Number(global.sessionStorage.getItem("apl.copyRestoredAt") || 0); } catch (e) {}
-                if (last && Date.now() - last < 30000) { copyPending = {}; copyHold = false; return; }
+                if (last && Date.now() - last < 30000) {
+                    copyPending = {};                                   // the purge above survives the guard
+                    for (var gi = 0; gi < stale.length; gi++) copyPending[stale[gi]] = null;
+                    copyHold = false; if (stale.length) copyFlush(); return;
+                }
                 var wrote = 0;
                 for (var j = 0; j < keys.length; j++) {
                     /* The copy is what put these back, so they are already in it. */
                     try { global.localStorage.setItem(keys[j], saved[keys[j]]); copySeen[keys[j]] = saved[keys[j]]; wrote++; } catch (e) {}
                 }
-                if (!wrote) { copyHold = false; return; }   // nothing could be written: leave the copy alone
+                if (!wrote) { copyHold = false; if (stale.length) copyFlush(); return; }   // nothing could be written: leave the copy alone
                 try { global.sessionStorage.setItem("apl.copyRestoredAt", String(Date.now())); } catch (e) {}
+                copyHold = false; if (stale.length) copyFlush();        // best effort; the next start purges again
                 global.location.reload();
             }, release);
         } catch (e) { release(); }
