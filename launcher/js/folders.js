@@ -55,6 +55,19 @@
             return f.id !== folderId ? f : { id: f.id, name: f.name, apps: f.apps.filter(function (a) { return a !== appId; }) };
         }));
     }
+    /* One step inside the folder; the order is the folder's own list. */
+    function moveInFolder(folderId, appId, dir) {
+        var moved = false;
+        save(all().map(function (f) {
+            if (f.id !== folderId) return f;
+            var apps = f.apps.slice(), i = apps.indexOf(appId), j = i + dir;
+            if (i < 0 || j < 0 || j >= apps.length) return f;
+            var tmp = apps[i]; apps[i] = apps[j]; apps[j] = tmp;
+            moved = true;
+            return { id: f.id, name: f.name, apps: apps };
+        }));
+        return moved;
+    }
     function destroy(folderId) { save(all().filter(function (f) { return f.id !== folderId; })); }
     function rename(folderId, name) {
         save(all().map(function (f) { return f.id !== folderId ? f : { id: f.id, name: name, apps: f.apps }; }));
@@ -73,7 +86,20 @@
             canHold: function () { return true; },
             onLongPress: function (i, t) {
                 var a = t._app, folderId = current;
+                function moveBy(dir) {
+                    if (!moveInFolder(folderId, a.id, dir)) { if (APL.sound) APL.sound.edge(); return null; }
+                    APL.foldersChanged();
+                    open(folderId, true);
+                    var tiles = gridEl.children, k;
+                    for (k = 0; k < tiles.length; k++) if (tiles[k]._app && tiles[k]._app.id === a.id) {
+                        nav.focus(k);
+                        return tiles[k].querySelector(".tile__card") || tiles[k];
+                    }
+                    return null;
+                }
                 APL.contextMenu.open(t.querySelector(".tile__card") || t, [
+                    { label: APL.t("Move left"), icon: "grid", keepOpen: true, run: function () { return moveBy(-1); } },
+                    { label: APL.t("Move right"), icon: "grid", keepOpen: true, run: function () { return moveBy(1); } },
                     { label: APL.t("Remove from Folder"), icon: "grid", run: function () {
                         removeFrom(folderId, a.id);
                         APL.foldersChanged();
@@ -84,7 +110,7 @@
         });
     }
 
-    function open(id) {
+    function open(id, keepNav) {
         var f = byId(id);
         if (!f) return;
         if (!root) buildDom();
@@ -101,7 +127,7 @@
         document.body.classList.add("has-folder");
         nav.setTiles(tiles);
         nav.focus(0);
-        APL.pushNav(nav);
+        if (!keepNav) APL.pushNav(nav);   // keepNav: reordering under the open menu, which keeps the keys
     }
 
     function close() {

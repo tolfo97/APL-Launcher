@@ -510,6 +510,8 @@
     else if (row.act === 'uncat') { if (ha.putInCategory) ha.putInCategory(id, ''); }
     else if (row.act === 'hide') { if (ha.hideDevice) ha.hideDevice(id); sheetOpen = false; editDev = null; }
     else if (row.act === 'show') { if (ha.showDevice) ha.showDevice(id); sheetOpen = false; editDev = null; if (zone === 'hidden' && !(ha.hiddenDevices && ha.hiddenDevices().length)) zone = 'home'; }
+    /* Move up/down keep the sheet open (APL-TV #174 principle): eight steps
+       are eight OKs on the same row, Back closes. Focus stays on the row. */
     else if (row.act === 'up' || row.act === 'down') { if (ha.moveInRoom) ha.moveInRoom(roomIdOf(editDev), id, row.act === 'up' ? -1 : 1); }
     else if (row.act === 'newroom' || row.act === 'newcat') { startEditName(row.act === 'newroom' ? 'room' : 'cat'); return; }
     paint(true);
@@ -621,8 +623,8 @@
       }
     }
     if (f.zone === 'grid') syncGridFocus();
-    if (sheetOpen && sheetDev && sheetRowsEl) {
-      var rows = controlsFor(sheetDev), focusAt = rowIndex(rows)[f.c];
+    if (sheetOpen && (sheetDev || editDev) && sheetRowsEl) {
+      var rows = editDev ? editRows(editDev) : controlsFor(sheetDev), focusAt = rowIndex(rows)[f.c];
       els = sheetRowsEl.children;
       for (i = 0; i < els.length; i++) els[i].classList.toggle('is-focus', i === focusAt);
     }

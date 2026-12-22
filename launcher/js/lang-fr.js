@@ -736,6 +736,8 @@ window.APL_LANG_FR = {
     "New category...": "Nouvelle catégorie…",
     "Move up": "Monter",
     "Move down": "Descendre",
+    "Move left": "Déplacer à gauche",
+    "Move right": "Déplacer à droite",
     "Category": "Catégorie",
     "No category": "Aucune catégorie",
     "Room name": "Nom de la pièce",

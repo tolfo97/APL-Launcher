@@ -2170,7 +2170,9 @@
         var app = apps[i];
         if (!app) return;
         var anchor = el.querySelector(".tile__card") || el;
-        var items = [{ label: APL.t("Edit Home Screen"), icon: "grid", run: function () { startEdit(app.id); } }];
+        var items = [{ label: APL.t("Edit Home Screen"), icon: "grid", run: function () { startEdit(app.id); } },
+            { label: APL.t("Move left"), icon: "grid", keepOpen: true, run: function () { return moveAppBy(app.id, -1); } },
+            { label: APL.t("Move right"), icon: "grid", keepOpen: true, run: function () { return moveAppBy(app.id, 1); } }];
         if (app.folder) {
             items.unshift({ label: APL.t("Rename"), icon: "grid", run: function () { APL.folders.askName(app.folder); } });
             items.push({ label: APL.t("Delete Folder"), icon: "trash", destructive: true, run: function () {
@@ -2293,6 +2295,24 @@
         pick.setTiles(items);
         pick.focus(at);
         APL.pushNav(pick);
+    }
+
+    /* One step in the Home Screen order, from the hold-OK menu. The menu
+       stays open (keepOpen) so eight steps are eight OKs, not eight menus;
+       Back closes it. Returns the tile's new element to re-anchor the menu. */
+    function moveAppBy(id, dir) {
+        var i = -1, k;
+        for (k = 0; k < allApps.length; k++) if (allApps[k].id === id) i = k;
+        var j = i + dir;
+        if (i < 0 || j < 0 || j >= allApps.length) { if (APL.sound) APL.sound.edge(); return null; }
+        var tmp = allApps[i]; allApps[i] = allApps[j]; allApps[j] = tmp;
+        saveOrder();
+        render();
+        for (k = 0; k < apps.length; k++) if (apps[k].id === id && tiles[k]) {
+            nav.focus(k);
+            return tiles[k].querySelector(".tile__card") || tiles[k];
+        }
+        return null;
     }
 
     function chooseFolder(app, anchor) {

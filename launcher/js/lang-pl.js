@@ -307,6 +307,8 @@ window.APL_LANG_PL = {
     "New category...": "Nowa kategoria…",
     "Move up": "Przesuń w górę",
     "Move down": "Przesuń w dół",
+    "Move left": "Przenieś w lewo",
+    "Move right": "Przenieś w prawo",
     "Category": "Kategoria",
     "No category": "Bez kategorii",
     "Room name": "Nazwa pomieszczenia",

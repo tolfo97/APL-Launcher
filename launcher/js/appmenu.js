@@ -2,7 +2,9 @@
    appmenu.js — Apple TV's small menu when you hold OK on an app,
    and the confirmation box ("Delete “X”?").
 
-   APL.contextMenu.open(tileEl, [{ label, icon, destructive, run }])
+   APL.contextMenu.open(tileEl, [{ label, icon, destructive, run, keepOpen }])
+   keepOpen: run() without closing (reordering: Move left/right again and
+   again, Back closes); run may return the tile's new element to re-anchor.
    APL.alert({ title, message, buttons: [{ label, destructive, run }], focus })
    ============================================================ */
 (function (global) {
@@ -27,6 +29,12 @@
         menuNav = new APL.Nav({
             onSelect: function (i) {
                 var item = menuItems[i];
+                if (item && item.keepOpen) {
+                    var anchor = item.run ? item.run() : null;
+                    if (anchor && anchor.getBoundingClientRect) positionMenu(anchor);
+                    menuNav.focus(i);
+                    return;
+                }
                 closeMenu();
                 if (item && item.run) item.run();
             },
@@ -50,11 +58,24 @@
             return row;
         });
 
-        // Below the icon if there is room, otherwise above it (as on tvOS).
         menuRoot.classList.remove("is-open", "is-above");
         menuRoot.style.visibility = "hidden";
         menuRoot.style.display = "block";
-        // Position in the 1920×1080 screen (the PC preview shrinks it: scale back).
+        positionMenu(anchor);
+        menuRoot.style.visibility = "";
+        void menuRoot.offsetWidth;
+        menuRoot.classList.add("is-open");
+
+        menuNav.setTiles(rows);
+        menuNav.focus(0);
+        APL.pushNav(menuNav);
+        menuOpen = true;
+    }
+
+    /* Below the icon if there is room, otherwise above it (as on tvOS).
+       Called again after a keepOpen move, so the menu follows its tile. */
+    function positionMenu(anchor) {
+        // Position in the 1920x1080 screen (the PC preview shrinks it: scale back).
         var a = anchor.getBoundingClientRect(), o = document.body.getBoundingClientRect();
         var k = (o.width / (document.body.offsetWidth || o.width)) || 1;
         var r = { left: (a.left - o.left) / k, top: (a.top - o.top) / k, bottom: (a.bottom - o.top) / k };
@@ -65,14 +86,6 @@
         menuPanel.style.left = Math.round(left) + "px";
         menuPanel.style.top = Math.round(Math.max(40, top)) + "px";
         menuRoot.classList.toggle("is-above", above);
-        menuRoot.style.visibility = "";
-        void menuRoot.offsetWidth;
-        menuRoot.classList.add("is-open");
-
-        menuNav.setTiles(rows);
-        menuNav.focus(0);
-        APL.pushNav(menuNav);
-        menuOpen = true;
     }
 
     function closeMenu() {

@@ -721,6 +721,8 @@ window.APL_LANG_TR = {
     "New category...": "Yeni kategori...",
     "Move up": "Yukarı taşı",
     "Move down": "Aşağı taşı",
+    "Move left": "Sola taşı",
+    "Move right": "Sağa taşı",
     "Category": "Kategori",
     "No category": "Kategori yok",
     "Room name": "Oda adı",
