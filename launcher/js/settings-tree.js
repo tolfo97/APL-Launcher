@@ -303,13 +303,13 @@
                                     keyRow("football")
                                 ], APL.t("Série A: next match, results, table.")),
                                 menu(APL.t("Headlines"), "globe", [
-                                    info("g1 / ge", function () { return APL.live && APL.live.stateText ? APL.live.stateText("news") : ""; },
+                                    info("g1 / ge / Agência Brasil", function () { return APL.live && APL.live.stateText ? APL.live.stateText("news") : ""; },
                                         APL.t("Public RSS feeds, no key. Service Diagnostics tests whether the feed answers from this TV.")),
-                                    toggle(APL.t("g1 and ge Headlines"), "newsOn",
-                                        APL.t("Headlines from g1 and ge on the Home Screen, from their public RSS feeds (no key). OK shows the summary; the full story stays on your phone.")),
+                                    toggle(APL.t("Headlines"), "newsOn",
+                                        APL.t("Headlines from g1, ge and Agência Brasil on the Home Screen, from their public RSS feeds (no key). With a Brazilian city set for the weather, INMET weather alerts for that city show at the top. OK shows the summary; the full story stays on your phone.")),
                                     opens(action(APL.t("Open Headlines"), function () { if (APL.brasil) APL.brasil.openNews(); },
-                                        APL.t("The latest from g1 and ge, with summary, source and time."), "globe"))
-                                ], APL.t("News and sport from g1 and ge."))
+                                        APL.t("The latest from g1, ge and Agência Brasil, with summary, source and time; INMET alerts for your weather city first."), "globe"))
+                                ], APL.t("News and sport from g1, ge and Agência Brasil."))
                             ], APL.t("Football and headlines from Brazil."))
                         ];
                     })(), APL.t("Keys are set in Aurora Setup and only shown here. Accounts connect on the TV, by code or QR."))
@@ -322,7 +322,7 @@
                 toggle(APL.t("Slow Background Motion"), "bgMotion", APL.t("A slow camera move over the Home Screen images. Pretty, but it keeps the screen very busy and slows everything else down.")),
                 /* The weather in the clock pill (weather.js), for a city typed with the screen's keyboard */
                 menu(APL.t("Weather"), "sun", [
-                    toggle(APL.t("Show the Weather"), "weather", APL.t("The temperature and the sky next to the clock, from Open-Meteo (no key, no account).")),
+                    toggle(APL.t("Show the Weather"), "weather", APL.t("The temperature and the sky next to the clock, from Open-Meteo (no key, no account). The city below is also the one INMET weather alerts use, when Headlines are on.")),
                     info(APL.t("City"), function () { var p = APL.weather && APL.weather.place(); return p ? p.name + (typeof p.region === "string" && p.region ? ", " + p.region.split(", ").pop() : "") : APL.t("No city yet"); }, APL.t("The city whose weather shows next to the clock and in the Widgets.")),   // the city and its country: the region did not fit (M8)
                     opens(action(APL.t("Choose the City"), function () { if (APL.weather) APL.weather.pickCity(); },
                         APL.t("Type the city with the screen's keyboard, then pick it in the list."), "search"))

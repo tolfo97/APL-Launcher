@@ -1940,8 +1940,8 @@
               shelfHtml: '<div class="brandcard__glyph vtile--anilist">A</div>',
               when: function () { return !!(APL.brasil && APL.brasil.anilistEnabled()); },
               run: function () { APL.brasil.openAnilist(); } },
-            // g1/ge headlines: opt-in toggle in Settings, public RSS, no key.
-            { id: "apl.news", name: APL.t("Headlines"), virtual: true, accent: "#c4170c", eyebrow: "G1 · GE", live: "news",
+            // g1/ge/Agência Brasil headlines: opt-in toggle in Settings, public RSS, no key.
+            { id: "apl.news", name: APL.t("Headlines"), virtual: true, accent: "#c4170c", eyebrow: "G1 · GE · AGÊNCIA BRASIL", live: "news",
               tileHtml: '<div class="vtile vtile--news"><span class="vtile__glyph">g1</span><span class="vtile__name">' + APL.t("Headlines") + '</span></div>',
               shelfHtml: '<div class="brandcard__glyph vtile--news">g1</div>',
               when: function () { return !!(APL.brasil && APL.brasil.newsEnabled()); },
