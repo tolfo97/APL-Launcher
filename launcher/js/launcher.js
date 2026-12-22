@@ -475,14 +475,27 @@
         next.dataset.app = app.id;
         if (next === bgActive) return;
         if (artOf(app)) motion(next); else next.classList.remove("is-motion");
+        /* The same picture as the one on screen (the apps that all show the wallpaper): the layers change
+           places at once, without a fade or a slide. A fade between two identical full-screen pictures
+           showed nothing and cost a second full screen for its length (a TCL, Mali-470: frames late). */
+        var same = layerPic(next);
+        if (same && same === layerPic(bgActive) && !next.classList.contains("is-motion")) { fadeTo(next, true, true); return; }
+        /* (1.3.16) Reduce Animations: the new picture in place at once, the old one gone in the same frame. The CSS
+           fade was already 0 ms, but both full-screen layers stayed up for the fade's length (a TCL: a slow frame) */
+        if (reduceMotion()) { fadeTo(next, true, true); return; }
         fadeTo(next);
+    }
+    function reduceMotion() { return dom.body.classList.contains("reduce-motion"); }
+    function layerPic(l) {
+        var p = l && l.querySelector ? l.querySelector("img:not(.brandcard__icon)") : null;
+        return (p && p.src) || "";
     }
     /* Crossfade without a dip to black (two half-faded pictures over black): of the two layers, the
        upper one in the page does the fading and the lower one stays whole underneath. The new one fades
        in over the old one, or appears at once under it while the old one fades out. Nothing moves and
        the stacking never changes: only the opacity, so no full-screen repaint (100 ms on the M8). */
     var FADE_MS = 300;
-    function fadeTo(next, still) {
+    function fadeTo(next, still, instant) {
         var old = bgActive;
         /* The new picture slides in as it fades, whichever way round the two
            layers stack, so a change never pops - not for a new app, not for the
@@ -506,7 +519,14 @@
            they cross over, so "the first active layer" can still be the one
            leaving, and the glass would slice the show before last. */
         if (next.dataset && next.dataset.app) document.body.setAttribute("data-bg-app", next.dataset.app);
-        if (old.compareDocumentPosition(next) & global.Node.DOCUMENT_POSITION_FOLLOWING) {
+        if (instant) {
+            next.classList.add("is-instant", "is-active");       // the same picture: in place at once
+            old.classList.add("is-instant");
+            hideLayer(old);
+            void next.offsetWidth;
+            next.classList.remove("is-instant");
+            old.classList.remove("is-instant");
+        } else if (old.compareDocumentPosition(next) & global.Node.DOCUMENT_POSITION_FOLLOWING) {
             next.classList.add("is-active");                     // above: fades in over the old one
             old._out = setTimeout(function () { hideLayer(old); }, FADE_MS + 50);
         } else {
@@ -593,9 +613,8 @@
        it cannot be, so a picture is never held back indefinitely. */
     function reveal(app, layer, image, pic) {
         var token = backdropToken;
-        var done = function () {
+        var then = function () {
             if (token !== backdropToken) return;      // another app was chosen meanwhile
-            showLayer(layer, app);
             /* The drawer's blurred background is this picture, drawn now from the
                very same bitmap: opening the drawer never has one to prepare. */
             wantBlur(image, app);
@@ -603,6 +622,20 @@
             refreshGlass();
             warmNear(nav.index);      // the neighbours are already sliced: the next step waits for nothing
         };
+        var done = function () {
+            if (token !== backdropToken) return;
+            showLayer(layer, app);
+            then();
+        };
+        /* (1.3.16) A weak graphics chip (android.js lightGpu) and a pane not made yet: the picture goes up first and
+           the pane, the drawer's blur and the neighbours' panes are made once its fade is over. Made before, their
+           canvas work and JPEG encoding (toBlob) ran on the page's thread just as the fade started: frames 4 to 7
+           refreshes late on a TCL (Mali-470). The dock's glass catches up with the picture a moment later. */
+        if (APL.platform && APL.platform.lightGpu && APL.glass && APL.glass.ready && !APL.glass.ready(image)) {
+            showLayer(layer, app);
+            global.setTimeout(then, FADE_MS + 120);
+            return;
+        }
         if (APL.glass && APL.glass.prepare) APL.glass.prepare(image, done, pic);
         else done();
     }
@@ -1048,9 +1081,13 @@
                 if (visibleTop > limit) y -= (visibleTop - limit);
             }
         }
+        // (1.3.16) written only when it changes: the dock's variable set again restyled the dock and every tile in it
+        if (y + "|" + DOCK_TOP === layoutY) return;
+        layoutY = y + "|" + DOCK_TOP;
         dom.home.style.transform = "translateY(" + y + "px)";
         if (dom.dock) dom.dock.style.setProperty("--glass-y", -(DOCK_TOP + y) + "px");   // the frosted copy stays lined up
     }
+    var layoutY = null;
 
     /* ---------- live Top Shelf ---------- */
     var liveTimer = null, liveRotate = null;
@@ -1491,7 +1528,10 @@
         var app = apps[i], inDock = el.dataset.row === "0", fromGrid = mode === "grid";
         focusFx(el);
         if (!inDock) stopRotate();
-        if (mode !== "full") setMode(inDock ? "shelf" : "grid");
+        /* (1.3.16) The same mode: its classes are not taken off and put back on the page. Done on every move, that
+           made the browser work out the style of the whole Home Screen again: the first frame of each move took
+           3 refreshes on a TCL (Mali-470) */
+        if (mode !== "full") { if (mode !== (inDock ? "shelf" : "grid")) setMode(inDock ? "shelf" : "grid"); else { layout(); openHint(); } }
         else { layout(); if (APL.trailer) { publishPickOnWall(); APL.trailer.arm(app, trailerOver, pickOnWall(app)); } }
         if (APL.widgets) APL.widgets.show(inDock ? app : null, fromGrid);
         if (!inDock) flushBlur();
@@ -1501,7 +1541,10 @@
         var live = APL.live && APL.live.hasSource(app);
         // ▲ for full screen only where there is a film to see: not over one wallpaper shared by every app
         dom.hint.classList.toggle("is-visible", ((!!artOf(app) && !walled()) || live) && APL.sys.pref("showHint"));
-        warmNear(i);                                   // either side, before it is asked for
+        // either side, before it is asked for; (1.3.16) a weak graphics chip: once the presses stop, not in the frame of the move
+        if (APL.platform && APL.platform.lightGpu) { clearTimeout(onFocus._warm); onFocus._warm = setTimeout(function () { warmNear(i); }, 400); }
+        else warmNear(i);
+        clearTimeout(bgTimer);                         // a picture still waiting for an app the focus has left
         if (live && bgActive.dataset.app && bgActive.dataset.app.indexOf(app.id + "#") === 0) return;   // already shown
         /* Its own artwork is already the layer on screen (after a change of the
            Dynamic Backdrops setting, for one). The shelf picture still has to
@@ -1514,8 +1557,10 @@
         if (kept && APL.artCache.look(kept)) {
             /* The picture is on the screen already: it goes up at once, so two
                apps that both have one only ever fade into each other. */
-            setLiveBackdrop(app, { bg: kept, ok: true }, "c", null, 0);
-            startLive(app);
+            var up = function () { setLiveBackdrop(app, { bg: kept, ok: true }, "c", null, 0); startLive(app); };
+            /* A weak graphics chip (android.js lightGpu): the picture waits for the focus to settle, so a
+               run of presses along the dock is not a full-screen fade on every one (a TCL, Mali-470). */
+            if (APL.platform && APL.platform.lightGpu) bgTimer = setTimeout(up, 150); else up();
             return;
         }
         /* Nothing kept yet (the first launch, or an app whose six hours are up):
@@ -1600,6 +1645,9 @@
             done = true;
             (id ? APL.launchApp(id) : APL.launchTizenTube()).catch(function (err) { hideVeil(); toast(err.message || APL.t("Couldn't open the app")); });
         }
+        // (1.3.16) TizenTube's own app opens in YouTube's native player, and APL.launchApp sorts out the one that is
+        // running itself (apps.js, nativeTube): closing it here would start TizenTube over every time
+        if (id && TUBE_APP.test(id)) { go(); return; }
         // Most of the time Samsung's YouTube isn't running: nothing to close, TizenTube opens right away
         APL.sys.runningApps().then(function (ids) {
             var open = SAMSUNG_YOUTUBE.filter(function (a) { return ids.indexOf(a) !== -1; });
@@ -1613,6 +1661,7 @@
     /* Settings › Apps: closes the apps left open behind the launcher. Only Home Screen apps
        and the big video apps: never a screen service. TizenTube stays ready (20 s from cold). */
     var KEEP_OPEN = /^(APLauncher\.|apl\.launcher\.|xvvl3S1bvH\.|xvvl3S1TT1\.|vetrotvapp)/;
+    var APLTV_ID = /^(APLTVMedia\.|com\.knikt\.apltv$)/;
     var VIDEO_APPS = ["org.tizen.netflix-app", "org.tizen.primevideo", "HEPsqFNie0.tvplusstandalone"];   // their tile carries a different id
     function memoryLeft() {
         if (APL.sys.memoryLeft) return APL.sys.memoryLeft();        // LG (webos-system.js)
@@ -1621,7 +1670,9 @@
     APL.freeMemory = function () {
         return APL.sys.runningApps().then(function (ids) {
             var known = allApps.filter(function (a) { return !a.virtual; }).map(function (a) { return a.id; }).concat(VIDEO_APPS);   // not Samsung's YouTube: it comes back by itself within 25 s
-            var open = ids.filter(function (id) { return /^[A-Za-z0-9._-]+$/.test(id) && known.indexOf(id) !== -1 && !KEEP_OPEN.test(id); });
+            // (upstream 1.3.16) APL TV too, unless Keep APL TV Open is off (#88)
+            var keepTv = APL.sys.pref("keepApltv") !== false;
+            var open = ids.filter(function (id) { return /^[A-Za-z0-9._-]+$/.test(id) && known.indexOf(id) !== -1 && !KEEP_OPEN.test(id) && !(keepTv && APLTV_ID.test(id)); });
             if (!open.length) { toast(APL.t("No apps to close"), true); return; }
             return memoryLeft().then(function (before) {
                 var cmd = open.map(function (id) { return "app_launcher -k " + id + " >/dev/null 2>&1"; }).join("; ") + "; sleep 1";
@@ -1982,7 +2033,14 @@
     function hideBoot() {
         var nav = (global.performance && global.performance.now) ? global.performance.now() : 900;
         var wait = Math.max(0, 900 - nav);
-        global.setTimeout(function () { if (dom.boot) dom.boot.classList.add("is-hidden"); }, wait + 120);
+        global.setTimeout(function () {
+            if (!dom.boot) return;
+            dom.boot.classList.add("is-hidden");
+            /* Once it has faded out it leaves the page: left at opacity 0, its line
+               kept sweeping forever and the compositor drew a frame at every vsync
+               for nothing (9 % of a core at rest on a TCL Android 9 TV). */
+            global.setTimeout(function () { if (dom.boot) dom.boot.style.display = "none"; }, 700);
+        }, wait + 120);
     }
 
     /* The Control Center over the apps (LG's Guide button, webos.js): nothing of the Home Screen, no app
@@ -2596,9 +2654,9 @@
         var app = apps[nav.index];
         if (app && app.live === liveId && mode !== "grid") { shelfInfo(null); setBackdrop(app); }
     };
-    APL.openSources = function () {
+    APL.openSources = function (opts) {
         if (APL.ccOverlay && APL.platform.toLauncher) { APL.platform.toLauncher("sources"); return; }    // over the apps (webos.js)
-        if (APL.sources) APL.sources.open();
+        if (APL.sources) APL.sources.open(opts);
     };
 
     /* Control Center: Play/Pause or the red key (C on the keyboard in the PC preview). */

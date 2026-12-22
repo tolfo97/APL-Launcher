@@ -405,7 +405,10 @@
 
             /* -------- Gaming -------- */
             menu(APL.t("Gaming"), "gamepad", [
-                { type: "game", label: APL.t("Game Mode"), desc: APL.t("Reduces latency for consoles and PCs on HDMI and USB-C. OK to change.") }
+                { type: "game", label: APL.t("Game Mode"), desc: APL.t("Reduces latency for consoles and PCs on HDMI and USB-C. OK to change.") },
+                // (1.3.16) #76, done by APL Overlay (overlay/GameInputs.cs)
+                vetro(toggle(APL.t("Game Mode per Input"), "gameInputs",
+                    APL.t("Each input keeps its own Game Mode: turn it on once on your console's input, and it comes back on every time you switch to it, and off on the others.")))
             ], APL.t("Game Mode.")),
 
             /* -------- Sound -------- */
@@ -575,6 +578,9 @@
                 ], APL.t("Your house on this screen: entities and control, once Aurora Setup has sent the address and token.")),
                 vetro(toggle(APL.t("Close Unused Apps"), "idleClose",
                     APL.t("An app left in the background for more than 10 minutes closes on its own, TizenTube included: the screen keeps its memory and stays smooth. The app in front is never closed, nor are the Home Screen, the TV inputs and AirPlay."))),
+                // (1.3.16) APL TV comes back at once from the launcher instead of starting over (#88)
+                vetro(toggle(APL.t("Keep APL TV Open"), "keepApltv",
+                    APL.t("APL TV stays open behind the launcher, so it comes back at once where you left it. Close Unused Apps and Free Up Memory leave it alone. It keeps about 150 MB of memory."))),
                 vetro(action(APL.t("Free Up Memory"), function () { APL.freeMemory(); },
                     APL.t("Closes the apps left open behind the launcher (Netflix, Disney+, Samsung's YouTube…). They reopen normally, but start over from the beginning. TizenTube stays ready."), "reset"))
             ], APL.t("Online services, artwork, apps left open, memory.")),
@@ -628,7 +634,11 @@
                     APL.t("After each full start of the screen, the Ko-fi code shows once over the Home Screen. Back or OK closes it.")),
                 menu(APL.t("About This Screen"), "info", [
                     info(APL.t("Name"), function () { return sys.product().name; },
-                        APL.t("The name of this screen. Model, firmware, storage and the other details are in the Aurora Setup diagnostics."))
+                        APL.t("The name of this screen. Model, firmware, storage and the other details are in the Aurora Setup diagnostics.")),
+                    // (upstream 1.3.16) Vetro built with another port that the search does not find (#75)
+                    APL.platform ? null : choice(APL.t("Vetro Port"), "vetroPort",
+                        [[0, APL.t("Automatic")]].concat([8099, 8000, 8080, 8088, 8090, 8097, 8098, 8100, 8888, 9000, 9090, 9099, 18099].map(function (p) { return [p, String(p)]; })),
+                        APL.t("Automatic finds Vetro on its own. If Vetro is unreachable and Vetro uses another port (shown in Vetro's own app), choose that port here."))
                 ].concat(aboutApp(), [
                     info(APL.t("Sources"), function () { return "TMDB, YouTube, App Store, Apple Music"; },
                         APL.t("Movies and shows: This product uses the TMDB API but is not endorsed or certified by TMDB."))

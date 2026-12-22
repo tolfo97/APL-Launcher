@@ -217,13 +217,29 @@
     }
 
     /* The screen's apps, as they come from its list: [{ id, name, icon }], Overscan in place of Samsung Internet. */
+    /* (1.3.16) An app the screen says not to show (show false) that is still a real app (#89): MagentaTV
+       (My5jIduosH.smarttvftv) on a QN95A, Tizen 6.0, opened by Samsung's home and Vetro but missing here, even
+       from Show on Home Screen. Kept when it is the only app of an installed package (a Store id), with an icon
+       of its own and a name that is not a service's: a package's hidden service (TizenTube's proxy, APL TV's)
+       sits next to the app it serves, which is shown. */
+    var PKG_ID = /^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$/;
+    function hiddenButReal(a, list) {
+        if (!PKG_ID.test(a.id) || !a.iconPath || /\/default\//.test(String(a.iconPath))) return false;
+        if (TECH_NAME.test(String(a.name || "")) || /service|svc|agent|daemon|widget|helper|bridge|boot$/i.test(a.id.split(".")[1])) return false;
+        var pkg = a.packageId || a.id.split(".")[0];
+        for (var j = 0; j < list.length; j++) {
+            var b = list[j];
+            if (b !== a && (b.packageId || b.id.split(".")[0]) === pkg && b.show) return false;
+        }
+        return true;
+    }
     function realApps(list) {
         var apps = [];
         for (var i = 0; i < list.length; i++) {
             var a = list[i];
             // `show:true` == meant to appear in the real Samsung menu.
             // This is what strips the ~250 internal services.
-            if (!a.show) continue;
+            if (!a.show && !hiddenButReal(a, list)) continue;
             if (BLOCKLIST[a.id]) continue;
             if (!isRealApp(a.id, a.name)) continue;
             apps.push({ id: a.id, name: a.name, icon: a.iconPath });
@@ -338,9 +354,53 @@
         });
     }
 
+    /* (1.3.16) TizenTube Cobalt (xvvl3S1TT1, its official package): its manifest asks for YouTube's own native player
+       (nativeID com.samsung.tv.cobalt-yt), started with TizenTube's settings (native.userdata: TizenTube's
+       proxy, which adds TizenTube to YouTube, and its content folder). Samsung's home makes that switch. On the
+       M8 (Tizen 9) the app manager does not for an app opened from here: TizenTube's page runs instead and
+       waits for its developer route, which never answers with Host PC IP 127.0.0.1. So the launcher makes the
+       switch itself, as root through Vetro, the way the screen passes them: the settings in USERDATA,
+       TizenTube's app id in callerid. Its service (the proxy) is started first if it is not there. The player
+       the launcher started (its process id kept in /tmp) comes back as it was; any other one (the one Samsung
+       keeps loaded in the background: plain YouTube, with ads) is closed first. Within 10 s the player must
+       be using TizenTube's proxy, else it is started once more. No backslashes in the command: Vetro doubles them. */
+    var NATIVE_TUBE = /^xvvl3S1TT1\.TizenTubeStandalone$/;
+    function nativeTube(id) {
+        var pkg = id.split(".")[0];
+        var pid = "$(ps -eo pid,args | grep \"$C\" | sed 's/^ *//' | cut -d' ' -f1 | head -1)";
+        var start = "launch_app com.samsung.tv.cobalt-yt USERDATA \" $U\" callerid " + id + " >/dev/null 2>&1";
+        var cmd = "U=$(grep -o 'native.userdata\" value=\"[^\"]*' /opt/share/packages/" + pkg + ".xml | cut -d'\"' -f3 | head -1); " +
+            "[ -n \"$U\" ] || { echo nouserdata; exit 0; }; " +
+            // (1.3.16) a screen without YouTube's native player: TizenTube's own page, as Samsung's home would open it
+            "[ -e /usr/apps/com.samsung.tv.cobalt/bin/cobalt_launcher ] || { echo noplayer; exit 0; }; " +
+            "X=''; for w in $U; do case \"$w\" in --proxy=*) X=${w#--proxy=}; X=${X#*://};; esac; done; " +
+            "if [ -n \"$X\" ] && ! netstat -lnt 2>/dev/null | grep -q \":${X##*:} \"; then " +
+            "app_launcher -s " + pkg + ".StandaloneService >/dev/null 2>&1; n=0; " +
+            "while [ $n -lt 8 ] && ! netstat -lnt 2>/dev/null | grep -q \":${X##*:} \"; do sleep 1; n=$((n+1)); done; fi; " +
+            "C='[/]usr/apps/com.samsung.tv.cobalt/bin/cobalt_launcher'; P=" + pid + "; " +
+            "if [ -n \"$P\" ] && [ \"$P\" = \"$(cat /tmp/apl-tube.pid 2>/dev/null)\" ]; then " +
+            "app_launcher -s com.samsung.tv.cobalt-yt >/dev/null 2>&1; echo resumed; exit 0; fi; " +
+            "[ -n \"$P\" ] && app_launcher -k com.samsung.tv.cobalt-yt >/dev/null 2>&1; " +
+            start + "; " +
+            "(t=0; while [ $t -lt 2 ]; do t=$((t+1)); n=0; while [ $n -lt 10 ]; do sleep 1; n=$((n+1)); Q=" + pid + "; " +
+            "if [ -n \"$Q\" ] && netstat -tnp 2>/dev/null | grep \"$X\" | grep -q \" $Q/\"; then echo \"$Q\" > /tmp/apl-tube.pid; exit 0; fi; done; " +
+            "vconftool get memory/appfw/current_fullscreen_appid 2>/dev/null | grep -q cobalt-yt || exit 0; " +
+            "if [ $t = 1 ]; then app_launcher -k com.samsung.tv.cobalt-yt >/dev/null 2>&1; " + start + "; fi; done) >/dev/null 2>&1 & " +
+            "echo started";
+        return global.APL.sys.exec(cmd).then(function (r) {
+            if (!/started|resumed/.test(String((r && r.output) || ""))) throw new Error("TizenTube: no native player");
+        });
+    }
+
     function launchApp(id) {
         var P = platform();
         if (P && P.launchApp) return P.launchApp(id);
+        if (NATIVE_TUBE.test(id) && hasTizen() && global.APL.sys && global.APL.sys.exec && !global.APL.sys.PREVIEW) {
+            return nativeTube(id).catch(function () { return launchWeb(id); });
+        }
+        return launchWeb(id);
+    }
+    function launchWeb(id) {
         return new Promise(function (resolve, reject) {
             if (!hasTizen() || typeof global.tizen.application.launch !== "function") {
                 reject(new Error(global.APL.t("PC preview: launch unavailable ({id})", { id: id })));
@@ -385,6 +445,9 @@
             var T = global.tizen, list = [];
             if (skipReload) list.push(new T.ApplicationControlData("SkipReload", ["Yes"]));
             Object.keys(data || {}).forEach(function (k) { list.push(new T.ApplicationControlData(k, [String(data[k])])); });
+            // (1.3.16) APL TV brought back: a new request each time (the same title twice from the Top Shelf), as APL TV
+            // 2.2.1 and later look for a changed one when the event saying it was opened again does not come
+            if (skipReload && data && id === "APLTVMedia.TV") list.push(new T.ApplicationControlData("at", [String(Date.now())]));
             var ctl = new T.ApplicationControl("http://tizen.org/appcontrol/operation/default", null, null, null, list);
             T.application.launchAppControl(ctl, id, function () { ok(); }, failed);
         } catch (e) { failed(); }

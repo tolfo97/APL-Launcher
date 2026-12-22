@@ -910,6 +910,7 @@ window.APL_LANG_PT = {
     "No Alexa on this screen": "Sem Alexa nesta tela",
     "Vetro did not turn the microphone back on": "O Vetro não reativou o microfone",
     "not enough space on the screen": "espaço insuficiente na tela",
+    "the new version is still arriving on GitHub": "a nova versão ainda está chegando ao GitHub",
     "Preview: updates happen on the screen": "Prévia: as atualizações acontecem na tela",
     "Checking for an update…": "Verificando atualização…",
     "The launcher is up to date (version {v})": "O launcher está atualizado (versão {v})",
@@ -1577,4 +1578,10 @@ window.APL_LANG_PT = {
     "Immich did not answer. Check the address and that this screen is on the same network.": "O Immich não respondeu. Confira o endereço e se esta tela está na mesma rede.",
     "Immich address: {url}": "Endereço do Immich: {url}",
     "Includes the Immich API key: keep this code like a password.": "Inclui a chave de API do Immich: guarde este código como uma senha.",
+    "Keep APL TV Open": "Manter o APL TV aberto",
+    "APL TV stays open behind the launcher, so it comes back at once where you left it. Close Unused Apps and Free Up Memory leave it alone. It keeps about 150 MB of memory.": "O APL TV fica aberto atrás do launcher, então volta na hora onde você deixou. Fechar apps não usados e Liberar memória não mexem nele. Ele ocupa cerca de 150 MB de memória.",
+    "Game Mode per Input": "Modo Jogo por entrada",
+    "Each input keeps its own Game Mode: turn it on once on your console's input, and it comes back on every time you switch to it, and off on the others.": "Cada entrada guarda seu Modo Jogo: ligue uma vez na entrada do console e ele volta toda vez que você trocar para ela, e desliga nas outras.",
+    "Vetro Port": "Porta do Vetro",
+    "Automatic finds Vetro on its own. If Vetro is unreachable and Vetro uses another port (shown in Vetro's own app), choose that port here.": "Automático encontra o Vetro sozinho. Se o Vetro estiver inacessível e usar outra porta (mostrada no app do Vetro), escolha essa porta aqui.",
 };
