@@ -1,6 +1,6 @@
 {
- "version": "1.99.72",
- "ref": "v1.99.72",
+ "version": "1.99.73",
+ "ref": "v1.99.73",
  "loader": 1,
  "reinstall": "1.0.0",
  "notes": "",
@@ -216,7 +216,7 @@
   "js/i18n.js": "8e91e09e",
   "js/catalog.js": "63b81f7b",
   "js/webos-system.js": "8d8929ba",
-  "js/system.js": "ff215e7a",
+  "js/system.js": "88bd3687",
   "js/liveshelf.js": "1f69159b",
   "js/apis-brasil.js": "1051f3d1",
   "js/icons.js": "951f643f",

@@ -28,7 +28,7 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
   "data": {
     "apl.prefs": {
       "weather": true,
-      "weatherPlace": { "name": "Ivinhema", "region": "Mato Grosso do Sul, Brasil",
+      "weatherPlace": { "name": "Cidade Exemplo", "region": "Estado, Brasil",
                         "cc": "BR", "lat": -22.3, "lon": -53.8 },
       "watchRegion": "BR",
       "shelfArt": "wall", "shelfWall": "pic:dusk",
@@ -38,7 +38,7 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
                     "com.exemplo.app": "https://exemplo.com/icone.png" }
     },
     "apl.profiles": { "current": "p1",
-                      "list": [ { "id": "p1", "name": "Gustavo", "color": "#0a84ff" } ] },
+                      "list": [ { "id": "p1", "name": "Eu", "color": "#0a84ff" } ] },
     "apl.prefs.p1": {
       "aerialHidden": ["space", "Dubai"],
       "saverShuffleAerial": true, "saverShuffleArt": true, "saverShufflePhotos": false,

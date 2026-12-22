@@ -10,7 +10,8 @@
 - version.json and js/build.js match launcher/config.xml and list existing files, and the
   fingerprints in version.json match the scripts and styles (the screens check them);
 - every image referenced by the catalogs exists;
-- no private file (keys, certificates, local avatars) is tracked by git.
+- no private file (keys, certificates, local avatars) is tracked by git;
+- no personal default ships (YouTube channels, profile name, team, photo album, city start empty).
 """
 import json, os, re, subprocess, sys
 
@@ -136,6 +137,17 @@ tracked = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, t
 for f in tracked:
     if re.search(r"(\.local\.js$|\.p12$|\.pwd$|\.jks$|\.keystore$|password|images/avatars/(custom|memoji)/)", f, re.I):
         fail("private file tracked by git: " + f)
+
+# 5. no personal defaults ship: YouTube channels start empty, the viewer adds theirs.
+#    (1.99.73: a personal channel list once shipped as the default — never again.)
+system_js = open(os.path.join(L, "js", "system.js"), encoding="utf-8").read()
+if not re.search(r"ytChannels:\s*\[\s*\]", system_js):
+    fail("ytChannels default must be empty: personal channels must not ship as a default")
+for key in ("profileName", "footballTeam", "saverPhotoUrl"):
+    if not re.search(key + r':\s*""', system_js):
+        fail("%s default must be empty: personal data must not ship as a default" % key)
+if not re.search(r"weatherPlace:\s*null", system_js):
+    fail("weatherPlace default must be null: no personal city ships as a default")
 
 if errors:
     print("\n".join("✗ " + e for e in errors))
