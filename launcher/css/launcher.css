@@ -1,5 +1,4 @@
-/* ============================================================
-   APL Launcher — a reproduction of the tvOS 27 Home Screen (Liquid Glass)
+/* =====================================================   APL Launcher — a reproduction of the tvOS 27 Home Screen (Liquid Glass)
    1920x1080 surface. Measurements taken from Apple TV screenshots:
      dock      : x 42→1878, y 783→1008, radius 46, light glass
      icons     : 250x150, gap 50, radius 20, focus x1.2 with no outline
@@ -759,8 +758,7 @@ html, body {
 .srow.is-focused .srow__bar { background: rgba(0,0,0,0.15); }
 .srow.is-focused .srow__bar i { background: #1d1d1f; }
 
-/* ===================== WIDGETS MENU (settings.js, the phone's widget picker on the TV) =====================
-   A live preview on top, then Layout | Font | Color | Options in a panel below, as in the phone's
+/* ===================== WIDGETS MENU (settings.js, the phone's widget picker on the TV) ==============   A live preview on top, then Layout | Font | Color | Options in a panel below, as in the phone's
    lock-screen widget settings. No blur and no filter: flat gradients and translucent panels only,
    so the TV stays smooth. The mini clocks in the Layout/Font tiles are the real clock (weather.js,
    makeClock) drawn small, not pictures. */
@@ -845,8 +843,7 @@ html, body {
 .theme-light .wmenu__opts .srow { background: rgba(29,29,31,0.07); color: #1d1d1f; box-shadow: var(--lg-rim-soft); }
 .theme-light .wmenu__opts .srow.is-focused { background: #fff; }
 
-/* ===================== VISUAL GRID PICKER (settings.js, gpick) =====================
-   1.99.57: these classes had no CSS at all — an empty blue preview card
+/* ===================== VISUAL GRID PICKER (settings.js, gpick) ==============   1.99.57: these classes had no CSS at all — an empty blue preview card
    with its label cut in the top-left corner, icons stranded in the
    tiles' top-left, and the description truncated to one line. The
    preview shows the picture or the tile's icon large, the label sits
@@ -899,8 +896,7 @@ html, body {
     padding: 3px 12px; border-radius: 999px; font-size: 17px; font-weight: 600;
     color: #fff; background: rgba(10,16,32,0.55); }
 
-/* ===================== CONTROL CENTER (tvOS 26 / 27) =====================
-   Glass tiles floating at the top right, over the dimmed Home Screen.
+/* ===================== CONTROL CENTER (tvOS 26 / 27) ==============   Glass tiles floating at the top right, over the dimmed Home Screen.
    Selected tile: white, dark text, slightly enlarged. */
 .cc {
     position: fixed;
@@ -990,6 +986,8 @@ html, body {
 .cc__t--round { flex: none; width: 113px; height: 113px; border-radius: 50%; justify-content: center; }
 .cc__rounds--solo, .cc__rounds--solo .cc__t--round { height: 113px; max-width: 113px; }
 .cc__caption { display: block; grid-column: span 2; height: 20px; margin-top: -4px; text-align: center; font-size: 19px; font-weight: 500; line-height: 20px; color: rgba(255,255,255,0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (1.3.16) the label itself, moved under the focused circle (controlcenter.js underCircle) */
+.cc__captext { display: inline-block; position: relative; max-width: 100%; vertical-align: top; overflow: hidden; text-overflow: ellipsis; }
 /* Spans both columns: 240 + 14 + 240 = 494, the width of the grid. */
 .cc__t--slider { grid-column: span 2; height: 113px; border-radius: 56.5px; gap: 20px; padding: 0 26px 0 24px; }
 .cc__t--row { min-height: 104px; border-radius: 52px; gap: 18px; padding: 14px 30px 14px 22px; }
@@ -1111,8 +1109,7 @@ html, body {
 .reduce-motion .shelfinfo, .reduce-motion .settings__title, .reduce-motion .settings__hero,
 .reduce-motion .settings__listwrap, .reduce-motion .cc__panel { transform: none !important; }
 
-/* ===================== PERFORMANCE MODE (the default on the screen) =====================
-   Real-time blur (backdrop-filter, filter: blur) is what made things lag:
+/* ===================== PERFORMANCE MODE (the default on the screen) ==============   Real-time blur (backdrop-filter, filter: blur) is what made things lag:
    it is replaced by equivalent opaque backgrounds, and shadows are lightened. */
 .perf .dock, .perf .status, .perf .settings__bg, .perf .toast {
     -webkit-backdrop-filter: none;
@@ -1635,8 +1632,7 @@ html, body {
 .sw__widgets .wdg__bar { left: 14px; right: 14px; bottom: 8px; height: 5px; }
 .sw__widgets .wdg__logo { left: 14px; bottom: 44px; max-height: 50px; }
 
-/* ===================== LIQUID GLASS =====================
-   The dock, the Control Center's tiles and the status pill, like tvOS 26: a clear sheet, lightly tinted,
+/* ===================== LIQUID GLASS ==============   The dock, the Control Center's tiles and the status pill, like tvOS 26: a clear sheet, lightly tinted,
    with light pooling in its top left corner, a thick rim that catches the light where it is lit (top
    left) and again on the far edge (bottom right), a faint glow along its bottom and a soft shadow under
    it. Static gradients and a masked rim, no live blur: the same cost with visual effects off (.perf,
@@ -1745,8 +1741,7 @@ html, body {
     background: #f5f5f7; color: var(--tint, #0a84ff);
 }
 
-/* ===================== LG, 4K: NOTHING PAINTED ON A MOVE =====================
-   LG's browser draws on the GPU thread that also puts each frame on screen, so whatever is painted during a
+/* ===================== LG, 4K: NOTHING PAINTED ON A MOVE ==============   LG's browser draws on the GPU thread that also puts each frame on screen, so whatever is painted during a
    move takes that time from the frames (a G5: a tile with its blurred shadow 3.5 ms, the clock pill 25 ms,
    a 4K backdrop 30 ms, against 16.6 ms a frame). Here a move changes transforms and opacities of layers that
    already exist, and pictures are composited from their own bitmaps. All behind .is-webos (js/webos.js). */
@@ -1915,8 +1910,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .has-profiles .bg.is-motion,
 .has-wdg .bg.is-motion { animation-play-state: paused; }
 
-/* ===================== TEXT SIZE (Settings > Appearance > Text Size) =====================
-   Large (.ts-1) and Larger (.ts-2). Text with room around it grows 15 % / 30 %; a row with a fixed height
+/* ===================== TEXT SIZE (Settings > Appearance > Text Size) ==============   Large (.ts-1) and Larger (.ts-2). Text with room around it grows 15 % / 30 %; a row with a fixed height
    (Settings rows, the menu's items, the alert's buttons) grows 8 % / 15 %, and the rest is cut with an ellipsis. */
 .ts-1 .tile__label, .ts-1 .tfx--name > span { font-size: 28px; }
 .ts-2 .tile__label, .ts-2 .tfx--name > span { font-size: 31px; }
@@ -2156,8 +2150,7 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 .has-bigclock .status__clock, .has-bigclock .status__weather, .has-bigclock .status.is-alone { display: none; }
 .mode-grid .bigclock.is-home, .has-wdg .bigclock.is-home, .has-cc .bigclock.is-home, .has-sources .bigclock.is-home, .has-search .bigclock.is-home,
 .has-settings .bigclock.is-home, .has-profiles .bigclock.is-home, .mode-full .bigclock.is-home { opacity: 0; }
-/* ===================== AURORA START-UP =====================
-   The start-up screen of Aurora (tools/aurora/export.py adds it to this file): the three arcs of the
+/* ===================== AURORA START-UP ==============   The start-up screen of Aurora (tools/aurora/export.py adds it to this file): the three arcs of the
    icon form one after another, then the name. They are the loading sign; there is no progress bar.
    Only transform and opacity move, each on a small element of its own, so the screen keeps animating
    while the scripts are still loading; nothing is blurred or filtered. */
@@ -2180,3 +2173,59 @@ html.is-cc-overlay, html.is-cc-overlay body { background: transparent; }
 /* Reduce Motion, and a start-up that drags on (launcher.js): the finished picture, nothing moving */
 .reduce-motion .boot__arc, .boot--slow .boot__arc { animation: none; opacity: 1; transform: none; }
 .reduce-motion .boot__word, .reduce-motion .boot__sub, .boot--slow .boot__word, .boot--slow .boot__sub { animation: none; opacity: 0.92; transform: none; }
+/* ===================== ANDROID, WEAK GRAPHICS CHIP (android.js: Mali-400/450/470…) ==============   LG's light path, above, on the Android TVs whose GPU is the limit (a TCL with a Mali-470, Android 9: every
+   frame late, 48 ms of drawing each). What changes on a move has a layer of its own, the focus shadow and
+   sheen are pictures moved over the tile (launcher.js focusFx), the focused Settings row is one sliding
+   plate, and the closed sheets are not drawn. The look stays the same. LITE GPU */
+.is-litegpu .bg { will-change: auto; }
+.is-litegpu .bg.is-active { will-change: opacity, transform; }
+.is-litegpu .shelfinfo, .is-litegpu .dock, .is-litegpu .rows .tile { will-change: transform; }
+/* The dock's tiles keep a layer of their own too: made on each focus and dropped when its spring ended,
+   the dock was painted again at the first and the last frames of every move (TCL, 3 to 4 refreshes each). */
+.is-litegpu .dock .tile { will-change: transform; }
+.is-litegpu .bgblur, .is-litegpu .hint { will-change: opacity; }
+.is-litegpu body { position: relative; overflow: clip; }
+.is-litegpu .bgblur { transition-duration: 250ms; }
+.is-litegpu .cc__dim { will-change: opacity; }
+.is-litegpu .srow__plate { position: absolute; left: 0; top: 0; width: 100%; height: 72px; border-radius: 36px; background: #fff;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28); opacity: 0; pointer-events: none; will-change: transform, opacity;
+    transition: transform 250ms var(--ease), opacity 200ms ease; }
+.is-litegpu .srow__plate.is-on { opacity: 1; }
+.is-litegpu .srow { position: relative; transition: none; }
+.is-litegpu .srow.is-focused, .is-litegpu .theme-light .srow.is-focused { background: transparent; box-shadow: none; transform: none; }
+.is-litegpu .sources__dim { will-change: opacity; }
+.is-litegpu .settings:not(.is-open) { visibility: hidden; transition: opacity 350ms ease, visibility 0s linear 350ms; }
+.is-litegpu .sources:not(.is-open), .is-litegpu .search:not(.is-open) { visibility: hidden; transition: opacity 220ms ease, visibility 0s linear 220ms; }
+.is-litegpu .profiles:not(.is-open) { visibility: hidden; transition: opacity 200ms ease, visibility 0s linear 200ms; }
+.is-litegpu .boot.is-hidden { visibility: hidden; transition: opacity 500ms ease, visibility 0s linear 500ms; }
+.is-litegpu .home { will-change: transform, opacity; }
+.is-litegpu .status, .is-litegpu .search-hint, .is-litegpu .hint { will-change: opacity; }
+.is-litegpu .shelfinfo { will-change: transform, opacity; }
+.is-litegpu .tile .tile__card, .is-litegpu .tile.is-focused .tile__card { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.30); transition: none; }
+.is-litegpu .tile__card::after { content: none; }
+.is-litegpu .home .tile.is-focused .tile__label { opacity: 0; }
+
+/* LITE GPU, the page itself: no background of its own (the window behind it is black), the scrim only
+   its top band and its bottom half, drawn small and scaled (android.js scrimUp), and the closed Control
+   Center and Sources out of the page: as on LG, less of the screen blended on every frame. */
+.is-litegpu .scrim { right: auto; bottom: auto; width: 25%; height: 25%; transform-origin: 0 0; transform: scale(1); will-change: transform, opacity; }
+.is-litegpu .scrim.is-up { transform: scale(4); }
+html.is-litegpu, .is-litegpu body { background: transparent; }
+.is-litegpu body.wdg-solid:not(.mode-grid) .bg,
+.is-litegpu body.wdg-solid:not(.mode-grid) .scrim,
+.is-litegpu body.wdg-solid:not(.mode-grid) .scrim-top,
+.is-litegpu body.wdg-solid:not(.mode-grid) .bgblur { visibility: hidden; }
+.is-litegpu .wdg__bg { background: none; }
+.is-litegpu .wdg__bg::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    background: linear-gradient(120deg, #20409a 0%, #1476a8 55%, #0f8f96 100%); will-change: opacity; }
+.is-litegpu .wdg--blurred .wdg__bg::before { opacity: 0; }
+.is-litegpu .scrim, .is-litegpu .mode-grid .scrim, .is-litegpu .perf.mode-grid .scrim, .is-litegpu .theme-light.mode-grid .scrim,
+.is-litegpu .theme-light.perf.mode-grid .scrim { top: 50%; height: 12.5%;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.92) 72%, #000 100%); }
+.is-litegpu .scrim-top { position: fixed; top: 0; left: 0; width: 100%; height: 16%; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,0.30) 0%, rgba(0,0,0,0) 100%);
+    transition: opacity 500ms ease; will-change: opacity; }
+.is-litegpu .mode-full .scrim-top { opacity: 0.25; }
+.is-litegpu .mode-grid .scrim-top, .is-litegpu.is-cc-overlay .scrim-top { opacity: 0; }
+.is-litegpu .cc.is-gone, .is-litegpu .sources.is-gone { display: none; }
+.is-litegpu .mode-grid .scrim-top { opacity: 0.6; }   /* the grid keeps its whole scrim (LG draws it into the grid's picture) */

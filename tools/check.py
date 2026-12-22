@@ -7,6 +7,8 @@
 - the loader (LOADER) agrees in js/boot.js, tools/make-build.py and version.json;
 - CHANGELOG.md has an entry for the current version, and version.json body and
   js/build.js scripts match index.html and version.json;
+- version.json and js/build.js match launcher/config.xml and list existing files, and the
+  fingerprints in version.json match the scripts and styles (the screens check them);
 - every image referenced by the catalogs exists;
 - no private file (keys, certificates, local avatars) is tracked by git.
 """
@@ -15,6 +17,8 @@ import json, os, re, subprocess, sys
 # The Windows runner console is cp1252: printing the check marks below would crash after the checks pass.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fingerprint import fingerprint
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = os.path.join(ROOT, "launcher")
@@ -76,6 +80,14 @@ if '"version": "%s"' % version not in build:
 for path in manifest["scripts"] + manifest["styles"] + manifest["images"]:
     if ".local." not in path and not os.path.exists(os.path.join(L, path)):
         fail("missing file listed in version.json: " + path)
+if manifest.get("ref") != "v" + version:
+    fail("version.json has no ref v%s: run tools/make-build.py" % version)
+for path in manifest["scripts"] + manifest["styles"]:
+    full = os.path.join(L, path)
+    if ".local." in path or not os.path.exists(full):
+        continue
+    if manifest.get("sums", {}).get(path) != fingerprint(full):
+        fail("version.json's fingerprint of %s is out of date: run tools/make-build.py" % path)
 index = open(os.path.join(L, "index.html"), encoding="utf-8").read()
 for s in ("js/build.js", "js/boot.js"):
     if s not in index:

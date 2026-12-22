@@ -47,6 +47,8 @@ namespace APL
         /// <summary>Home in APL TV goes to APL TV's own Home page first (launcher setting "Home in APL TV", apl_apltv_home).</summary>
         private bool apltvHome = true;
         private const string Apltv = "APLTVMedia.TV";
+        private static readonly TimeSpan ApltvHomeAgain = TimeSpan.FromSeconds(8);
+        private DateTime apltvHomeAt = DateTime.MinValue;
         // The Smart Hub tile opened Samsung's home on purpose: leave it until something else is in front
         private bool samsungHomeWanted;
         private Alexa alexa;
@@ -58,6 +60,7 @@ namespace APL
         // After a full start, Home reaches the screen until Vetro takes it (about 70 s on the M8), as after a wake
         private const double StartWindowS = 180;
         private MemoryGuard memoryGuard;             // the launcher left out of the low-memory killer (MemoryGuard.cs)
+        internal static GameInputs Game;              // (1.3.16) Game Mode remembered per input (GameInputs.cs, #76)
 
         public Program() : base("", WindowMode.Transparent) { }
 
@@ -114,6 +117,8 @@ namespace APL
             autorun.Start();
             memoryGuard = new MemoryGuard();
             memoryGuard.Start();
+            Game = new GameInputs(DirectoryInfo.Data);           // (1.3.16) Game Mode per input (#76)
+            Game.Front(FullscreenApp());
             WatchVetroHold();
             // Samsung's home may already be in front when this app starts: Home pressed in the first seconds after
             // power-on, before Vetro takes the key and before the launcher opens this app. Handled like a change.
@@ -170,6 +175,11 @@ namespace APL
             if (!string.IsNullOrEmpty(idle)) idleApps.Configure(idle);
             string apps = Extra(e, "apl_apps");
             if (!string.IsNullOrEmpty(apps)) idleApps.HomeApps(apps);
+            // (1.3.16) Keep APL TV Open (#88): out of Close Unused Apps, and out of the memory manager's killer
+            string gameInputs = Extra(e, "apl_game_inputs");
+            if (!string.IsNullOrEmpty(gameInputs) && Game != null) Game.On = gameInputs == "1";
+            string keepApltv = Extra(e, "apl_keep_apltv");
+            if (!string.IsNullOrEmpty(keepApltv)) { idleApps.KeepApltv = keepApltv == "1"; MemoryGuard.KeepApltv = keepApltv == "1"; }
             if (action == "stay") return;                  // started by the launcher, to be ready
             if (action == "samsung_home") { OpenSamsungHome(); return; }
             if (action == "open") { panel.Open(); return; }
@@ -219,6 +229,7 @@ namespace APL
             string front = FullscreenApp();
             idleApps.Front(front);
             memoryGuard?.FrontChanged();
+            Game?.Front(front);
             if (samsungHomeWanted)
             {
                 if (IsSamsungHome(front)) return;          // the one the tile opened
@@ -378,7 +389,9 @@ namespace APL
             Press press = await Classify(key.Time);
             if (press == Press.Long) OpenControlCenter(key);
             else if (press == Press.Double) { await LeaveInput(key); if (launcherFront) await LauncherKey(Green); else OpenLauncher("switcher"); }
-            else if (!onHome && apltvHome && key.Foreground == Apltv && ToApltvHome()) return;
+            // (1.3.16) Home again within 8 s with APL TV still in front: the launcher, as APL TV does at rest. An APL TV
+            // that let the first request go by (2.2.0 on a Samsung M8) no longer keeps Home from doing anything.
+            else if (!onHome && apltvHome && key.Foreground == Apltv && DateTime.UtcNow - apltvHomeAt > ApltvHomeAgain && ToApltvHome()) { apltvHomeAt = DateTime.UtcNow; return; }
             else if (!onHome) { await LeaveInput(key); OpenLauncher(); }
         }
 
@@ -409,6 +422,9 @@ namespace APL
                 request.ExtraData.Add("SkipReload", "Yes");
                 request.ExtraData.Add("tab", "homekey");
                 request.ExtraData.Add("back", Launcher);
+                // (1.3.16) a new request each time: APL TV 2.2.1 and later look for a changed one while in front, the event
+                // that says it was opened again not always coming (a Samsung M8)
+                request.ExtraData.Add("at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString());
                 AppControl.SendLaunchRequest(request);
                 Note("Home in APL TV: to APL TV's Home page");
                 return true;

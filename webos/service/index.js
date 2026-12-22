@@ -390,6 +390,9 @@ function watchApps() {
    launcher stays smooth. Settings › Apps › Close Unused Apps turns it off (service "idle"). */
 var idleOn = true, bgSince = {}, hidden = {}, frontApp = "";
 var NEVER_CLOSE = /^(com\.knikt\.apllauncher|com\.webos\.app\.(home|livetv|hdmi\d*|inputcommon|livemenu|firstuse-overlay|.*systemui.*|airplay|screensaver|tvhotkey)|airplay)$/;
+/* (1.3.16) Keep APL TV Open (#88), on unless the launcher says otherwise (service "idle", keepApltv): APL TV comes
+   back at once from the launcher instead of starting over */
+var keepApltv = true, APLTV = "com.knikt.apltv";
 var PRELOADED = { "com.webos.app.lgchannels": 1 };
 function idleLife(id, ev) {
     if (!id) return;
@@ -418,7 +421,7 @@ function idleTick() {
             var now = Date.now();
             apps.forEach(function (a) {
                 var id = String(a.id || "");
-                if (!id || id === frontApp || NEVER_CLOSE.test(id) || busy[id]) return;
+                if (!id || id === frontApp || NEVER_CLOSE.test(id) || (keepApltv && id === APLTV) || busy[id]) return;
                 if (!(id in bgSince)) { bgSince[id] = now; if (PRELOADED[id]) hidden[id] = true; return; }   // first seen behind: counted from now
                 var limit = hidden[id] ? 60000 : 10 * 60000;
                 if (now - bgSince[id] < limit) return;
@@ -434,7 +437,6 @@ function idleTick() {
    pressed in: APL TV, with "Home in APL TV" on (the launcher's setting), goes to its own Home page instead. homeFrom is
    the last app in front other than LG's Home page and panels; the launcher in front, or that app closed, clears it. */
 var homeFrom = "", apltvHome = true;
-var APLTV = "com.knikt.apltv";
 function homeLife(id, ev) {
     if (ev === "foreground") { if (id === APP) homeFrom = ""; else if (!NOT_AN_APP.test(id)) homeFrom = id; }
     else if ((ev === "close" || ev === "stop") && id === homeFrom) homeFrom = "";
@@ -479,6 +481,7 @@ service.register("homeKey", function (message) {
 service.register("idle", guard(function (message) {
     var p = message.payload || {};
     if (typeof p.on === "boolean") idleOn = p.on;
+    if (typeof p.keepApltv === "boolean") keepApltv = p.keepApltv;
     message.respond({ returnValue: true, on: idleOn, root: ROOT });
 }));
 if (ROOT) {

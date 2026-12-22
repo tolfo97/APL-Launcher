@@ -594,8 +594,9 @@
         B.setNativePref("catchHome", sys.pref("catchHome") ? "1" : "0");
         B.setNativePref("apltvHome", sys.pref("apltvHome") !== false ? "1" : "0");
         B.setNativePref("startApp", sys.pref("startApp") === "apltv" ? "apltv" : "launcher");
+        B.setNativePref("keepApltv", sys.pref("keepApltv") !== false ? "1" : "0");     // (1.3.16) #88
     }
-    ["pauseKey", "idleClose", "homeReturn", "catchHome", "apltvHome", "startApp"].forEach(function (k) { sys.onPref(k, syncNative); });
+    ["pauseKey", "idleClose", "homeReturn", "catchHome", "apltvHome", "startApp", "keepApltv"].forEach(function (k) { sys.onPref(k, syncNative); });
     syncNative();
 
     /* ---------- the apps ---------- */
@@ -646,7 +647,9 @@
     listen("packages", function () { if (pkgListener && pkgListener.oninstalled) pkgListener.oninstalled(); });
 
     function freeMemory() {
-        var ids = ((APL.allApps && APL.allApps()) || []).filter(function (a) { return !a.virtual; }).map(function (a) { return a.id; });
+        // (1.3.16) not APL TV with Keep APL TV Open (#88)
+        var keepTv = sys.pref("keepApltv") !== false;
+        var ids = ((APL.allApps && APL.allApps()) || []).filter(function (a) { return !a.virtual && !(keepTv && a.id === "com.knikt.apltv"); }).map(function (a) { return a.id; });
         var r = json(B.freeMemory(JSON.stringify(ids)), {});
         // Android doesn't say which of them were open: what was freed tells
         toast(r.freed > 0 ? T("{mb} MB freed", { mb: r.freed }) : T("Nothing to free: the apps in the background were already closed."), true);
@@ -683,8 +686,45 @@
 
     /* ---------- APL.platform: the few places where launcher.js and controlcenter.js ask ---------- */
     var homeName = String(B.systemHomeName() || "") || T("Home Screen of the device");
+    /* ---------- a weak graphics chip: LG's light drawing path (launcher.css, LITE GPU) ----------
+       A Mali-400/450/470 (OpenGL ES 2 only), or 1 GB of memory: the GPU is the limit, not the processor
+       (a TCL, Android 9: every frame late). "apl.litegpu" in the page's storage forces it: 1 on, 0 off. */
+    var LITE = (function () {
+        try {
+            var force = global.localStorage && global.localStorage.getItem("apl.litegpu");
+            if (force === "1" || force === "0") return force === "1";
+            if (global.navigator.deviceMemory && global.navigator.deviceMemory <= 1) return true;
+            var c = document.createElement("canvas"), gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+            if (!gl) return true;
+            var info = gl.getExtension("WEBGL_debug_renderer_info");
+            var r = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+            var lose = gl.getExtension("WEBGL_lose_context");
+            if (lose) lose.loseContext();
+            return /Mali-(4\d\d|T6)|Adreno \(TM\) [23]\d\d|PowerVR SGX|VideoCore IV/i.test(r);
+        } catch (e) { return false; }
+    })();
+    if (LITE) document.documentElement.className += " is-litegpu";
+
+    /* The scrim drawn at a quarter of its size, then scaled up, and its top band a layer of its own
+       (launcher.css, LITE GPU): as webos.js scrimUp */
+    if (LITE) (function () {
+        function scrimUp() {
+            var s = document.querySelector(".scrim");
+            if (!s) return;
+            if (!document.querySelector(".scrim-top")) {
+                var band = document.createElement("div");
+                band.className = "scrim-top";
+                s.parentNode.insertBefore(band, s);
+            }
+            global.requestAnimationFrame(function () { global.setTimeout(function () { s.classList.add("is-up"); }, 300); });
+        }
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scrimUp); else scrimUp();
+    })();
+
     APL.platform = {
         name: "android",
+        focusLayers: LITE,                    // a tile's focus shadow and sheen as layers (launcher.js focusFx), as on LG
+        lightGpu: LITE,                       // the backdrop waits for the focus to settle (launcher.js onFocus)
         trailerRelay: "https://apl.app/yt.html",     // the trailer through a page with an https origin (yt.html, Web.kt; #56)
         /* Apple's Aerial videos (screensaver.js): relayed by the app (AerialRelay.kt), Apple's server being https only
            with a certificate most devices don't know. An older APK without it: straight from Apple. */
@@ -894,6 +934,9 @@
             if (info.canClose) {
                 apps.children.push({ type: "toggle", label: T("Close Unused Apps"), key: "idleClose",
                     desc: T("An app left in the background for more than 10 minutes is closed by Android (through the remote buttons, Accessibility). The app in front, music playing in the background and the launcher are never closed.") });
+                // (1.3.16) #88
+                apps.children.push({ type: "toggle", label: APL.t("Keep APL TV Open"), key: "keepApltv",
+                    desc: T("APL TV stays open behind the launcher, so it comes back at once where you left it. Close Unused Apps and Free Up Memory leave it alone.") });
                 apps.children.push(action(T("Free Up Memory"), freeMemory,
                     T("Asks Android to close the apps left in the background. They reopen normally, but start over from the beginning."), "reset"));
             }

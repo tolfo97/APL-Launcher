@@ -143,6 +143,7 @@ namespace APL.Setup
         {
             var keys = Saved.Keys();
             SetKeys(keys);
+            Vetro.TypedPort = Saved.VetroPort();       // (1.3.16) a port typed last time is asked first (#75)
             ipBox.Text = Saved.TvIp();
             recheck.Start();
         }
@@ -160,8 +161,7 @@ namespace APL.Setup
             return g;
         }
 
-        // ================= views =================
-
+        // ================= views ==========
         internal void ShowView(string v)
         {
             Ui.Show(formView, v == "form");
@@ -176,8 +176,7 @@ namespace APL.Setup
             UpdateActions();
         }
 
-        // ================= screen: IP, Vetro status, scan =================
-
+        // ================= screen: IP, Vetro status, scan ==========
         private void OnIpChanged()
         {
             Main.Ip = ipBox.Text.Trim();
@@ -269,7 +268,41 @@ namespace APL.Setup
                 vetroText.Text = T("Vetro is not responding");
                 Ui.Rich(vetroHelp, T("Vetro is required. Check that the screen is on and that Vetro is installed on it. [How to install Vetro]({0})", VetroGuide));
                 Ui.Show(vetroHelp, true);
+                RenderPortBox();
             }
+        }
+
+        /// <summary>(1.3.16) Vetro built with a port the search does not try (#75): typed here, asked first from then on,
+        /// and sent to the TV with the keys (js/keys.local.js vetroPort), where the launcher's service tries it first.</summary>
+        private void RenderPortBox()
+        {
+            Ui.Show(pairPanel, true);
+            pairPanel.Children.Add(Ui.Text(T("Vetro uses another port? Its own app on the screen shows it. Type it here:"), "Secondary", new Thickness(0, 0, 0, 6)));
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var portBox = new TextBox { Tag = T("Port"), Width = 120, MaxLength = 5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            if (Vetro.TypedPort > 0) portBox.Text = Vetro.TypedPort.ToString();
+            var error = Ui.Text("", "Secondary", new Thickness(0, 6, 0, 0));
+            error.Foreground = Ui.Brush("Red");
+            Ui.Show(error, false);
+            Action tryPort = () =>
+            {
+                int p;
+                if (!int.TryParse(portBox.Text.Trim(), out p) || !Vetro.ValidPort(p))
+                {
+                    error.Text = T("A port is a number between 1024 and 65535.");
+                    Ui.Show(error, true);
+                    return;
+                }
+                Vetro.TypedPort = p;
+                Saved.SaveVetroPort(p);
+                Main.VetroChecked = false;
+                CheckVetro(false);
+            };
+            row.Children.Add(portBox);
+            row.Children.Add(Ui.Button(T("Try This Port"), "Primary", () => tryPort()));
+            portBox.KeyDown += (s, e) => { if (e.Key == System.Windows.Input.Key.Enter) tryPort(); };
+            pairPanel.Children.Add(row);
+            pairPanel.Children.Add(error);
         }
 
         /// <summary>The pairing card: a button that shows the code on the screen, then a box for it.</summary>
@@ -397,8 +430,7 @@ namespace APL.Setup
             }
         }
 
-        // ================= this PC (install.ps1 -CheckOnly) =================
-
+        // ================= this PC (install.ps1 -CheckOnly) ==========
         internal void OnScriptsReady() { RunCheck(); }
 
         private async void RunCheck()
@@ -538,8 +570,7 @@ namespace APL.Setup
             pcRows.Children.Add(g);
         }
 
-        // ================= options =================
-
+        // ================= options ==========
         internal TextBox AddSite(string name, string url)
         {
             var g = new Grid { Margin = new Thickness(0, 0, 0, 8) };
@@ -590,8 +621,7 @@ namespace APL.Setup
             return list;
         }
 
-        // ================= install =================
-
+        // ================= install ==========
         private bool CanInstall
         {
             get { return Main.ScreenReady && TizenOk && CertOk && Main.Runner.Root != null && !Main.Runner.Busy; }
@@ -733,8 +763,7 @@ namespace APL.Setup
             ShowView("finish");
         }
 
-        // ================= finish: hand the buttons to APL Overlay =================
-
+        // ================= finish: hand the buttons to APL Overlay ==========
         private async void Remap()
         {
             if (Main.Runner.Busy || !Main.ScreenReady) return;
