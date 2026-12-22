@@ -83,9 +83,9 @@ $version = ([regex]::Match($configText, '<widget[^>]*\sversion="([^"]+)"')).Grou
 $keys = Join-Path $work "js\keys.local.js"
 $tmdb = ""
 $launcherKeys = Join-Path $LauncherDir "js\keys.local.js"
-if (-not (Test-Path -LiteralPath $launcherKeys)) { $launcherKeys = Join-Path $env:APPDATA "APL-Launcher\keys.local.js" }
-if (Test-Path -LiteralPath $launcherKeys) {
-    $tmdb = ([regex]::Match([IO.File]::ReadAllText($launcherKeys), 'tmdb\s*:\s*"([A-Za-z0-9]*)"')).Groups[1].Value
+$launcherKeysText = if (Test-Path -LiteralPath $launcherKeys) { [IO.File]::ReadAllText($launcherKeys) } else { Get-SavedKeysText }
+if ($launcherKeysText) {
+    $tmdb = ([regex]::Match($launcherKeysText, 'tmdb\s*:\s*"([A-Za-z0-9]*)"')).Groups[1].Value
 }
 $keysText = if (Test-Path -LiteralPath $keys) { [IO.File]::ReadAllText($keys) } else { "" }
 if ($keysText -match '(?m)^\s*tmdb:\s*"[^"]*",?\s*$') { $keysText = [regex]::Replace($keysText, '(?m)^(\s*tmdb:\s*)"[^"]*"', ('$1"' + $tmdb + '"')) }

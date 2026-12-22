@@ -98,6 +98,45 @@ function Save-TvIp([string]$Ip, [string]$Name = "tv-ip.txt") {
     [IO.File]::WriteAllText((Join-Path $d $Name), $Ip)
 }
 
+# The saved API keys, remembered on this PC so the next install prefills them.
+# They live in %APPDATA%\APL-Launcher\setup-keys.dat, encrypted for this Windows
+# user (DPAPI, like setup-secrets.dat): the blob of exactly the keys.local.js
+# text, the same store Aurora Setup reads and writes (installer\Saved.cs).
+# The plain keys.local.js older versions kept there is legacy: reading it
+# migrates it into setup-keys.dat and deletes the plain copy. The
+# keys.local.js inside the launcher folder is the package source for the TV
+# and is a different file. Values are never written to the log.
+function Save-SavedKeysText([string]$Text) {
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $d = Join-Path $env:APPDATA "APL-Launcher"
+        New-Item -ItemType Directory -Force -Path $d | Out-Null
+        $blob = [System.Security.Cryptography.ProtectedData]::Protect(
+            [Text.Encoding]::UTF8.GetBytes($Text), $null, 'CurrentUser')
+        [IO.File]::WriteAllBytes((Join-Path $d "setup-keys.dat"), $blob)
+        $legacy = Join-Path $d "keys.local.js"
+        if (Test-Path -LiteralPath $legacy) { Remove-Item -LiteralPath $legacy -Force }
+        return $true
+    } catch { return $false }   # no DPAPI, no plain fallback: the install goes on, only the prefill is lost
+}
+function Get-SavedKeysText {
+    $d = Join-Path $env:APPDATA "APL-Launcher"
+    $legacy = Join-Path $d "keys.local.js"
+    if (Test-Path -LiteralPath $legacy) {
+        $text = [IO.File]::ReadAllText($legacy)
+        Save-SavedKeysText $text | Out-Null   # migrates and deletes the plain copy; on failure it stays
+        return $text
+    }
+    $dat = Join-Path $d "setup-keys.dat"
+    if (-not (Test-Path -LiteralPath $dat)) { return $null }
+    try {
+        Add-Type -AssemblyName System.Security -ErrorAction Stop
+        $bytes = [System.Security.Cryptography.ProtectedData]::Unprotect(
+            [IO.File]::ReadAllBytes($dat), $null, 'CurrentUser')
+        return [Text.Encoding]::UTF8.GetString($bytes)
+    } catch { return $null }   # another Windows user's store: left as it is, reads as no keys
+}
+
 function Test-TvIp {
     param([string]$Ip)
     if ($Ip -notmatch '^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$') {

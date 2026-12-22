@@ -1127,6 +1127,7 @@
     /* ---------- Fase 2: the local-network inbox (Samsung/Vetro) ---------- */
     var INBOX_FILE = "/opt/usr/home/owner/share/aurora-package-inbox.json";
     var inboxBusy = false, inboxShowing = false;
+    var inboxTimer = 0, inboxFails = 0;     // poll cadence: see inboxPoll below
     function inboxAvailable() {
         return !!(APL.sys && APL.sys.exec && !APL.sys.PREVIEW && !APL.platform &&
                   !(APL.sys.noVetro && APL.sys.noVetro()));
@@ -1167,7 +1168,7 @@
                         (APL.screensaver && APL.screensaver.isActive && APL.screensaver.isActive()))) return;
         inboxBusy = true;
         APL.sys.exec("head -c 262144 " + INBOX_FILE + " 2>/dev/null").then(function (r) {
-            inboxBusy = false;
+            inboxBusy = false; inboxFails = 0;
             var text = String((r && r.output) || "").replace(/^\s+|\s+$/g, "");
             if (!text) {
                 if (manual && APL.toast) APL.toast(t("No package waiting from the local network. In Aurora Setup, choose this TV and send the package; it appears here for your confirmation."));
@@ -1198,15 +1199,38 @@
                                 applyPackageFlow(box.parsed);
                             } }] });
         }, function () {
-            inboxBusy = false;
+            inboxBusy = false; inboxFails++;
             if (manual && APL.toast) APL.toast(t("Vetro is not responding (open Vetro once on the screen)"));
         });
     }
     /* Poll while the launcher is in front: cheap (one cat), and the alert
-       only ever appears here, in front of the person with the remote. */
-    if (global.setInterval) {
-        global.setTimeout(function () { checkInbox(false); }, 8000);
-        global.setInterval(function () { checkInbox(false); }, 20000);
+       only ever appears here, in front of the person with the remote.
+       The cadence is a chain, not a fixed interval, so it can back off
+       where polling cannot help: hidden behind an app it waits a minute
+       (coming back to the front checks at once, below), and a Vetro that
+       keeps failing is asked 20 s, 40 s, 80 s… up to five minutes apart
+       instead of being poked every twenty seconds all evening. In front
+       with Vetro answering — the case a package is being sent in — it
+       stays at twenty seconds, empty inbox or not: promptness there is
+       the feature. An alert or the screen saver in front also keeps the
+       twenty seconds, so the package is offered soon after they close. */
+    function inboxPoll() {
+        inboxTimer = 0;
+        var hidden = !!(global.document && global.document.hidden);
+        if (!hidden) checkInbox(false);
+        var delay = hidden ? 60000
+            : inboxFails < 2 ? 20000
+            : Math.min(20000 * Math.pow(2, inboxFails - 1), 300000);
+        inboxTimer = global.setTimeout(inboxPoll, delay);
+    }
+    if (global.setTimeout) {
+        inboxTimer = global.setTimeout(inboxPoll, 8000);
+        if (global.document && global.document.addEventListener)
+            global.document.addEventListener("visibilitychange", function () {
+                if (global.document.hidden || !inboxTimer) return;
+                global.clearTimeout(inboxTimer);
+                inboxTimer = global.setTimeout(inboxPoll, 1000);   // back in front: a waiting package shows now
+            });
     }
     function tryRestore() {
         var text = String(fieldEl.value || "");

@@ -217,9 +217,9 @@ $given = @('Tmdb', 'YouTube', 'Fanart', 'Trakt', 'TraktSecret', 'Football', 'Spo
     Where-Object { $PSBoundParameters.ContainsKey($_) }
 $k = @{ tmdb = $Tmdb; youtube = $YouTube; fanart = $Fanart; trakt = $Trakt; traktsecret = $TraktSecret
         football = $Football; spotify = $Spotify; omdb = $Omdb; anilist = $AniList; opensubtitles = $OpenSubtitles }
-$keysSaved = Join-Path $env:APPDATA "APL-Launcher\keys.local.js"
-if (-not $given -and (Test-Path -LiteralPath $keysSaved)) {
-    $txt = [IO.File]::ReadAllText($keysSaved)
+$savedKeysText = Get-SavedKeysText
+if (-not $given -and $savedKeysText) {
+    $txt = $savedKeysText
     foreach ($n in $keyNames) { $m = [regex]::Match($txt, "\b$n\s*:\s*`"([A-Za-z0-9._-]+)`""); if ($m.Success) { $k[$n] = $m.Groups[1].Value } }
 }
 foreach ($n in $keyNames) {
@@ -227,17 +227,16 @@ foreach ($n in $keyNames) {
     if ($v.Length -ge 8) { $keyArgs += @('--es', $n, $v) }
 }
 if ($given) {
-    # The Setup's saved copy (%APPDATA%\APL-Launcher, the old folder name kept for compatibility):
+    # The Setup's saved copy (%APPDATA%\APL-Launcher\setup-keys.dat, DPAPI, lib.ps1):
     # written from what was given, so the next install prefills every key. Sites are Samsung/LG only.
     $clean = { param($v) ("" + $v) -replace '[^A-Za-z0-9._-]', '' }
     $sites = '[]'   # websites as apps are Samsung/LG only: keep the ones a previous install saved
-    if (Test-Path -LiteralPath $keysSaved) {
-        $m = [regex]::Match([IO.File]::ReadAllText($keysSaved), 'webApps\s*:\s*(\[.*?\])', 'Singleline')
+    if ($savedKeysText) {
+        $m = [regex]::Match($savedKeysText, 'webApps\s*:\s*(\[.*?\])', 'Singleline')
         if ($m.Success) { $sites = $m.Groups[1].Value }
     }
     $saved = "window.APL_KEYS = {`r`n" + (($keyNames | ForEach-Object { "    $_`: `"$(& $clean $k[$_])`"" }) -join ",`r`n") + ",`r`n    webApps: $sites`r`n};`r`n"
-    New-Item -ItemType Directory -Force -Path (Split-Path $keysSaved -Parent) | Out-Null
-    [IO.File]::WriteAllText($keysSaved, $saved, (New-Object Text.UTF8Encoding($false)))
+    Save-SavedKeysText $saved | Out-Null
 }
 if ($keyArgs.Count) {
     $r = Adb (@('-s', $serial, 'shell', 'am', 'broadcast', '-a', 'com.knikt.apllauncher.SET_KEYS', '-n', "$AppId/.KeysReceiver") + $keyArgs)

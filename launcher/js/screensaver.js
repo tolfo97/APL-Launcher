@@ -1025,6 +1025,7 @@
 
     // The Control Center over the apps (LG, webos.js) is a page of its own: never a screen saver there
     if (!APL.ccOverlay) setInterval(function () {
+        if (document.hidden) return;        // behind an app: visibilitychange restarts the idle count on return
         var delay = sys.pref("screensaverDelay");
         // Only with the launcher really in front: an app over it can leave the page "visible", and the
         // screen saver would then greet the return to the Home Screen
@@ -1198,7 +1199,18 @@
                document.visibilityState !== "hidden" && !active && !APL.ccOverlay &&
                !(APL.trailer && APL.trailer.playing && APL.trailer.playing());
     }
+    /* The check is a chain, not a fixed two-second interval: two seconds is
+       for the transitions that matter (a trailer starting, the saver ending,
+       coming back from an app), which only exist while the video wallpaper
+       is the chosen one and the page is in front. When it cannot start at
+       all — another wallpaper, the Control Center page, a preview without
+       video, or the page hidden behind an app — it asks again in thirty
+       seconds, and the events that change that (the wallpaper choice, the
+       profile, visibility) call it at once below, so nothing waits on the
+       slow cadence. */
+    var homeTimer = 0;
     function homeCheck() {
+        if (homeTimer) { clearTimeout(homeTimer); homeTimer = 0; }
         var want = homeWanted();
         if (want && !home.on && now() >= home.pausedAt) {
             if (!home.el) homeBuild();
@@ -1208,8 +1220,14 @@
         } else if (!want && home.on) {
             homeStop();
         }
+        var canStart = !APL.ccOverlay && !sys.PREVIEW_NO_VIDEO &&
+                       document.visibilityState !== "hidden" &&
+                       !!(APL.wallpapers && APL.wallpapers.isVideo && APL.wallpapers.isVideo());
+        homeTimer = setTimeout(homeCheck, canStart ? 2000 : 30000);
     }
-    setInterval(homeCheck, 2000);
+    homeTimer = setTimeout(homeCheck, 2000);
     document.addEventListener("visibilitychange", homeCheck);
+    if (sys.onPref) { sys.onPref("shelfWall", homeCheck); sys.onPref("shelfArt", homeCheck); }
+    if (sys.profiles && sys.profiles.onChange) sys.profiles.onChange(homeCheck);
     APL.homeAerial = { check: homeCheck, isOn: function () { return home.on; } };
 })(window);

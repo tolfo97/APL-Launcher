@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -57,7 +58,16 @@ namespace APL.Setup
     /// <summary>What the scripts saved in %APPDATA%\APL-Launcher, read to prefill the form. The app itself only
     /// writes the TV chosen on its first page (setup-platform.txt) and the LG Home choice (setup-lg-home.txt).
     /// The folder keeps its old name on purpose: the saved keys, the TV addresses and the choices of every
-    /// earlier install are in it, and renaming it would lose them.</summary>
+    /// earlier install are in it, and renaming it would lose them.
+    ///
+    /// The API keys live in setup-keys.dat, encrypted for this Windows user (DPAPI, like
+    /// setup-secrets.dat and vetro-keys.dat): the DPAPI blob of exactly the keys.local.js
+    /// text, so this file and scripts\lib.ps1 (Get-/Save-SavedKeysText) read and write the
+    /// same store. The plain keys.local.js older versions kept here is legacy: whoever
+    /// reads it first (this app or a script) migrates it into setup-keys.dat and deletes
+    /// the plain copy. The keys.local.js inside the launcher folder is a different file —
+    /// the package source the build packs for the TV — and stays plain by construction;
+    /// install.ps1 deletes the copy it generated once a Setup-driven install ends.</summary>
     internal static class Saved
     {
         private static readonly string Dir = Path.Combine(
@@ -146,15 +156,59 @@ namespace APL.Setup
             catch { return ""; }
         }
 
+        private static string KeysDatPath { get { return Path.Combine(Dir, "setup-keys.dat"); } }
+        private static string LegacyKeysPath { get { return Path.Combine(Dir, "keys.local.js"); } }
+
+        /// <summary>The saved keys text, or null when none is saved. A legacy plain
+        /// keys.local.js wins over the encrypted store (an older script may have just
+        /// written it), is migrated into setup-keys.dat and deleted; if the migration
+        /// write fails the plain file is kept, so no key is lost to a failed move.
+        /// An encrypted store that does not decrypt (another Windows user) is left
+        /// exactly as it is and reads as "no keys saved".</summary>
+        private static string KeysText()
+        {
+            try
+            {
+                if (File.Exists(LegacyKeysPath))
+                {
+                    string js = File.ReadAllText(LegacyKeysPath, Encoding.UTF8);
+                    try
+                    {
+                        WriteKeysText(js);
+                        File.Delete(LegacyKeysPath);
+                        Log.Info("saved api keys moved to the encrypted store (setup-keys.dat)");
+                    }
+                    catch (Exception ex) { Log.Error("keys.local.js migration", ex); }
+                    return js;
+                }
+                if (!File.Exists(KeysDatPath)) return null;
+                return Encoding.UTF8.GetString(
+                    ProtectedData.Unprotect(File.ReadAllBytes(KeysDatPath), null, DataProtectionScope.CurrentUser));
+            }
+            catch (Exception ex) { Log.Error("setup-keys.dat", ex); return null; }
+        }
+
+        /// <summary>Encrypts the keys text into setup-keys.dat and removes any legacy
+        /// plain copy. Throws on failure; the text is never logged.</summary>
+        private static void WriteKeysText(string js)
+        {
+            Directory.CreateDirectory(Dir);
+            string tmp = KeysDatPath + ".tmp";
+            File.WriteAllBytes(tmp, ProtectedData.Protect(
+                Encoding.UTF8.GetBytes(js), null, DataProtectionScope.CurrentUser));
+            if (File.Exists(KeysDatPath)) File.Delete(KeysDatPath);
+            File.Move(tmp, KeysDatPath);
+            if (File.Exists(LegacyKeysPath)) File.Delete(LegacyKeysPath);
+        }
+
         internal static SavedKeys Keys()
         {
             var k = new SavedKeys();
             try
             {
-                string f = Path.Combine(Dir, "keys.local.js");
-                if (!File.Exists(f)) return k;
+                string js = KeysText();
+                if (js == null) return k;
                 // window.APL_KEYS = { tmdb: "…", youtube: "…", …, webApps: [{ name: "…", url: "…" }] };
-                string js = File.ReadAllText(f, Encoding.UTF8);
                 foreach (var def in KeyDefs.All) k.Set(def.Id, Field(js, def.Id));
                 var list = Regex.Match(js, @"webApps\s*:\s*\[(.*?)\]", RegexOptions.Singleline);
                 if (list.Success)
@@ -166,14 +220,14 @@ namespace APL.Setup
                     }
                 }
             }
-            catch (Exception ex) { Log.Error("keys.local.js", ex); }
+            catch (Exception ex) { Log.Error("setup-keys.dat", ex); }
             return k;
         }
 
         /// <summary>Writes imported API keys (configuration package, 1.99.63) into
-        /// keys.local.js, merging over what is saved: the sites as apps and the
+        /// the encrypted store, merging over what is saved: the sites as apps and the
         /// AniList token already on this PC stay (the token never travels in a
-        /// code, so an import must not erase it). Same file shape the install
+        /// code, so an import must not erase it). Same text shape the install
         /// scripts write; values are never logged.</summary>
         internal static void SaveKeysMerge(Dictionary<string, string> incoming)
         {
@@ -181,7 +235,6 @@ namespace APL.Setup
             var k = Keys();
             foreach (var kv in incoming)
                 if (kv.Key != "anilist") k.Set(kv.Key, KeyClean.Clean(kv.Key, kv.Value));
-            Directory.CreateDirectory(Dir);
             var sb = new StringBuilder();
             sb.Append("window.APL_KEYS = {\r\n");
             foreach (var def in KeyDefs.All)
@@ -194,11 +247,7 @@ namespace APL.Setup
                   .Append(", url: ").Append(Json.Quote(k.Sites[i].Url)).Append(" }");
             }
             sb.Append("]\r\n};\r\n");
-            string tmp = Path.Combine(Dir, "keys.local.js.tmp");
-            File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
-            string f = Path.Combine(Dir, "keys.local.js");
-            if (File.Exists(f)) File.Delete(f);
-            File.Move(tmp, f);
+            WriteKeysText(sb.ToString());
             Log.Info("api keys saved from a configuration code (" + incoming.Count + " keys)");
         }
 

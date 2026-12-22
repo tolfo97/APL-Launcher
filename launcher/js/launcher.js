@@ -1816,12 +1816,14 @@
 
     function startClock() {
         function tick() {
+            if (document.hidden) return;    // nobody sees it behind an app; the return below repaints at once
             var d = new Date(), h = d.getHours(), m = ((d.getMinutes()) < 10 ? "0" : "") + d.getMinutes();
             var text = APL.sys.pref("clock24") ? ((h) < 10 ? "0" : "") + h + ":" + m : ((h % 12) || 12) + ":" + m;
             if (dom.clock.textContent !== text) dom.clock.textContent = text;
         }
         tick();
         setInterval(tick, 10000);
+        document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
         APL.sys.onPref("clock24", tick);
     }
 
@@ -1998,7 +2000,9 @@
         APL.sys.onPref("weatherPlace", applyTheme);      // the automatic theme follows the weather's city
         APL.sys.onPref("appsPerRow", function () { sizes(); render(); layout(); });
         APL.sys.profiles.onChange(applyTheme);
-        setInterval(applyTheme, 60000);
+        /* The automatic theme follows the hour, but only in front: behind an app
+           the minute tick is skipped and the visibility return below applies it. */
+        setInterval(function () { if (!document.hidden) applyTheme(); }, 60000);
         /* The code runs: boot.js keeps this version. Said here rather than once the apps are listed (#70): at
            power-on with Start on APL Launcher, the screen starts the launcher in the background and freezes it,
            listing the apps then took more than boot.js's 15 s, and the update was set aside for good, back to the
@@ -2587,6 +2591,7 @@
         // An app opens over the Home Screen: coming back, it is at rest again, not still in full screen
         if (document.hidden) { if (mode === "full") setMode("shelf"); return; }
         lastShown = Date.now();
+        applyTheme();       // the hour may have crossed the theme boundary while an app was in front
         hideVeil();
         setTimeout(function () { bootCleanup(8); }, 25000);
         if (switcherOnShow) { switcherOnShow = false; if (APL.switcher) APL.switcher.open(); }

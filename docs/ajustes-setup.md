@@ -13,9 +13,11 @@ Em `%APPDATA%\APL-Launcher\` (a pasta mantém o nome antigo de propósito):
 - **`setup-secrets.dat`** — só o token do Home Assistant, criptografado para o
   usuário do Windows (DPAPI, como as chaves de pareamento do Vetro). Nunca vai
   para log, nunca entra no JSON.
-- As **chaves de API** continuam onde já estavam (`keys.local.js`, escrito pelos
-  scripts de instalação com a limpeza/validação da 1.99.59); não são duplicadas
-  aqui.
+- **`setup-keys.dat`** — as **chaves de API** e os sites, criptografados para o
+  usuário do Windows (DPAPI): o mesmo texto do antigo `keys.local.js`, que é
+  migrado para cá e apagado na primeira leitura. Setup e scripts de instalação
+  compartilham esse arquivo (limpeza/validação da 1.99.59); as chaves não são
+  duplicadas no JSON.
 
 ## Formato do `setup-settings.json`
 

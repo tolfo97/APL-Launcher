@@ -33,7 +33,7 @@ APL Launcher Setup starts with **Your TV**: Samsung, LG or Android TV, and wheth
 
 Nothing else is installed on the screen. Vetro is required: **Install** stays off until the screen answers.
 
-Your keys and websites stay on your PC (`%APPDATA%\APL-Launcher\keys.local.js`) and are never uploaded to GitHub.
+Your keys and websites stay on your PC, encrypted for your Windows user (`%APPDATA%\APL-Launcher\setup-keys.dat`, DPAPI), and are never uploaded to GitHub.
 
 ### No Windows PC: install through Vetro with Python
 
