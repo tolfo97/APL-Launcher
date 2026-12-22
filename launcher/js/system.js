@@ -89,7 +89,7 @@
         saverClockArrange: "stack", saverClockCardContent: "auto",
         saverClockBorderTime: false, saverClockBorderDate: false, saverClockBorderForecast: false, saverClockBorderCard: true,
         ytMine: true,               // TizenTube's Top Shelf: the latest videos of the channels in ytChannels, not the trending list
-        ytChannels: ["Qu4troCoisas", "potentsound", "letrajota", "techworldbr", "manualdomundo", "TalkFlow", "laérciorefundini", "Gorgonoid", "oloopinfinito", "Almanaquex", "omarcelomilos", "MacMagazine", "QuímicaIntegral", "PhoneRepairGuru", "peteraqui", "guiavantgarde", "thenewscc", "gabrieldepinho", "guabirabamatheus", "escolha.segura", "canaltech", "tecmundo", "acfperformance", "cortesdoflow", "GustavoCunhavideos", "5algumacoisa", "negociosemmente", "spinninrecords", "CheffOtto", "upcars", "ChefJuLima", "machomoda", "listentobennett", "obpcivinhema", "EmbrulhaPraViagem", "CazeTV", "AchismosTV"],   // @handles
+        ytChannels: [],             // @handles the viewer adds (Settings/Setup); empty on a new install — nobody's channels ship as a default
         liveShelf: true,            //   then the content of the moment (TMDB / YouTube…), then shelfArt
         shelfFamily: true,          //   with nothing for adults in it (liveshelf.js family())
         visualEffects: PREVIEW,     // blur / glass: costly on the screen, off by default
