@@ -103,6 +103,7 @@
                 name: dev ? APL.t(dev.name) : port,
                 sub: dev ? port : tv ? APL.t("Antenna, cable or satellite") : hdmi ? APL.t("Hold OK to choose the device") : s.type === "USBC" || s.type === "DP" ? APL.t("Laptop, Mac, tablet") : "",
                 icon: tv ? "tv" : hdmi ? "hdmi" : s.type === "USBC" || s.type === "DP" ? "usbc" : "source",
+                tile: tv ? "images/apps/tv-antena-tile.png" : hdmi ? "images/apps/hdmi-tile.png" : s.type === "USBC" || s.type === "DP" ? "images/apps/usbc-tile.png" : null,
                 // Samsung number: TV 0, HDMI 1 to 4 = 13 to 16; on the Smart Monitor M8, USB-C is no. 14 ("HDMI 2")
                 sourceType: tv ? 0 : hdmi ? 12 + (s.number || 1) : s.type === "USBC" || s.type === "DP" ? 14 : -1
             };
@@ -127,6 +128,8 @@
     function cardHtml(c) {
         var art = c.device
             ? '<span class="scard__art" style="background-image:url(\'' + asset(c.device.tile) + '\')"></span>'
+            : c.tile
+            ? '<span class="scard__art" style="background-image:url(\'' + asset(c.tile) + '\')"></span>'
             : '<span class="scard__art scard__art--glass"><span class="scard__ico">' + APL.icon(c.icon, 64, 1.7) + '</span></span>';
         return art + '<span class="scard__name"></span><span class="scard__sub"></span>';
     }
@@ -188,7 +191,7 @@
                    sub: c.name, key: "pin" }];
         // Live TV has no device to choose: only its place on the Home Screen
         if (c.type !== "TV") {
-            cards = cards.concat([{ device: null, icon: c.icon, name: APL.t("Nothing Specific"), sub: APL.t("Show “{port}”", { port: c.port }), key: "none" }])
+            cards = cards.concat([{ device: null, icon: c.icon, tile: c.tile, name: APL.t("Nothing Specific"), sub: APL.t("Show “{port}”", { port: c.port }), key: "none" }])
                 .concat(DEVICES.map(function (d) { return { device: d, name: APL.t(d.name), sub: "", key: d.key }; }));
         }
         var cur = (sys.pref("sourceDevices") || {})[c.id], at = 0;
@@ -252,9 +255,9 @@
         if (!ids.length) return [];
         return inputs().filter(function (c) { return ids.indexOf(c.id) !== -1; }).map(function (c) {
             return { id: "apl.source." + c.id, name: c.name, virtual: true, accent: "#2c5cc5", eyebrow: "SOURCE",
-                     tile: c.device ? asset(c.device.tile) : null,
+                     tile: c.device ? asset(c.device.tile) : c.tile ? asset(c.tile) : null,
                      consoleKey: c.device ? c.device.key : null,         // a console: its trending games on the Top Shelf (liveshelf.js)
-                     tileHtml: c.device ? null : '<div class="vtile vtile--sources"><span class="vtile__glyph">' + APL.icon(c.icon, 92, 1.6) + '</span><span class="vtile__name">' + String(c.name || "").replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</span></div>',
+                     tileHtml: c.device || c.tile ? null : '<div class="vtile vtile--sources"><span class="vtile__glyph">' + APL.icon(c.icon, 92, 1.6) + '</span><span class="vtile__name">' + String(c.name || "").replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</span></div>',
                      shelfHtml: '<div class="brandcard__glyph vtile--sources">' + APL.icon(c.icon, 180, 1.3) + '</div>',
                      run: function () { switchTo(c); } };
         });
