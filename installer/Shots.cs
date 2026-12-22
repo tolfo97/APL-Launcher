@@ -123,7 +123,7 @@ namespace APL.Setup
             Shot("09b-optimize-plan-kept", true);
             main.Optimize.SetAsked(3, 14, true);
             var _ = main.Ask(T("Optimize the screen?"), T("It takes a minute or two. Restore undoes it, and uninstalled apps can come back from the App Store."),
-                             T("Optimize"), glyph: "\uE945", tileColor: "Orange", bullets: main.Optimize.ConfirmBullets());
+                             T("Optimize"), glyph: "sparkle", tileColor: "Orange", bullets: main.Optimize.ConfirmBullets());
             Shot("10-optimize-confirm");
             main.HideSheet();
             main.Runner.Fake(T("Optimizing…"));
@@ -141,7 +141,7 @@ namespace APL.Setup
             Shot("13-restore");
             FindIn<CheckBox>(main.Restore.View, "UninstallToggle").IsChecked = true;
             _ = main.Ask(T("Restore the screen?"), T("The screen goes back to Samsung's menus. You can install Aurora again at any time."),
-                         T("Restore and uninstall"), danger: true, glyph: "\uE777", tileColor: "Indigo",
+                         T("Restore and uninstall"), danger: true, glyph: "reset", tileColor: "Indigo",
                          bullets: new[] { T("Home goes back to Samsung"), T("Key interception is turned off"), T("The optimization is undone"), T("Aurora is uninstalled from the screen") });
             Shot("14-restore-confirm");
             main.HideSheet();

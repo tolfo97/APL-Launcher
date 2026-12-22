@@ -64,6 +64,11 @@
     --lg-radius-panel: 48px;
     --lg-radius-card: 36px;
     --lg-radius-row: 999px;
+    /* Icon geometry tokens (Apple pattern, 1.99.75): one radius scale */
+    --radius-icotile: 12px;
+    --radius-tile: 24px;
+    --radius-card: 36px;
+    --radius-pill: 999px;
     --lg-spring: cubic-bezier(0.34, 1.28, 0.64, 1);
     --spring-soft: cubic-bezier(0.22, 1.12, 0.36, 1);  /* 1.99.44: a gentler spring for panels and rows */
     --fx: 0; --fy: 0;   /* 1.99.44: last focus direction (navigation.js), for parallax and sheen */
@@ -732,6 +737,8 @@ html, body {
     color: #fff;
     transition: transform 250ms var(--lg-spring), background 200ms ease, box-shadow 250ms ease;
 }
+.icotile { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-icotile); color: #fff; flex: none; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 8px rgba(0,0,0,0.25); }
+.srow__tile { margin-right: 20px; display: flex; }
 .srow__label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow__value {
     margin-left: 20px;

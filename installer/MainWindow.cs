@@ -93,6 +93,7 @@ namespace APL.Setup
                 host.Children.Add(p.View);
                 if (p == Webos || p == Android) continue;          // reached through Install (InstallKey)
                 var rb = Ui.Find<RadioButton>(Window, "Nav" + char.ToUpperInvariant(p.Key[0]) + p.Key.Substring(1));
+                rb.Tag = Ui.IconGeometry(rb.Tag as string);   // pictogram of the common set, not an icon font
                 nav[p.Key] = rb;
                 string key = p.Key;
                 rb.Checked += (s, e) => ShowPage(key == "install" ? InstallKey : key);

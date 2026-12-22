@@ -32,11 +32,11 @@
         "org.omegatube.app":            { name: "OmegaTube", eyebrow: "VIDEO", live: "youtube" },
         "AquaPlay02.AquaPlay":            { eyebrow: "TELEVISION", live: "trending" },
         "xvvl3S1bvH.TizenBrewStandalone": { name: "TizenBrew",  accent: "#1fb6e6", eyebrow: "APPS", tile: "images/tile-tizenbrew.png", live: "youtube" },
-        "6YLB5zo9te.HotIptv":             { name: "Hot IPTV",   accent: "#ff7a1a", eyebrow: "TELEVISION",   bg: "images/bg-hotiptv.jpg", tile: "images/tile-hotiptv.png", live: "trending" },
+        "6YLB5zo9te.HotIptv":             { name: "Hot IPTV",   accent: "#ff7a1a", eyebrow: "TELEVISION",   tile: "images/tile-hotiptv.png", live: "trending" },
         "org.apps2samsung.overscan":      { name: "Overscan",   accent: "#2b6fff", eyebrow: "BROWSER" },
         "org.tizenhuesync.tv.ui":         { name: "Overscan for Hue", eyebrow: "SMART HOME" },
-        "org.tizen.browser":              { name: "Internet",   accent: "#2b6fff", eyebrow: "BROWSER",      bg: "images/bg-internet.jpg", tile: "images/tile-internet.png" },
-        "org.tizen.browser.wrt":          { name: "Internet",   accent: "#2b6fff", eyebrow: "BROWSER",      bg: "images/bg-internet.jpg", tile: "images/tile-internet.png" },
+        "org.tizen.browser":              { name: "Internet",   accent: "#2b6fff", eyebrow: "BROWSER",      tile: "images/tile-internet.png" },
+        "org.tizen.browser.wrt":          { name: "Internet",   accent: "#2b6fff", eyebrow: "BROWSER",      tile: "images/tile-internet.png" },
         // The same apps on LG TVs (webOS)
         "app.hotiptv":                    { name: "Hot IPTV",   accent: "#ff7a1a", eyebrow: "TELEVISION",   tile: "images/tile-hotiptv.png", live: "trending" },
         "com.webos.app.browser":          { name: "Internet",   accent: "#2b6fff", eyebrow: "BROWSER" }       // its own icon: the Internet tile is Samsung's logo
@@ -92,6 +92,7 @@
     /* Not com.samsung.tv.tvPlusDeeplinker, Samsung TV Plus's entry on Tizen 6.5: launched alone it doesn't
        open TV Plus (#21). The Samsung TV Plus app from the store (HEPsqFNie0.tvplusstandalone) is listed. */
     function isRealApp(id, name) {
+        if (/tvplusdeeplinker/i.test(id)) return false;   // dead alone, see above
         if (FAVORITES.indexOf(id) !== -1 || isTizenTube(id, name)) return true;
         if (PRELOADED.indexOf(id) !== -1) return true;
         if (/^org\.tizen\.browser/.test(id)) return true;
@@ -199,7 +200,7 @@
     /* A single App Store tile: the screen sometimes lists two entries for the Samsung
        store (the store and the old Apps panel). com.samsung.tv.store is kept. */
     function dedupe(apps) {
-        apps = onlyOne(apps, "workspace");
+        apps = onlyOne(onlyOne(apps, "workspace"), "samsungtvplus");
         var stores = apps.filter(function (a) { return STORE_ID.test(a.id); });
         if (stores.length < 2) return apps;
         var keep = stores.filter(function (a) { return a.id === "com.samsung.tv.store"; })[0] || stores[0];

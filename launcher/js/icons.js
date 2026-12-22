@@ -1,5 +1,6 @@
 /* ============================================================
-   icons.js — line pictograms, in the spirit of SF Symbols.
+   icons.js — line pictograms drawn to the Apple pattern (SF Symbols weight and
+   corners as reference, no Apple assets). One set for TV and Setup.
    APL.icon("wifi", 40) -> SVG string (color = currentColor).
    ============================================================ */
 (function (global) {
@@ -32,7 +33,7 @@
         display:    '<rect x="2.5" y="4" width="19" height="13" rx="2.2"/><path d="M8 21h8M12 17v4"/>',
         airplay:    '<path d="M6 17H4.5a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H18"/><path d="M12 14.5 17 21H7z"/>',
         remote:     '<rect x="8" y="2.5" width="8" height="19" rx="4"/><circle cx="12" cy="7.2" r="1.7"/><path d="M12 12.2v.01M12 15.2v.01M12 18.2v.01"/>',
-        apps:       '<rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>',
+        apps:       '<rect x="3" y="3" width="4.6" height="4.6" rx="1.3"/><rect x="9.7" y="3" width="4.6" height="4.6" rx="1.3"/><rect x="16.4" y="3" width="4.6" height="4.6" rx="1.3"/><rect x="3" y="9.7" width="4.6" height="4.6" rx="1.3"/><rect x="9.7" y="9.7" width="4.6" height="4.6" rx="1.3"/><rect x="16.4" y="9.7" width="4.6" height="4.6" rx="1.3"/><rect x="3" y="16.4" width="4.6" height="4.6" rx="1.3"/><rect x="9.7" y="16.4" width="4.6" height="4.6" rx="1.3"/><rect x="16.4" y="16.4" width="4.6" height="4.6" rx="1.3"/>',
         globe:      '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
         sliders:    '<path d="M4 6h9.5M18.5 6H20M4 12h3.5M12.5 12H20M4 18h11.5M20 18h0"/><circle cx="16" cy="6" r="2.2"/><circle cx="10" cy="12" r="2.2"/><circle cx="18" cy="18" r="2.2"/>',
         info:       '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/>',
@@ -65,13 +66,58 @@
         chevron:    '<path d="M9 5l7 7-7 7"/>',
         external:   '<path d="M9 5h10v10"/><path d="M19 5 7.5 16.5"/><path d="M5 9v10h10"/>',
         check:      '<path d="M5 12.5l4.5 4.5L19 7"/>',
+        play:       '<path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z" fill="currentColor" stroke-linejoin="round"/>',
+        home:       '<path d="M4 11.2 12 4l8 7.2"/><path d="M6.2 9.6V20h11.6V9.6"/><path d="M10 20v-5.2h4V20"/>',
+        ball:       '<circle cx="12" cy="12" r="8.6"/><path d="M12 8.2l2.7 2-1 3.2h-3.4l-1-3.2z"/><path d="M12 3.4v4.8M20.1 9.3l-5.4.9M17.2 18.6l-3.5-5.2M6.8 18.6l3.5-5.2M3.9 9.3l5.4.9"/>',
+        film:       '<rect x="3" y="5" width="18" height="14" rx="2.2"/><path d="M7.5 5v14M16.5 5v14M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/>',
+        newspaper:  '<path d="M5 5h12v14H6.5A1.5 1.5 0 0 1 5 17.5z"/><path d="M17 9h2.5v8.5a1.5 1.5 0 0 1-1.5 1.5"/><path d="M8 8.5h6M8 12h6M8 15.5h4"/>',
+        star:       '<path d="m12 3.8 2.5 5.2 5.7.7-4.2 3.9 1.1 5.6-5.1-2.8-5.1 2.8 1.1-5.6L3.8 9.7l5.7-.7z"/>',
+        heart:      '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10C19.5 15.4 12 20 12 20z"/>',
+        bag:        '<path d="M5.5 8h13l-1 12h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+        wrench:     '<path d="M14.8 5.2a4.2 4.2 0 0 0-5.4 5L4 15.6V20h4.4l5.4-5.4a4.2 4.2 0 0 0 5-5.4l-2.9 2.9-2.4-.6-.6-2.4z"/>',
+        climate:    '<path d="M12 3v18M4.4 7.6l15.2 8.8M19.6 7.6 4.4 16.4"/><path d="M12 6.1 10.2 4.3M12 6.1l1.8-1.8M12 17.9l-1.8 1.8M12 17.9l1.8 1.8"/>',
+        fan:        '<circle cx="12" cy="12" r="1.9"/><path d="M12 10.1c0-2.6-.9-5.1-2.6-5.1C7.9 5 7.4 6.6 7.9 8c.5 1.4 2 1.9 4.1 2.1zM13.9 12c2.6 0 5.1-.9 5.1-2.6 0-1.5-1.6-2-3-1.5-1.4.5-1.9 2-2.1 4.1zM12 13.9c0 2.6.9 5.1 2.6 5.1 1.5 0 2-1.6 1.5-3-.5-1.4-2-1.9-4.1-2.1zM10.1 12c-2.6 0-5.1.9-5.1 2.6 0 1.5 1.6 2 3 1.5 1.4-.5 1.9-2 2.1-4.1z"/>',
+        light:      '<path d="M12 3a6 6 0 0 0-3.6 10.8V16h7.2v-2.2A6 6 0 0 0 12 3z"/><path d="M9.6 19h4.8M10.4 21.4h3.2"/>',
+        toggle:     '<rect x="3.4" y="7" width="17.2" height="10" rx="5"/><circle cx="16" cy="12" r="2.2"/>',
+        more:       '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+        energy:     '<path d="M13.5 3 5.6 13.4h5.2L10.5 21l7.9-10.4h-5.2z"/>',
+        download:   '<path d="M12 4v11M7 10.5l5 5 5-5"/><path d="M4.5 19.5h15"/>',
         hdmi:       '<path d="M3 8h18v5l-3 3H6l-3-3z"/><path d="M7 11h10"/>'
     };
 
+    /* Optical stroke, SF Symbols style: the weight stays even as the
+       pictogram grows, instead of thinning out on the big card. */
+    function optical(size) {
+        if (size <= 32) return 2;
+        if (size <= 64) return 1.8;
+        if (size <= 120) return 1.6;
+        return 1.45;
+    }
     function icon(name, size, strokeWidth) {
         var s = size || 24;
         return '<svg class="ico" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
-               (strokeWidth || 1.8) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.info) + '</svg>';
+               (strokeWidth || optical(s)) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || P.info) + '</svg>';
+    }
+    function has(name) { return !!P[name]; }
+
+    /* Section tile, iOS/tvOS Settings style: white pictogram on an Apple
+       system colour, one colour per section, same tile on every screen. */
+    var TILE = {
+        gear: "#8e8e93", sliders: "#8e8e93", wifi: "#0a84ff", bluetooth: "#0a84ff",
+        display: "#5e5ce6", tv: "#5e5ce6", speaker: "#ff375f", sound: "#ff375f",
+        music: "#fc3c44", play: "#ff453a", film: "#bf5af2", photo: "#ffd60a",
+        sun: "#ff9f0a", moon: "#5e5ce6", leaf: "#30d158", shield: "#64d2ff",
+        person: "#98989f", access: "#0a84ff", remote: "#48484a", gamepad: "#bf5af2",
+        grid: "#0a84ff", apps: "#5e5ce6", globe: "#30d158", home: "#ff9f0a",
+        timer: "#ff9f0a", shuffle: "#30d158", update: "#30d158", info: "#0a84ff",
+        sparkle: "#bf5af2", hdmi: "#64d2ff", source: "#5e5ce6", search: "#98989f",
+        newspaper: "#ff453a", ball: "#30d158", star: "#ffd60a", heart: "#ff375f",
+        bag: "#0a84ff", wrench: "#98989f", lock: "#48484a", eye: "#64d2ff"
+    };
+    function iconTile(name, size) {
+        var s = size || 44, g = Math.round(s * 0.62);
+        return '<span class="icotile" style="width:' + s + 'px;height:' + s + 'px;background:' +
+               (TILE[name] || "#8e8e93") + '">' + icon(name, g) + '</span>';
     }
 
     /* Apple's "Settings" icon (metal gear on gray), redrawn as vectors:
@@ -116,5 +162,7 @@
 
     global.APL = global.APL || {};
     global.APL.icon = icon;
+    global.APL.iconHas = has;
+    global.APL.iconTile = iconTile;
     global.APL.settingsArt = settingsArt;
 })(window);

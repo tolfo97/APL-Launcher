@@ -1922,14 +1922,14 @@
               run: function () { APL.brasil.openTrakt(); } },
             // Brasileirão (apis-brasil.js): only with the user's free football-data.org token.
             { id: "apl.football", name: APL.t("Brasileirão"), virtual: true, accent: "#009c3b", eyebrow: "SÉRIE A", live: "football",
-              tileHtml: '<div class="vtile vtile--football"><span class="vtile__glyph">⚽</span><span class="vtile__name">' + APL.t("Brasileirão") + '</span></div>',
-              shelfHtml: '<div class="brandcard__glyph vtile--football">⚽</div>',
+              tileHtml: '<div class="vtile vtile--football"><span class="vtile__glyph">' + APL.icon("ball", 92) + '</span><span class="vtile__name">' + APL.t("Brasileirão") + '</span></div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--football">' + APL.icon("ball", 170) + '</div>',
               when: function () { return !!(APL.brasil && APL.brasil.footballConfigured()); },
               run: function () { APL.brasil.openFootball(); } },
             // Spotify (apis-brasil.js): only with the user's own Client ID typed on the TV.
             { id: "apl.spotify", name: "Spotify", virtual: true, accent: "#1db954", eyebrow: "SPOTIFY", live: "spotify",
-              tileHtml: '<div class="vtile vtile--spotify"><span class="vtile__glyph">♫</span><span class="vtile__name">Spotify</span></div>',
-              shelfHtml: '<div class="brandcard__glyph vtile--spotify">♫</div>',
+              tileHtml: '<div class="vtile vtile--spotify"><span class="vtile__glyph">' + APL.icon("music", 92) + '</span><span class="vtile__name">Spotify</span></div>',
+              shelfHtml: '<div class="brandcard__glyph vtile--spotify">' + APL.icon("music", 170) + '</div>',
               when: function () { return !!(APL.brasil && APL.brasil.spotifyConfigured()); },
               run: function () { APL.brasil.openSpotify(); } },
             // AniList: opt-in toggle or the user's token; trending needs no account.
@@ -2060,8 +2060,8 @@
     var virtuals = null;
     function buildList(list) {
         var favs = list.filter(function (a) { return a.favorite; });
-        var FIRST = ["Vetro", "App Store", "Samsung TV Plus"];
-        var rank = function (a) { if (a.web) return -1; var i = FIRST.indexOf(a.name); return i === -1 ? 99 : i; };
+        var FIRST = ["vetro", "appstore", "samsungtvplus"];
+        var rank = function (a) { if (a.web) return -1; var i = FIRST.indexOf(a.key); return i === -1 ? 99 : i; };
         var rest = list.filter(function (a) { return !a.favorite; }).concat(APL.webApps ? APL.webApps() : []).sort(function (a, b) {
             return rank(a) - rank(b) || a.name.localeCompare(b.name, APL.locale, { sensitivity: "base" });
         });

@@ -446,7 +446,7 @@ namespace APL.Setup
         {
             bool yes = await Main.Ask(T("Give Home Back to Samsung?"),
                 T("Home and the other buttons open Samsung's own screens again. Aurora stays installed, and Check the remote buttons brings it back. Start on Aurora and Return to the Launcher are preferences on the TV: they are turned off when the configuration package is applied on the TV, so until then the TV may still come back to Aurora when an app closes."),
-                T("Give It Back"), danger: true, glyph: "\uE7F4", tileColor: "Orange");
+                T("Give It Back"), danger: true, glyph: "reset", tileColor: "Orange");
             if (!yes) return;
             remoteResult.Text = T("Giving Home back to Samsung…");
             try
