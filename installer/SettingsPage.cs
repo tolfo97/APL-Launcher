@@ -659,7 +659,7 @@ namespace APL.Setup
                     if (profiles.Count < 2) return;
                     bool yes = await Main.Ask(T("Remove this profile?"),
                         T("{0} and its screen saver choices here go away. On the TV, applying the package removes the profile and its preferences there too.", p.Name),
-                        T("Remove"), danger: true, glyph: "\uE74D", tileColor: "Red");
+                        T("Remove"), danger: true, glyph: "trash", tileColor: "Red");
                     if (!yes) return;
                     CollectProfiles();
                     profiles.Remove(p);

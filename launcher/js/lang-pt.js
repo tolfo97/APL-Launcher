@@ -17,6 +17,7 @@ window.APL_LANG_PT = {
     "{n} apps closed: {mb} MB freed": "Aplicativos fechados: {n}, {mb} MB liberados",
     "{n} app closed: {mb} MB freed": "{n} aplicativo fechado, {mb} MB liberados",
     "Settings": "Ajustes",
+        "Android Settings": "Ajustes do Android",
     "Press ▲ for full screen": "Pressione ▲ para tela cheia",
     "OK to Open": "OK para abrir",
     "Edit Home Screen": "Editar Tela de Início",

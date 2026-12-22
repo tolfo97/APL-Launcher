@@ -486,6 +486,8 @@
             }
         },
         /* Delete App: on a rooted TV, the apps LG lets you delete (webos/service "remove", up to 40 s) */
+        /* No Smart Hub on an LG: that tile is Samsung's home (Vetro), meaningless here */
+        virtualApps: function (list) { return list.filter(function (v) { return v.id !== "apl.samsunghome"; }); },
         canDelete: function (app) { return !!(app && app.removable && APL.platform.rooted); },
         deleteApp: function (app) {
             var a = null;

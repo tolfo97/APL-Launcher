@@ -402,7 +402,7 @@ namespace APL.Setup
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 g.ColumnDefinitions.Add(new ColumnDefinition());
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                g.Children.Add(Ui.Tile("\uE7F4", "Accent", 28));
+                g.Children.Add(Ui.Tile("tv", "Accent", 28));
                 var texts = new StackPanel { Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
                 texts.Children.Add(new TextBlock { Text = info.Ip, FontSize = 14, FontWeight = FontWeights.SemiBold });
                 string sub = string.IsNullOrEmpty(info.Version) ? "Vetro" : "Vetro " + info.Version;

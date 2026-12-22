@@ -12,6 +12,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using System.Collections.Generic;
 using System.Windows.Controls.Primitives;
 using static APL.Setup.Strings;
 
@@ -151,13 +152,56 @@ namespace APL.Setup
                                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         }
 
+        /* Pictograms of the common set (launcher/js/icons.js, Apple pattern):
+           same drawings on TV, PC and Android, no icon font. Geometry is in
+           the 24x24 box of the SVG originals. */
+        private static readonly Dictionary<string, string> IconPaths = new Dictionary<string, string>
+        {
+            { "tv", "M2.5 7.5h19v12.5h-19z M8.5 3 12 6.5 15.5 3 M9 22h6" },
+            { "download", "M12 4v11M7 10.5l5 5 5-5 M4.5 19.5h15" },
+            { "gear", "M12 8.9a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2 M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8 M12 5.4a6.6 6.6 0 1 0 0 13.2 6.6 6.6 0 0 0 0-13.2" },
+            { "sparkle", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" },
+            { "reset", "M4 12a8 8 0 1 0 2.3-5.6 M4 4v5h5" },
+            { "wrench", "M14.8 5.2a4.2 4.2 0 0 0-5.4 5L4 15.6V20h4.4l5.4-5.4a4.2 4.2 0 0 0 5-5.4l-2.9 2.9-2.4-.6-.6-2.4z" },
+            { "info", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 11v6" },
+            { "trash", "M4 6.5h16 M9.5 6.5V4.5h5v2 M6 6.5l1 13.2a1.5 1.5 0 0 0 1.5 1.3h7a1.5 1.5 0 0 0 1.5-1.3l1-13.2 M10 10.5v6.5M14 10.5v6.5" },
+            { "check", "M5 12.5l4.5 4.5L19 7" },
+            { "home", "M4 11.2 12 4l8 7.2 M6.2 9.6V20h11.6V9.6 M10 20v-5.2h4V20" },
+            { "play", "M8 5.2v13.6l10.6-6.8z" },
+            { "search", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13 M15.4 15.4 21 21" },
+            { "plus", "M12 5v14M5 12h14" },
+            { "wifi", "M2.5 9a14 14 0 0 1 19 0 M5.5 12.4a9.6 9.6 0 0 1 13 0 M8.6 15.8a5 5 0 0 1 6.8 0" },
+            { "globe", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M3 12h18" },
+        };
+
+        internal static Geometry IconGeometry(string name)
+        {
+            string d;
+            if (name == null || !IconPaths.TryGetValue(name, out d)) return null;
+            return Geometry.Parse(d);
+        }
+
+        internal static FrameworkElement Icon(string name, double size, Brush color)
+        {
+            var g = IconGeometry(name);
+            if (g == null) return Glyph(name, size, color);
+            return new Path
+            {
+                Data = g, Stroke = color, StrokeThickness = 1.9, Fill = Brushes.Transparent,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round, Stretch = Stretch.Uniform,
+                Width = size, Height = size,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+        }
+
         /// <summary>White glyph on a colored rounded square.</summary>
         internal static Border Tile(string glyph, string color, double size = 30)
         {
             return new Border
             {
                 Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.27), Background = Brush(color),
-                VerticalAlignment = VerticalAlignment.Top, Child = Glyph(glyph, size * 0.47, Brushes.White)
+                VerticalAlignment = VerticalAlignment.Top, Child = IconPaths.ContainsKey(glyph) ? Icon(glyph, size * 0.58, Brushes.White) : (FrameworkElement)Glyph(glyph, size * 0.47, Brushes.White)
             };
         }
 

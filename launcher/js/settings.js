@@ -242,8 +242,11 @@
     function makeRow(item, noChevron) {
         var row = el("div", "srow" + (item.type === "info" ? " srow--info" : ""));
         row._item = item;
+        /* Section tile, iOS/tvOS Settings style: the section is known by its
+           colour before it is opened (icons.js iconTile). */
+        if (item.type === "menu" && item.icon) row.appendChild(el("span", "srow__tile", APL.iconTile(item.icon, 46)));
         row.appendChild(el("span", "srow__label", ""));
-        row.firstChild.textContent = item.label;
+        row.querySelector(".srow__label").textContent = item.label;
         row.appendChild(el("span", "srow__value"));
         row.appendChild(el("span", "srow__acc", noChevron ? "" : accessory(item)));
         fillValue(row);

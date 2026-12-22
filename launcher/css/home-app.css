@@ -76,7 +76,7 @@
 
 /* Every glyph in the app is white: the icon set is drawn with the SVG
    defaults, which are a black fill on a dark background. */
-.home-app .ico, .home-app .ha-ico { color: #fff; fill: currentColor; }
+.home-app .ico, .home-app .ha-ico { color: #fff; fill: none; stroke: currentColor; }
 .home-app .ico [fill]:not([fill="none"]), .home-app .ha-ico [fill]:not([fill="none"]) { fill: currentColor; }
 .home-app .ico [stroke]:not([stroke="none"]), .home-app .ha-ico [stroke]:not([stroke="none"]) { stroke: currentColor; }
 .home-app .ha-chip .ico, .home-app .ha-tile.is-on .ico { color: #fff; }

@@ -33,20 +33,9 @@
   var sheetDev = null, sheetOpen = false;
   var lastSig = '';
 
-  var ICON = {
-    home: '<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/>',
-    climate: '<path d="M12 3v18M4.4 7.6l15.2 8.8M19.6 7.6 4.4 16.4"/><path d="M12 6.1 10.2 4.3M12 6.1l1.8-1.8M12 17.9l-1.8 1.8M12 17.9l1.8 1.8"/>',
-    fan: '<circle cx="12" cy="12" r="1.9"/><path d="M12 10.1c0-2.6-.9-5.1-2.6-5.1C7.9 5 7.4 6.6 7.9 8c.5 1.4 2 1.9 4.1 2.1zM13.9 12c2.6 0 5.1-.9 5.1-2.6 0-1.5-1.6-2-3-1.5-1.4.5-1.9 2-2.1 4.1zM12 13.9c0 2.6.9 5.1 2.6 5.1 1.5 0 2-1.6 1.5-3-.5-1.4-2-1.9-4.1-2.1zM10.1 12c-2.6 0-5.1.9-5.1 2.6 0 1.5 1.6 2 3 1.5 1.4-.5 1.9-2 2.1-4.1z"/>',
-    light: '<path d="M12 3a6 6 0 0 0-3.6 10.8V16h7.2v-2.2A6 6 0 0 0 12 3Z"/><path d="M9.6 19h4.8M10.4 21.4h3.2"/>',
-    media: '<path d="M11 4.6 6.4 8.8H3.2v6.4h3.2L11 19.4z"/><path d="M14.6 8.4a5.2 5.2 0 0 1 0 7.2M17.4 5.8a9 9 0 0 1 0 12.4"/>',
-    power: '<path d="M12 4.2v7"/><path d="M7.5 7.2a6.8 6.8 0 1 0 9 0"/>',
-    scene: '<path d="M20.2 14.6A8.2 8.2 0 0 1 9.4 3.8a8.2 8.2 0 1 0 10.8 10.8Z"/>',
-    switch: '<rect x="3.4" y="7" width="17.2" height="10" rx="5"/><circle cx="16" cy="12" r="2.2"/>',
-    chevron: '<path d="m9 6 6 6-6 6"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
-    energy: '<path d="M13.5 3 5.6 13.4h5.2L10.5 21l7.9-10.4h-5.2z"/>'
-  };
+  /* Pictograms come from the common set (icons.js, Apple pattern);
+     only the Home Assistant names are mapped onto it. */
+  var ICON = { media: 'speaker', scene: 'moon', switch: 'toggle' };
 
   /* Every word this screen draws goes through APL.t: the app, the connect
      screen and the sheet are English unless lang-fr.js is asked. */
@@ -58,7 +47,9 @@
     });
   }
   function ico(name, cls) {
-    return '<svg class="ico ha-ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICON[name] || ICON.switch) + '</svg>';
+    var n = ICON[name] || name;
+    if (root.APL && root.APL.icon) return root.APL.icon(root.APL.iconHas && root.APL.iconHas(n) ? n : 'toggle', 24).replace('class="ico"', 'class="ico ha-ico ' + (cls || '') + '"');
+    return '';
   }
   function clamp(n, lo, hi) { return n < lo ? lo : n > hi ? hi : n; }
   /* Home Assistant's states are English ('on', 'cool', 'fan_only'): the screen
@@ -75,7 +66,7 @@
     var words = String(s).replace(/_/g, ' ');
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
-  function typeIcon(type) { return ICON[type] ? type : 'switch'; }
+  function typeIcon(type) { return (root.APL && root.APL.iconHas && (root.APL.iconHas(type) || ICON[type])) ? type : 'switch'; }
 
   /* ---------- The house ---------- */
   function rooms() { return (ha && ha.ROOMS) || []; }

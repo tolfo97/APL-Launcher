@@ -149,6 +149,17 @@ for key in ("profileName", "footballTeam", "saverPhotoUrl"):
 if not re.search(r"weatherPlace:\s*null", system_js):
     fail("weatherPlace default must be null: no personal city ships as a default")
 
+# 6. every pictogram named in the UI exists in icons.js: a missing name
+#    silently drew the info glyph (play/home, fixed in 1.99.75).
+icons_js = open(os.path.join(L, "js", "icons.js"), encoding="utf-8").read()
+known_icons = set(re.findall(r"^        ([a-zA-Z]+):", icons_js, re.M))
+for js in ("settings-tree.js", "launcher.js", "appmenu.js", "controlcenter.js", "sources.js", "settings.js"):
+    text = open(os.path.join(L, "js", js), encoding="utf-8").read()
+    for name in set(re.findall(r'APL\.icon\("([a-zA-Z]+)"', text)) | set(re.findall(r'menu\([^,]+, "([a-zA-Z]+)"', text)):
+        if name not in known_icons:
+            fail("%s names a missing pictogram: %s" % (js, name))
+
+
 if errors:
     print("\n".join("✗ " + e for e in errors))
     sys.exit(1)

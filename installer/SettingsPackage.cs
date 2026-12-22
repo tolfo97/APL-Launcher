@@ -235,7 +235,7 @@ namespace APL.Setup
             if (s.ImmichKey) lines.Add(T("Immich API key included, kept encrypted on this PC."));
             lines.Add(T("Loading replaces the values here that the code mentions; the rest is kept. Nothing is sent to the TV until you build a package and apply it there."));
             bool yes = await Main.Ask(T("Load This Code for Editing?"), string.Join("\n", lines),
-                                      T("Load"), danger: true, glyph: "\uE8B5", tileColor: "Orange");
+                                      T("Load"), danger: true, glyph: "download", tileColor: "Orange");
             if (!yes) return;
             try
             {
