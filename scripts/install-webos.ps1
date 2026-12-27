@@ -588,7 +588,7 @@ if ($AplTv) {
             $txt = (Invoke-WebRequest -UseBasicParsing -Uri $sums.browser_download_url -TimeoutSec 60).Content
             if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
             $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
-            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvIpk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
+            if (-not $want -or $want -ne (Get-FileHash -LiteralPath $tvIpk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
         }
         Write-Host "        $($asset.name)"
         $why = Install-IpkOnTv $tvIpk "apl-tv-setup"

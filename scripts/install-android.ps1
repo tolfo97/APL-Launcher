@@ -89,7 +89,7 @@ function Get-ReleaseApk($rel, [string]$pattern, [string]$fixed) {
         if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
         $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
         $got = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($want -and $want -ne $got) { Remove-Item -LiteralPath $file -Force; throw (Tr "The download is damaged (SHA256 differs). Try again." "Le téléchargement est abîmé (SHA256 différent). Réessaie." "O download está corrompido (SHA256 diferente). Tente novamente.") }
+        if (-not $want -or $want -ne $got) { Remove-Item -LiteralPath $file -Force; throw (Tr "The download is damaged (SHA256 differs). Try again." "Le téléchargement est abîmé (SHA256 différent). Réessaie." "O download está corrompido (SHA256 diferente). Tente novamente.") }
     }
     return $file
 }
@@ -260,7 +260,7 @@ if ($AplTv) {
             $txt = (Invoke-WebRequest -UseBasicParsing -Uri $sums.browser_download_url -TimeoutSec 60).Content
             if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
             $want = ([regex]::Match($txt, '([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($asset.name))).Groups[1].Value.ToLowerInvariant()
-            if ($want -and $want -ne (Get-FileHash -LiteralPath $tvApk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
+            if (-not $want -or $want -ne (Get-FileHash -LiteralPath $tvApk -Algorithm SHA256).Hash.ToLowerInvariant()) { throw (Tr "the download is damaged (SHA256)" "le téléchargement est abîmé (SHA256)" "o download está corrompido (SHA256)") }
         }
         $r = Adb @('-s', $serial, 'install', '-r', $tvApk)
         if ($r.Output -notmatch 'Success') { throw $r.Output.Trim() }
