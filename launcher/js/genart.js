@@ -754,7 +754,7 @@
             });
     }
     /* The screen's own size, the picture covering it (as the Top Shelf shows it) */
-    function fit(blob, then, fail) {
+    function fitWallpaper(blob, then, fail) {
         var url = global.URL.createObjectURL(blob), im = new global.Image();
         im.onload = function () {
             var W = 1920, H = 1080, c = document.createElement("canvas"), x, s, w, h;
@@ -783,7 +783,7 @@
             var bytes = new global.Uint8Array(bin.length), i;
             for (i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
             return new Promise(function (resolve, reject) {
-                fit(new global.Blob([bytes]), resolve, function () { reject(new Error(t("This picture's format isn't supported here."))); });
+                fitWallpaper(new global.Blob([bytes]), resolve, function () { reject(new Error(t("This picture's format isn't supported here."))); });
             });
         }).then(function (blob) {
             var id = "w" + Date.now().toString(36);

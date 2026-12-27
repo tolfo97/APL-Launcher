@@ -125,6 +125,7 @@
         saverPhotoUrl: "",          // Photos: one image address, or a JSON list of image addresses (no account)
         saverPhotoSecs: 14,         // seconds per still (artwork, photos, Shuffle stills)
         vetroPort: 0,               // (upstream 1.3.16) Vetro port chosen in Settings, 0 = automatic
+        aquaInDock: false, stremioInDock: false, serviceTilesOutOfDock: false, lgHiddenFor: "",
         language: "pt"              // "auto" (screen language) | "en" | "fr" | "ms" | "pl" | "tr" | "pt": read at start-up by i18n.js
     };
     /* OLED panels, told by the model the screen reports: the S8x / S9x TVs from 2022 on, whatever the

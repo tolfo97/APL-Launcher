@@ -77,7 +77,9 @@
        screen (with the Samsung values to put back), gameWanted a pending
        Game Mode request, recentApps this profile's history on this screen. */
     var TRANSIENT = { sleepAt: 1, ccHintCount: 1, sourcePorts: 1, homeAppSaved: 1,
-                      servicesCut: 1, gameWanted: 1, recentApps: 1 };
+                      servicesCut: 1, gameWanted: 1, recentApps: 1, gaveHome: 1, pictureModeKept: 1,
+                      updateNotified: 1, androidSetupAsked: 1, listingsAsked: 1, moduleNoticeShown: 1,
+                      userWalls: 1 };
 
     function isWhitelisted(k, includeKeys) {
         if (KEYS.indexOf(k) >= 0) return true;
@@ -707,7 +709,16 @@
         Object.keys(data).forEach(function (key) {
             if (!isWhitelisted(key, true)) { counter.ignored++; return; }
             var v = data[key];
-            if (isPrefsKey(key)) v = cleanPrefs(v, known, counter);
+            if (isPrefsKey(key)) {
+                v = cleanPrefs(v, known, counter);
+                /* Transient keys belong to this screen (userWalls names blobs in its own database):
+                   a restore replaces the rest, never these. */
+                var herePrefs = {};
+                try { herePrefs = JSON.parse(ls.getItem(key) || "{}") || {}; } catch (e) { herePrefs = {}; }
+                Object.keys(TRANSIENT).forEach(function (name) {
+                    if (name in herePrefs) v[name] = herePrefs[name];
+                });
+            }
             if (key === API_KEYS) {
                 var here = {};
                 try { here = JSON.parse(ls.getItem(API_KEYS) || "{}") || {}; } catch (e) { here = {}; }

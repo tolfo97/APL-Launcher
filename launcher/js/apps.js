@@ -91,7 +91,25 @@
     var THIRD_PARTY_APPS = ["org.omegatube.app", "org.tizenhuesync.tv.ui"];
     /* Not com.samsung.tv.tvPlusDeeplinker, Samsung TV Plus's entry on Tizen 6.5: launched alone it doesn't
        open TV Plus (#21). The Samsung TV Plus app from the store (HEPsqFNie0.tvplusstandalone) is listed. */
+    /* Samsung internal entries wearing a Store-style package id, so the shape tests below let them
+       through: cmsWebApp (unidentified web app, WykOS4t4F0) and the ePop promo (2025ePop01,
+       "2025.SmartTV.Rose") are not in the store and cannot be deleted from the grid. Known packages
+       and exact internal names only — a real app is never hidden by a loose pattern. */
+    var INTERNAL_PKG = { "WykOS4t4F0": true, "2025ePop01": true, "2025ePop02": true,
+        "KpkC2hM7gs": true, "ZODRT12q2l": true, "aQjWjLsPaO": true, "30IKH0OX8U": true,
+        "adplatform": true, "JGHCDI7ctc": true };
+    var INTERNAL_NAME = /^(cmswebapp|\d{4}\.smarttv\.[a-z]+|.*-dummy)$/i;
+    function isInternal(id, name) {
+        var pkg = String(id || "").split(".")[0];
+        return !!INTERNAL_PKG[pkg] || /^\d{4}epop\d{2}$/i.test(pkg) ||
+            INTERNAL_NAME.test(String(name || "").trim());
+    }
+    /* User screens Samsung marks show=false (Promotion, Cast settings, e-Manual): never resurrect
+       them through hiddenButReal, but shown by Samsung they stay the user's to hide. */
+    var HIDDEN_ONLY_PKG = { "yL49PNFmjW": true, "ByJlgt0XeD": true, "25emanual3": true,
+        "25emanual5": true, "OjBS9h5ZF9": true, "LzU5yAFXeg": true };
     function isRealApp(id, name) {
+        if (isInternal(id, name)) return false;
         if (/tvplusdeeplinker/i.test(id)) return false;   // dead alone, see above
         if (FAVORITES.indexOf(id) !== -1 || isTizenTube(id, name)) return true;
         if (PRELOADED.indexOf(id) !== -1) return true;
@@ -100,6 +118,10 @@
         if (/^vetrotvapp/i.test(id) || /^vetro$/i.test(String(name || "").trim())) return true;
         if (STORE_ID.test(id)) return true;                                // Samsung App Store
         var n = String(name || "").trim();
+        if (!n && !CAT_BY_ID[id]) return false;
+        /* A service wearing a known brand's name (DisneyPlusService) is not the app: refuse before
+           the catalogue loop can claim it. Favourites, store and Vetro already returned above. */
+        if (TECH_NAME.test(n) || /(service|svc|worker|agent|daemon|helper|bridge|companion)$/i.test(String(id).split(".")[1] || "")) return false;                            // nameless entry: internal, not an app
         for (var k = 0; k < CAT_BY_NAME.length; k++) {                     // apps known to the catalogue
             var c = CAT_BY_NAME[k].c;
             if (!CAT_BY_NAME[k].re.test(n)) continue;
@@ -200,7 +222,7 @@
     /* A single App Store tile: the screen sometimes lists two entries for the Samsung
        store (the store and the old Apps panel). com.samsung.tv.store is kept. */
     function dedupe(apps) {
-        apps = onlyOne(onlyOne(apps, "workspace"), "samsungtvplus");
+        apps = onlyOne(onlyOne(onlyOne(apps, "workspace"), "samsungtvplus"), "appstore");
         var stores = apps.filter(function (a) { return STORE_ID.test(a.id); });
         if (stores.length < 2) return apps;
         var keep = stores.filter(function (a) { return a.id === "com.samsung.tv.store"; })[0] || stores[0];
@@ -212,7 +234,7 @@
     function onlyOne(apps, key) {
         var same = apps.filter(function (a) { return a.key === key; });
         if (same.length < 2) return apps;
-        var keep = same.filter(function (a) { return /workspace/i.test(a.id); })[0] ||
+        var keep = same.filter(function (a) { return /workspace/i.test(a.id) || a.id === "com.samsung.tv.store"; })[0] ||
                    same.filter(function (a) { return !SYSTEM_ID.test(a.id); })[0] || same[0];
         return apps.filter(function (a) { return a.key !== key || a === keep; });
     }
@@ -226,7 +248,8 @@
     var PKG_ID = /^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$/;
     function hiddenButReal(a, list) {
         if (!PKG_ID.test(a.id) || !a.iconPath || /\/default\//.test(String(a.iconPath))) return false;
-        if (TECH_NAME.test(String(a.name || "")) || /service|svc|agent|daemon|widget|helper|bridge|boot$/i.test(a.id.split(".")[1])) return false;
+        if (isInternal(a.id, a.name) || HIDDEN_ONLY_PKG[String(a.id).split(".")[0]]) return false;
+        if (TECH_NAME.test(String(a.name || "")) || /service|svc|worker|companion|extension|launcher|agent|daemon|widget|helper|bridge|boot$/i.test(a.id.split(".")[1] || "")) return false;
         var pkg = a.packageId || a.id.split(".")[0];
         for (var j = 0; j < list.length; j++) {
             var b = list[j];
@@ -250,7 +273,8 @@
         if (overscanInstalled) apps = apps.filter(function (a) { return !/^org\.tizen\.browser/.test(a.id); });
         return apps;
     }
-    function shown(raw) { return order(dedupe(raw.map(decorate))); }
+    /* The kept list bypasses realApps, so internal entries cached by an older version are dropped here too. */
+    function shown(raw) { return order(dedupe(raw.filter(function (a) { return isRealApp(a.id, a.name); }).map(decorate))); }
 
     /* After a full start the screen takes 8 to 9 s to give its list of apps (measured on an M8: asked at
        0.9 s, answered at 9.4 s; 0.3 s otherwise), and the Home Screen waited for it on a black screen. So
@@ -502,5 +526,6 @@
     global.APL.launchTizenTube = launchTizenTube;
     global.APL.TIZENTUBE_ART = { tile: asset(TIZENTUBE.tile) };
     global.APL.FAVORITES = FAVORITES;
+    global.APL._testApps = { isRealApp: isRealApp, isInternal: isInternal };
 
 })(window);

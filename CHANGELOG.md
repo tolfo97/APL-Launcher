@@ -7,6 +7,13 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.80 · 27/12/2026
+
+- **Apps internos da Samsung fora da grade.** `cmsWebApp` (app web não identificado da Samsung, pacote `WykOS4t4F0`) aparecia na grade e não dava para excluir: ele tem id no formato de app de loja e passava no filtro. Agora entradas internas conhecidas — `cmsWebApp`, a promo ePop (`2025ePop01`, "2025.SmartTV.Rose"), entradas "-dummy" e app sem nome — não aparecem na grade, inclusive vindas da lista guardada por versão anterior. Só pacote/nome exatos conhecidos: nenhum app legítimo é escondido por padrão solto.
+- **Pareamento do Vetro em português no Aurora Setup.** Os 11 textos do fluxo de pareamento/porta que faltavam no `StringsPt.cs` (existiam em francês) foram traduzidos; sem a chave, o Setup caía no inglês.
+- **Varredura junto:** auto-arte com logo-imagem voltava a funcionar (função `fit` duplicada no `genart.js` sobrescrevia a de encaixe); flags de migração entram nos padrões e sobrevivem ao restore (não rebaixam tile recolocado no dock); `userWalls` e demais transitórias da própria TV são preservadas no restore v1; erro ao abrir o dashboard do Home Assistant não deixa mais o véu escuro sobre o aviso (`APL.hideVeil` exportado); fallbacks CSS mortos removidos. Textos: launcher sem faltante pt-BR e Setup sem faltante além de fragmentos/nome próprio. Não corrigido por chute: mecanismo `readyLayers` sem uso no LG, duplicações espelhadas entre superfícies e lacunas do `check.py` ficam listados para decisão.
+- Não testado na TV ainda.
+
 ## 1.99.79 · 22/12/2026
 
 - **Ícones Samsung no padrão Apple (v6 aprovada).** Depois de cinco rodadas rejeitadas, os tiles dos apps de sistema Samsung foram aprovados visualmente e publicados onde já há entrada: Loja (sacola mantida, fundo ajustado), Internet e SmartThings (logo original com melhorias), Samsung TV Plus, Workspace, Smart Hub, Fontes e as entradas HDMI, TV antena e USB-C (tela de Fontes e tiles fixados na Tela de Início). Galeria, Guia de canais, Modo Arte e Ajustes Samsung têm tile v6 aprovado, mas seguem sem entrada própria — criar a entrada é decisão separada, pendente (`docs/arte-samsung-v6.md`). Não testado na TV ainda.
