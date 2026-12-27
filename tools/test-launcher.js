@@ -761,6 +761,25 @@ test("i18n: pt is the default, placeholders fill, context prefix is never shown"
        "untranslated text stays English");
 });
 
+/* ---------------- apps.js / internal Samsung entries ---------------- */
+
+test("apps: cmsWebApp and ePop promo never reach the grid, real apps do", () => {
+    const ctx = { console, localStorage: makeStorage(), APL: { t: tStub(), locale: "pt-BR" } };
+    load("apps.js", ctx);
+    const A = ctx.APL._testApps;
+    eq(A.isRealApp("WykOS4t4F0.cmsWebApp", "cmsWebApp"), false);
+    eq(A.isRealApp("AbCdEfGh12.cmsWebApp", "cmsWebApp"), false, "by exact internal name");
+    eq(A.isRealApp("2025ePop01.Rose", "2025.SmartTV.Rose"), false);
+    eq(A.isRealApp("2025ePop02.Kant", "2025.SmartTV.Kant"), false);
+    eq(A.isRealApp("adplatform.ADPlayer", "Ad Player"), false);
+    eq(A.isRealApp("MCmYXNxgcu.DisneyPlusService", "Disney+"), false, "service, not the app");
+    eq(A.isRealApp("AbCdEfGh12.App", ""), false, "nameless");
+    eq(A.isRealApp("yL49PNFmjW.Promotion", "Samsung Promotion"), true, "user screen stays");
+    eq(A.isRealApp("IkWsFHtOY9.Stremio", "Stremio"), true);
+    eq(A.isRealApp("org.tizen.browser", "Internet"), true);
+    eq(A.isRealApp("com.samsung.tv.store", "Apps"), true);
+});
+
 /* ---------------- runner ---------------- */
 
 (async () => {

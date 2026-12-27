@@ -1626,6 +1626,7 @@
     /* TizenTube from cold: the launcher comes back to the front while TizenBrew restarts (instead
        of the Samsung home screen) and stays black until then. */
     APL.holdVeil = function (ms) { veilHeldUntil = Date.now() + ms; showVeil(); };
+    APL.hideVeil = function () { veilHeldUntil = 0; hideVeil(); };
 
     /* TizenTube replaces Samsung's YouTube app: that one must be closed first,
        otherwise TizenTube can get stuck or give way to Samsung's YouTube (same

@@ -28,7 +28,7 @@
 }
 
 .home-app .ha-backdrop {
-    background-image: var(--ha-photo, url("../assets/backdrops/home-app-photo.jpg"));
+    background-image: var(--ha-photo, none);
     background-size: cover;
     background-position: center;
 }
@@ -63,7 +63,7 @@
   left: -6%; top: -6%;
   width: 112%; height: 112%;
   
-  background: var(--ha-photo, url("../assets/backdrops/home.svg")) center / cover no-repeat;
+  background: var(--ha-photo, none) center / cover no-repeat;
   transform: scale(1.04);
 }
 
