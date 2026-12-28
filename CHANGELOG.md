@@ -7,6 +7,12 @@ O que mudou neste fork ([tolfo97/APL-Launcher](https://github.com/tolfo97/APL-La
 - **Abrir direto no título.** Falta o formato do link do app da Netflix na TV (`org.tizen.netflix-app`, no diagnóstico do Smart Hub — desde a 1.99.61, no Aurora Setup) para o OK na Busca abrir direto no título. O passo de teste que mostrava o endereço do JustWatch saiu na 1.99.42, junto com a API não oficial do JustWatch.
 - **HBO Max, "Continuar assistindo".** Um cartão que só traz o nome do episódio não casa com nenhuma série no TMDB: ele ganha a imagem maior e encaixada, mas não o logotipo nem a sinopse.
 
+## 1.99.81 · 28/12/2026
+
+- **Hora certa nas Samsung que dão aos apps outro fuso (do original 1.4.3, crédito ao Knikt).** Algumas TVs mostram aos apps uma hora diferente da do próprio relógio (uma hora de diferença, minutos certos), e o relógio da Tela de Início, a Central de Controle, o protetor de tela e o tema dia/noite saíam errados. O novo `clock.js` (carregado primeiro) compara o relógio da TV (`tizen.time`) com o do navegador e usa o da TV só quando tem certeza; numa TV com a hora certa não muda nada. Para os outros casos, *Ajustes › Geral e Privacidade › Relógio* escolhe a hora na mão (de -3 h a +3 h, cada opção mostra a hora que ela dá) e vale em todas as telas. O launcher reinicia ao escolher.
+- **Apple Music nativo na grade (do original 1.4.3).** Algumas TVs trazem o Apple Music (`org.tizen.apple.apple-music`) ao lado de uma entrada `-dummy`; só a nativa aparece. Novo teste automático (`tools/test-app-discovery.js`) no `check.py`.
+- Não testado na TV ainda.
+
 ## 1.99.80 · 27/12/2026
 
 - **Apps internos da Samsung fora da grade.** `cmsWebApp` (app web não identificado da Samsung, pacote `WykOS4t4F0`) aparecia na grade e não dava para excluir: ele tem id no formato de app de loja e passava no filtro. Agora entradas internas conhecidas — `cmsWebApp`, a promo ePop (`2025ePop01`, "2025.SmartTV.Rose"), entradas "-dummy" e app sem nome — não aparecem na grade, inclusive vindas da lista guardada por versão anterior. Só pacote/nome exatos conhecidos: nenhum app legítimo é escondido por padrão solto.

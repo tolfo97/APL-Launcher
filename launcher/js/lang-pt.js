@@ -661,6 +661,7 @@ window.APL_LANG_PT = {
     "Automatic is light glass. The others tint the digits and the text.": "Automático é vidro claro. As outras cores tingem os números e o texto.",
     "Automatic: light glass over dark pictures, dark glass over bright ones, by the picture behind the clock. The others tint the digits and the text.": "Automático: vidro claro sobre imagens escuras e vidro escuro sobre as claras, pela imagem atrás do relógio. As outras cores tingem os números e o texto.",
     "Clock": "Relógio",
+    "The time the launcher shows. Some TVs give their apps a time an hour off their own clock: choose the right one here. The launcher restarts with it.": "A hora que o launcher mostra. Algumas TVs dão aos apps uma hora defasada em uma hora do próprio relógio: escolha aqui a certa. O launcher reinicia com ela.",
     "The clock of the screen saver: its look, its size and where it sits.": "O relógio da tela de descanso: o visual, o tamanho e onde fica.",
     "Your City": "Sua cidade",
     "High {n}°": "Máx {n}°",

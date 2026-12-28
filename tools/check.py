@@ -171,6 +171,13 @@ if r.returncode:
 else:
     print(r.stdout.strip().splitlines()[-1])
 
+# 8. app discovery (upstream 1.4.3): the native Apple Music is listed, its -dummy and the system services are not
+r = subprocess.run(["node", os.path.join(ROOT, "tools", "test-app-discovery.js")], capture_output=True, text=True)
+if r.returncode:
+    fail("app discovery test failed:\n" + (r.stdout + r.stderr).strip())
+else:
+    print(r.stdout.strip().splitlines()[-1])
+
 
 if errors:
     print("\n".join("✗ " + e for e in errors))
